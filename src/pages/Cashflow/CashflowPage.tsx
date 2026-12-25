@@ -999,16 +999,18 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
             <span>Quick Actions</span>
           </h2>
 
-          <button
-            type="button"
-            id="cashflow-reset-test-data-btn"
-            onClick={() => setIsResetTestModalOpen(true)}
-            className="text-[11px] text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1.5 cursor-pointer transition-colors bg-cyan-950/60 hover:bg-cyan-950/90 px-2.5 py-1 rounded-xl border border-cyan-800/50 shadow-sm"
-            title="Reset vault and seed the Task 6 & 7 Smart Split scenario"
-          >
-            <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>Reset &amp; Add Test Data</span>
-          </button>
+          {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
+            <button
+              type="button"
+              id="cashflow-reset-test-data-btn"
+              onClick={() => setIsResetTestModalOpen(true)}
+              className="text-[11px] text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1.5 cursor-pointer transition-colors bg-cyan-950/60 hover:bg-cyan-950/90 px-2.5 py-1 rounded-xl border border-cyan-800/50 shadow-sm"
+              title="Reset vault and seed the Task 6 & 7 Smart Split scenario"
+            >
+              <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Reset &amp; Add Test Data</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
@@ -1976,7 +1978,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         onToast={(msg) => onToast?.(msg)}
       />
 
-      {/* Reset & Load Smart Split Test Data Confirmation Modal */}
+      {/* Reset & Load Smart Split Test Data Confirmation Modal (Development only) */}
+      {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
       <Modal
         isOpen={isResetTestModalOpen}
         onClose={() => setIsResetTestModalOpen(false)}
@@ -2036,6 +2039,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           </div>
         </div>
       </Modal>
+      )}
       {/* Financial Goals Hub Modal (Task 13) */}
       <FinancialGoalsHubModal
         isOpen={isFinancialGoalsHubOpen}

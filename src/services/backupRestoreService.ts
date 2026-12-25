@@ -17,6 +17,17 @@
 import { db } from './db';
 import { generateId } from './repository';
 import {
+  isVaultMutationInProgress,
+  getVaultMutationLockCapabilities,
+  runWithVaultMutationLock,
+} from '../utils/appSafety';
+
+export {
+  isVaultMutationInProgress,
+  getVaultMutationLockCapabilities,
+  runWithVaultMutationLock,
+};
+import {
   UserSettings,
   ExportedBackupData,
   BackupMetadata,
@@ -119,73 +130,8 @@ const DEFAULT_PORTABLE_SETTINGS: UserSettings = {
   dataVersion: 2,
 };
 
-// Shared in-process + cross-tab (Web Locks API) concurrency guard for restore/import operations
-const VAULT_MUTATION_LOCK_NAME = 'afinity-vault-mutation-lock';
-let activeVaultMutation = false;
-
-export function isVaultMutationInProgress(): boolean {
-  return activeVaultMutation;
-}
-
-export function getVaultMutationLockCapabilities(): {
-  inProcessMutex: boolean;
-  crossTabWebLocks: boolean;
-} {
-  const hasWebLocks =
-    typeof navigator !== 'undefined' &&
-    Boolean((navigator as Navigator & { locks?: { request?: unknown } }).locks?.request);
-  return {
-    inProcessMutex: true,
-    crossTabWebLocks: hasWebLocks,
-  };
-}
-
-export async function runWithVaultMutationLock<T>(operationLabel: string, fn: () => Promise<T>): Promise<T> {
-  if (activeVaultMutation) {
-    throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
-  }
-
-  const execute = async (): Promise<T> => {
-    if (activeVaultMutation) {
-      throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
-    }
-    activeVaultMutation = true;
-    try {
-      return await fn();
-    } finally {
-      activeVaultMutation = false;
-    }
-  };
-
-  type WebLockLike = {
-    request: <R>(
-      name: string,
-      options: { mode: 'exclusive'; ifAvailable: true },
-      callback: (lock: unknown) => Promise<R>
-    ) => Promise<R>;
-  };
-  const lockManager =
-    typeof navigator !== 'undefined'
-      ? ((navigator as Navigator & { locks?: WebLockLike }).locks ?? null)
-      : null;
-
-  if (lockManager && typeof lockManager.request === 'function') {
-    return await lockManager.request(
-      VAULT_MUTATION_LOCK_NAME,
-      { mode: 'exclusive', ifAvailable: true },
-      async (lock) => {
-        if (!lock) {
-          throw new Error(
-            `Another tab is currently modifying the vault. Cannot start ${operationLabel}.`
-          );
-        }
-        return await execute();
-      }
-    );
-  }
-
-  return await execute();
-}
+// Shared vault mutation lock primitives are defined in src/utils/appSafety.ts
+// and re-exported above so ordinary repository mutations coordinate with restore/import.
 
 /**
  * Recursively detects prototype-pollution keys anywhere in an untrusted parsed JSON object.

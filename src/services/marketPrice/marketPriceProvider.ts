@@ -457,43 +457,43 @@ export class GoldPriceProvider {
     // 1. Try to fetch live Gold ETF (GOLDBEES.NS / HDFCGOLD.NS / SETFGOLD.NS)
     try {
       const goldBees = await this.stockProvider.getPrice('GOLDBEES');
-      if (goldBees.isSuccess && goldBees.price > 0) {
+      if (goldBees.isSuccess && Number.isFinite(goldBees.price) && goldBees.price > 0) {
         // Nippon India Gold BeES ETF represents approximately 0.01 gram of physical gold
         const derivedGramPrice = Math.round(goldBees.price * 100 * 100) / 100;
-
-        return {
-          symbolOrIdentifier: 'GOLD_24K_DERIVED',
-          price: derivedGramPrice > 0 ? derivedGramPrice : 8650,
-          currency: 'INR',
-          source: 'NSE',
-          timestamp: fetchedAt,
-          fetchedAt,
-          asOfDate: goldBees.asOfDate,
-          dataAsOf: goldBees.dataAsOf,
-          freshness: 'LIVE',
-          isSuccess: true,
-          instrumentType: 'GOLD',
-          providerName: 'NSE Gold ETF Derived Market Feed',
-        };
+        if (Number.isFinite(derivedGramPrice) && derivedGramPrice > 0) {
+          return {
+            symbolOrIdentifier: 'GOLD_24K_DERIVED',
+            price: derivedGramPrice,
+            currency: 'INR',
+            source: 'NSE',
+            timestamp: fetchedAt,
+            fetchedAt,
+            asOfDate: goldBees.asOfDate,
+            dataAsOf: goldBees.dataAsOf,
+            freshness: 'LIVE',
+            isSuccess: true,
+            instrumentType: 'GOLD',
+            providerName: 'NSE Gold ETF Derived Market Feed',
+          };
+        }
       }
     } catch {
-      // Continue to standard rate
+      // Continue to explicit failure without inventing a benchmark price
     }
 
-    // 2. Return market bullion reference with clear source tag
+    // 2. STRICT FAILURE: Never return a hardcoded fallback gold price as live/recent market data.
     return {
-      symbolOrIdentifier: 'GOLD_24K_999',
-      price: 8650.0,
+      symbolOrIdentifier: `GOLD_${unit.toUpperCase()}`,
+      price: 0,
       currency: 'INR',
-      source: 'MARKET',
+      source: 'MANUAL',
       timestamp: fetchedAt,
       fetchedAt,
-      asOfDate: new Date().toISOString().split('T')[0],
-      dataAsOf: new Date().toISOString().split('T')[0],
-      freshness: 'RECENT_CLOSE',
-      isSuccess: true,
+      isSuccess: false,
+      isStale: true,
       instrumentType: 'GOLD',
-      providerName: 'Domestic Bullion Reference',
+      providerName: 'NSE Gold ETF Derived Market Feed',
+      errorMessage: 'Could not fetch live gold market quote (GOLDBEES). Retaining current manual valuation without altering portfolio.',
     };
   }
 }

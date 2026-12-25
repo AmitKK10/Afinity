@@ -5,7 +5,16 @@ import { createServer as createViteServer } from 'vite';
 const app = express();
 const PORT = 3000;
 
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(express.json({ limit: '64kb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+const SAFE_TICKER_RE = /^[A-Z0-9&._-]{1,25}$/;
+const MAX_BATCH_ITEMS = 50;
 
 // Helper for Yahoo Finance quote fetching with proper headers and timeout
 async function fetchYahooFinanceQuote(ticker: string): Promise<{
@@ -38,7 +47,7 @@ async function fetchYahooFinanceQuote(ticker: string): Promise<{
     if (!meta) return null;
 
     const regularPrice = meta.regularMarketPrice ?? meta.chartPreviousClose;
-    if (typeof regularPrice !== 'number' || regularPrice <= 0) return null;
+    if (typeof regularPrice !== 'number' || !Number.isFinite(regularPrice) || regularPrice <= 0) return null;
 
     // Strict symbol identity check: Ensure Yahoo returned data for the requested ticker
     const returnedBase = (meta.symbol || ticker).replace(/\.NS$|\.BO$/, '').toUpperCase();
@@ -111,6 +120,9 @@ app.get('/api/market-price/stock', async (req, res) => {
   }
 
   const cleanSymbol = symbol.replace(/\.NS$|\.BO$/, '');
+  if (!SAFE_TICKER_RE.test(cleanSymbol)) {
+    return res.status(400).json({ error: 'Invalid stock symbol format' });
+  }
 
   // Protection for unlisted equities (e.g. SBI Funds Management Limited)
   if (isUnlistedSymbolOrName(cleanSymbol, name)) {
@@ -247,11 +259,14 @@ app.post('/api/market-price/batch', async (req, res) => {
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'items array is required' });
   }
+  if (items.length > MAX_BATCH_ITEMS) {
+    return res.status(400).json({ error: `items array cannot exceed ${MAX_BATCH_ITEMS} entries` });
+  }
 
   const results = await Promise.all(
     items.map(async (item: { type: string; identifier: string; name?: string }) => {
-      const type = (item.type || 'STOCK').toUpperCase();
-      const id = (item.identifier || '').trim();
+      const type = String(item?.type || 'STOCK').toUpperCase();
+      const id = String(item?.identifier || '').trim();
       const cleanSym = id.replace(/\.NS$|\.BO$/, '').toUpperCase();
 
       // Unlisted equity or IPO holding protection
@@ -287,32 +302,53 @@ app.post('/api/market-price/batch', async (req, res) => {
 
       if (type === 'MUTUAL_FUND' || type === 'MUTUAL_FUNDS') {
         if (/^\d{5,7}$/.test(id)) {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 6000);
           try {
-            const r = await fetch(`https://api.mfapi.in/mf/${id}`);
+            const r = await fetch(`https://api.mfapi.in/mf/${id}`, {
+              method: 'GET',
+              headers: { Accept: 'application/json' },
+              signal: controller.signal,
+            });
             if (r.ok) {
               const d = await r.json();
               if (d?.data?.[0]?.nav) {
                 const nav = parseFloat(d.data[0].nav);
                 const prev = d.data[1]?.nav ? parseFloat(d.data[1].nav) : nav;
-                const changeAmount = Math.round((nav - prev) * 100) / 100;
-                const changePercentage = prev > 0 ? Math.round((changeAmount / prev) * 10000) / 100 : 0;
-                return {
-                  identifier: id,
-                  type,
-                  price: Math.round(nav * 100) / 100,
-                  currency: 'INR',
-                  source: 'AMFI',
-                  asOfDate: d.data[0].date,
-                  changeAmount,
-                  changePercentage,
-                  isSuccess: true,
-                };
+                if (Number.isFinite(nav) && nav > 0) {
+                  const safePrev = Number.isFinite(prev) && prev > 0 ? prev : nav;
+                  const changeAmount = Math.round((nav - safePrev) * 100) / 100;
+                  const changePercentage = safePrev > 0 ? Math.round((changeAmount / safePrev) * 10000) / 100 : 0;
+                  return {
+                    identifier: id,
+                    type,
+                    price: Math.round(nav * 100) / 100,
+                    currency: 'INR',
+                    source: 'AMFI',
+                    asOfDate: d.data[0].date,
+                    changeAmount,
+                    changePercentage,
+                    isSuccess: true,
+                  };
+                }
               }
             }
-          } catch {}
+          } catch {} finally {
+            clearTimeout(timeoutId);
+          }
         }
       } else if (type === 'STOCK' || type === 'ETF') {
-        const cleanSym = id.replace(/\.NS$|\.BO$/, '');
+        if (!SAFE_TICKER_RE.test(cleanSym)) {
+          return {
+            identifier: id,
+            type,
+            price: 0,
+            currency: 'INR',
+            source: 'MANUAL',
+            isSuccess: false,
+            errorMessage: 'Invalid stock symbol format',
+          };
+        }
         for (const ticker of [`${cleanSym}.NS`, `${cleanSym}.BO`]) {
           const q = await fetchYahooFinanceQuote(ticker);
           if (q) {
@@ -349,6 +385,11 @@ app.post('/api/market-price/batch', async (req, res) => {
     timestamp: new Date().toISOString(),
     results,
   });
+});
+
+// Return JSON 404 for unknown /api routes instead of falling through to SPA HTML
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'API endpoint not found' });
 });
 
 // Vite middleware & Static Serving setup

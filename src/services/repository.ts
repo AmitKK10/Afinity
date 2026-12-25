@@ -91,6 +91,7 @@ import {
   DEMO_CASHFLOW_TRANSACTIONS,
 } from '../data/demoData';
 import { sipSafetyService } from './sipSafetyService';
+import { assertVaultWritable } from '../utils/appSafety';
 
 // Helper to create stable IDs
 export function generateId(prefix: string): string {
@@ -112,10 +113,9 @@ class RepositoryService {
         return true;
       }
 
-      // Upgrade to dataVersion 2: Automatically reset and load fresh demo data with Task 6 & 7 Smart Split scenario
+      // Non-destructive upgrade to dataVersion 2: never wipe existing user records on version bump
       if ((existingSettings.dataVersion ?? 1) < 2) {
-        await this.resetToDemoData();
-        return true;
+        await db.settings.update('user_settings', { dataVersion: 2 });
       }
 
       // Ensure historical snapshots have full 24-month coverage if existing seed had fewer items
@@ -400,7 +400,23 @@ class RepositoryService {
           db.cashflowTransactions.clear(),
         ]);
 
-        await db.settings.put(DEFAULT_USER_SETTINGS);
+        const existingSettings = await db.settings.get('user_settings');
+        const preservedSecurity = existingSettings
+          ? {
+              passcodeEnabled: existingSettings.passcodeEnabled,
+              passcodeHash: existingSettings.passcodeHash,
+              passcodeSalt: existingSettings.passcodeSalt,
+              passcodeLength: existingSettings.passcodeLength,
+              lockOnBackground: existingSettings.lockOnBackground,
+              lockTimeoutSeconds: existingSettings.lockTimeoutSeconds,
+              biometricLock: existingSettings.biometricLock,
+              biometricEnabled: existingSettings.biometricEnabled,
+              biometricCredentialId: existingSettings.biometricCredentialId,
+              passcodeHint: existingSettings.passcodeHint,
+            }
+          : {};
+
+        await db.settings.put({ ...DEFAULT_USER_SETTINGS, ...preservedSecurity });
 
         await db.auditEvents.add({
           id: generateId('audit'),
@@ -416,9 +432,10 @@ class RepositoryService {
   }
 
   /**
-   * Resets local data to fresh initial demo state
+   * Resets local data to fresh initial demo state while preserving device-local security credentials.
    */
   async resetToDemoData(): Promise<void> {
+    assertVaultWritable('reset to demo data');
     await db.transaction(
       'rw',
       [
@@ -444,6 +461,22 @@ class RepositoryService {
         db.settings,
       ],
       async () => {
+        const existingSettings = await db.settings.get('user_settings');
+        const preservedSecurity = existingSettings
+          ? {
+              passcodeEnabled: existingSettings.passcodeEnabled,
+              passcodeHash: existingSettings.passcodeHash,
+              passcodeSalt: existingSettings.passcodeSalt,
+              passcodeLength: existingSettings.passcodeLength,
+              lockOnBackground: existingSettings.lockOnBackground,
+              lockTimeoutSeconds: existingSettings.lockTimeoutSeconds,
+              biometricLock: existingSettings.biometricLock,
+              biometricEnabled: existingSettings.biometricEnabled,
+              biometricCredentialId: existingSettings.biometricCredentialId,
+              passcodeHint: existingSettings.passcodeHint,
+            }
+          : {};
+
         await Promise.all([
           db.banks.clear(),
           db.bankAccounts.clear(),
@@ -467,6 +500,10 @@ class RepositoryService {
         ]);
 
         await this.seedInitialData();
+        if (Object.keys(preservedSecurity).length > 0) {
+          const seeded = await db.settings.get('user_settings');
+          await db.settings.put({ ...(seeded || DEFAULT_USER_SETTINGS), ...preservedSecurity });
+        }
       }
     );
   }
@@ -596,6 +633,7 @@ class RepositoryService {
   async createBankAccount(
     data: Omit<BankAccount, 'id' | 'createdAt' | 'updatedAt' | 'lastUpdated'>
   ): Promise<BankAccount> {
+    assertVaultWritable('bank account creation');
     const now = new Date().toISOString();
     const last4 = data.last4 || (data.accountNumberMasked ? data.accountNumberMasked.slice(-4) : undefined);
     const masked = last4 ? `•••• ${last4}` : data.accountNumberMasked || '•••• ••••';
@@ -622,6 +660,7 @@ class RepositoryService {
   }
 
   async updateBankAccount(id: string, updates: Partial<BankAccount>): Promise<BankAccount> {
+    assertVaultWritable('bank account update');
     const existing = await db.bankAccounts.get(id);
     if (!existing) throw new Error(`Bank account with ID ${id} not found`);
 
@@ -2744,9 +2783,10 @@ class RepositoryService {
     cash?: CashHoldingAccount;
     transfer?: InternalTransferRecord;
   }> {
+    assertVaultWritable('credit card payment');
     const { cardId, amount, paymentDate, paymentMethod, sourceAccountId, notes } = params;
 
-    if (!amount || amount <= 0 || isNaN(amount)) {
+    if (!amount || !Number.isFinite(amount) || amount <= 0) {
       throw new Error('Payment amount must be greater than zero');
     }
 
@@ -3361,6 +3401,7 @@ class RepositoryService {
     id: string,
     updates: Partial<InvestmentHolding>
   ): Promise<InvestmentHolding> {
+    assertVaultWritable('investment update');
     const existing = await db.investmentHoldings.get(id);
     if (!existing) throw new Error(`Investment with ID ${id} not found`);
 
@@ -3891,6 +3932,7 @@ class RepositoryService {
       updatedAt?: string;
     }
   ): Promise<KhatabookEntry> {
+    assertVaultWritable('Khatabook entry creation');
     const personName = (data.personName || data.name || '').trim();
     if (!personName) {
       throw new Error('Person name is required for Khatabook entry');
@@ -4047,6 +4089,7 @@ class RepositoryService {
   }
 
   async settleKhatabookEntry(params: SettleKhatabookParams): Promise<KhatabookSettlementResult> {
+    assertVaultWritable('Khatabook settlement');
     const {
       entryId,
       amount,
@@ -4942,8 +4985,9 @@ class RepositoryService {
   }
 
   async addCashflowExpense(input: CreateExpenseTransactionInput): Promise<CashflowTransaction> {
+    assertVaultWritable('expense creation');
     const rawAmount = Number(input.amount);
-    if (!rawAmount || isNaN(rawAmount) || rawAmount <= 0) {
+    if (!rawAmount || !Number.isFinite(rawAmount) || rawAmount <= 0) {
       throw new Error('Expense amount must be greater than ₹0');
     }
     if (!input.categoryId) {
@@ -5891,6 +5935,7 @@ class RepositoryService {
    * Records a refund for an existing Cashflow expense (Task 8)
    */
   async recordExpenseRefund(input: RecordExpenseRefundInput): Promise<CashflowTransaction> {
+    assertVaultWritable('expense refund');
     const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
     const tx = await cfTable.get(input.transactionId);
     if (!tx) {
@@ -6115,8 +6160,9 @@ class RepositoryService {
   }
 
   async addCashflowIncome(input: CreateIncomeTransactionInput): Promise<CashflowTransaction> {
+    assertVaultWritable('income creation');
     const amount = Number(input.amount);
-    if (!amount || isNaN(amount) || amount <= 0) {
+    if (!amount || !Number.isFinite(amount) || amount <= 0) {
       throw new Error('Income amount must be greater than ₹0');
     }
     if (!input.categoryId) {
@@ -7116,6 +7162,7 @@ class RepositoryService {
   }
 
   async updateSettings(updates: Partial<UserSettings>): Promise<UserSettings> {
+    assertVaultWritable('settings update');
     const current = await this.getSettings();
     const updated: UserSettings = {
       ...current,

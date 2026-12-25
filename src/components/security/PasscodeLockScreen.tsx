@@ -363,16 +363,16 @@ export const PasscodeLockScreen: React.FC = () => {
             </div>
 
             <p className="text-xs text-slate-300 leading-relaxed">
-              Afinity encrypts your passcode salt locally in your browser. If you forgot your passcode, you can clear the PIN lock while preserving your existing financial records.
+              Afinity stores a salted hash of your passcode locally on this device to lock the interface. If you forgot your passcode, you can clear the PIN lock while preserving your existing financial records.
             </p>
 
             <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
               <div className="flex items-center gap-2 text-cyan-300 font-semibold">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Zero-Knowledge Protection</span>
+                <span>Local Device Passcode Lock</span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Resetting the lock removes the PIN barrier so you can re-enter your dashboard or set a new passcode in Preferences.
+                Resetting the lock removes the PIN barrier on this device so you can re-enter your dashboard or set a new passcode in Preferences. Local browser records remain unencrypted at rest.
               </p>
             </div>
 

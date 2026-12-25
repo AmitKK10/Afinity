@@ -71,3 +71,85 @@ export function createAsyncSubmitGuard() {
     },
   };
 }
+
+// ============================================================
+// SHARED VAULT MUTATION LOCK (IN-PROCESS + CROSS-TAB WEB LOCKS)
+// ============================================================
+
+export const VAULT_MUTATION_LOCK_NAME = 'afinity-vault-mutation-lock';
+let activeVaultMutation = false;
+
+export function isVaultMutationInProgress(): boolean {
+  return activeVaultMutation;
+}
+
+export function assertVaultWritable(operationLabel: string): void {
+  if (activeVaultMutation) {
+    throw new Error(
+      `A backup restore or import is currently in progress. Please wait before running ${operationLabel}.`
+    );
+  }
+}
+
+export function getVaultMutationLockCapabilities(): {
+  inProcessMutex: boolean;
+  crossTabWebLocks: boolean;
+} {
+  const hasWebLocks =
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as Navigator & { locks?: { request?: unknown } }).locks?.request);
+  return {
+    inProcessMutex: true,
+    crossTabWebLocks: hasWebLocks,
+  };
+}
+
+export async function runWithVaultMutationLock<T>(
+  operationLabel: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  if (activeVaultMutation) {
+    throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
+  }
+
+  const execute = async (): Promise<T> => {
+    if (activeVaultMutation) {
+      throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
+    }
+    activeVaultMutation = true;
+    try {
+      return await fn();
+    } finally {
+      activeVaultMutation = false;
+    }
+  };
+
+  type WebLockLike = {
+    request: <R>(
+      name: string,
+      options: { mode: 'exclusive'; ifAvailable: true },
+      callback: (lock: unknown) => Promise<R>
+    ) => Promise<R>;
+  };
+  const lockManager =
+    typeof navigator !== 'undefined'
+      ? ((navigator as Navigator & { locks?: WebLockLike }).locks ?? null)
+      : null;
+
+  if (lockManager && typeof lockManager.request === 'function') {
+    return await lockManager.request(
+      VAULT_MUTATION_LOCK_NAME,
+      { mode: 'exclusive', ifAvailable: true },
+      async (lock) => {
+        if (!lock) {
+          throw new Error(
+            `Another tab is currently modifying the vault. Cannot start ${operationLabel}.`
+          );
+        }
+        return await execute();
+      }
+    );
+  }
+
+  return await execute();
+}

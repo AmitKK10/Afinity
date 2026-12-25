@@ -73,9 +73,12 @@ export function formatRupee(
     return includeSymbol ? '₹0' : '0';
   }
 
+  const defaultExactDecimals =
+    typeof amount === 'number' && Math.abs(amount % 1) > 0.004 ? 2 : 0;
+
   const {
     showSign = false,
-    decimals = options?.exact ? 0 : globalDisplayPrefs.decimals,
+    decimals = options?.exact ? defaultExactDecimals : globalDisplayPrefs.decimals,
     compact = options?.exact ? false : globalDisplayPrefs.numberDisplayMode === 'compact',
     numberingSystem = globalDisplayPrefs.numberingSystem,
   } = options || {};
@@ -136,6 +139,27 @@ export function formatRupee(
   }
 
   return formatted;
+}
+
+/**
+ * Format an exact, unmasked, non-compact currency value.
+ * Always bypasses Privacy Mode and Compact display preferences (for audits, reconciliations, and confirmations).
+ */
+export function formatExactRupee(
+  amount: number | null | undefined,
+  options?: {
+    showSign?: boolean;
+    includeSymbol?: boolean;
+    decimals?: number;
+    numberingSystem?: 'indian' | 'international';
+  }
+): string {
+  return formatRupee(amount, {
+    ...options,
+    exact: true,
+    compact: false,
+    maskIfPrivate: false,
+  });
 }
 
 /**

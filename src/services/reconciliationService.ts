@@ -35,7 +35,7 @@ import {
   calculateOutstandingPayables,
 } from './calculations';
 import { calculateNextSIPDeductionDate } from '../utils/sipDateUtils';
-import { formatRupee } from '../utils/formatters';
+import { formatExactRupee as formatRupee } from '../utils/formatters';
 
 export type ReconciliationStatus = 'reconciled' | 'warning' | 'discrepancy';
 

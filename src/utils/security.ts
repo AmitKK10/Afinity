@@ -1,47 +1,151 @@
 /**
  * Afinity Security & Cryptographic Utilities
- * Provides offline SHA-256 hashing, salt generation, and biometric verification
+ * Provides CSPRNG salt generation, versioned PBKDF2-SHA256 passcode hashing
+ * (with backward-compatible legacy SHA-256 verification), and WebAuthn helpers.
  */
 
-/**
- * Generate a random cryptographic hex salt
- */
-export function generateSalt(length = 16): string {
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
-    const bytes = new Uint8Array(length);
-    window.crypto.getRandomValues(bytes);
-    return Array.from(bytes)
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+const PBKDF2_PREFIX = 'pbkdf2-sha256:v1:';
+export const PBKDF2_DEFAULT_ITERATIONS = 120_000;
+
+function getCryptoObject(): Crypto | null {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto) {
+    return globalThis.crypto;
   }
-  // Fallback random string
-  return Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  if (typeof window !== 'undefined' && window.crypto) {
+    return window.crypto;
+  }
+  return null;
+}
+
+function getRandomBytes(byteLength: number): Uint8Array<ArrayBuffer> {
+  const cryptoObj = getCryptoObject();
+  if (!cryptoObj || typeof cryptoObj.getRandomValues !== 'function') {
+    throw new Error('Cryptographically secure random number generation is unavailable in this environment.');
+  }
+  const bytes = new Uint8Array(new ArrayBuffer(byteLength));
+  cryptoObj.getRandomValues(bytes);
+  return bytes;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 /**
- * Hash a passcode with a salt using Web Crypto SHA-256 (with pure JS fallback)
+ * Constant-time string comparison to avoid trivial timing differences.
  */
-export async function hashPasscode(passcode: string, salt: string): Promise<string> {
-  const combined = `${passcode}::afinity_salt::${salt}`;
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const len = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
 
-  if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
+/**
+ * Returns true when a stored passcode hash uses the versioned PBKDF2-SHA256 format.
+ */
+export function isPbkdf2Hash(storedHash: string): boolean {
+  return typeof storedHash === 'string' && storedHash.startsWith(PBKDF2_PREFIX);
+}
+
+/**
+ * Returns true when a stored legacy hash should be transparently upgraded to PBKDF2-SHA256.
+ */
+export function needsPasscodeHashUpgrade(storedHash: string): boolean {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const cryptoObj = getCryptoObject();
+  if (!cryptoObj?.subtle) return false;
+  return !isPbkdf2Hash(storedHash);
+}
+
+/**
+ * Generate a cryptographically secure random hex salt (fails closed without CSPRNG).
+ */
+export function generateSalt(length = 16): string {
+  if (!Number.isInteger(length) || length < 8 || length > 128) {
+    throw new Error('Invalid salt length requested.');
+  }
+  return bytesToHex(getRandomBytes(length));
+}
+
+async function deriveLegacySha256Hash(passcode: string, salt: string): Promise<string> {
+  const combined = `${passcode}::afinity_salt::${salt}`;
+  const cryptoObj = getCryptoObject();
+
+  if (cryptoObj?.subtle) {
     try {
       const encoder = new TextEncoder();
       const data = encoder.encode(combined);
-      const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+      const hashBuffer = await cryptoObj.subtle.digest('SHA-256', data);
+      return bytesToHex(new Uint8Array(hashBuffer));
     } catch {
-      // If subtle crypto fails (e.g. non-secure context in old browser), use fallback
+      // Fall through to pure JS SHA-256 only for legacy verification in non-subtle contexts
     }
   }
 
-  // Pure JS fallback hash implementation
   return simpleSha256Fallback(combined);
 }
 
+async function derivePbkdf2Sha256Hash(
+  passcode: string,
+  salt: string,
+  iterations: number = PBKDF2_DEFAULT_ITERATIONS
+): Promise<string> {
+  const cryptoObj = getCryptoObject();
+  if (!cryptoObj?.subtle) {
+    throw new Error('Web Crypto PBKDF2 is unavailable in this environment.');
+  }
+  const encoder = new TextEncoder();
+  const keyMaterial = await cryptoObj.subtle.importKey(
+    'raw',
+    encoder.encode(passcode),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derivedBits = await cryptoObj.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(`afinity_pbkdf2_v1::${salt}`),
+      iterations,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return `${PBKDF2_PREFIX}${iterations}:${bytesToHex(new Uint8Array(derivedBits))}`;
+}
+
 /**
- * Verify an entered passcode against stored hash and salt
+ * Hash a passcode with a salt using PBKDF2-SHA256 (120,000 iterations) when Web Crypto
+ * SubtleCrypto is available; falls back to salted SHA-256 only if SubtleCrypto is unavailable.
+ */
+export async function hashPasscode(
+  passcode: string,
+  salt: string,
+  iterations: number = PBKDF2_DEFAULT_ITERATIONS
+): Promise<string> {
+  if (!passcode || !salt) {
+    throw new Error('Passcode and salt are required.');
+  }
+  const cryptoObj = getCryptoObject();
+  if (cryptoObj?.subtle) {
+    try {
+      return await derivePbkdf2Sha256Hash(passcode, salt, iterations);
+    } catch {
+      // Fall through to legacy SHA-256 if browser blocks SubtleCrypto PBKDF2
+    }
+  }
+  return deriveLegacySha256Hash(passcode, salt);
+}
+
+/**
+ * Verify an entered passcode against a stored hash (supports PBKDF2-SHA256 v1 and legacy SHA-256).
  */
 export async function verifyPasscode(
   inputPasscode: string,
@@ -49,8 +153,24 @@ export async function verifyPasscode(
   storedHash: string
 ): Promise<boolean> {
   if (!inputPasscode || !salt || !storedHash) return false;
-  const computedHash = await hashPasscode(inputPasscode, salt);
-  return computedHash === storedHash;
+
+  if (isPbkdf2Hash(storedHash)) {
+    const parts = storedHash.slice(PBKDF2_PREFIX.length).split(':');
+    if (parts.length !== 2) return false;
+    const iterations = Number(parts[0]);
+    if (!Number.isInteger(iterations) || iterations < 10_000 || iterations > 2_000_000) {
+      return false;
+    }
+    try {
+      const computed = await derivePbkdf2Sha256Hash(inputPasscode, salt, iterations);
+      return constantTimeEqual(computed, storedHash);
+    } catch {
+      return false;
+    }
+  }
+
+  const computedLegacy = await deriveLegacySha256Hash(inputPasscode, salt);
+  return constantTimeEqual(computedLegacy, storedHash);
 }
 
 /**
@@ -173,19 +293,8 @@ export async function registerBiometricCredential(): Promise<{
   }
 
   try {
-    const challenge = new Uint8Array(32);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(challenge);
-    } else {
-      for (let i = 0; i < 32; i++) challenge[i] = Math.floor(Math.random() * 256);
-    }
-
-    const userId = new Uint8Array(16);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(userId);
-    } else {
-      for (let i = 0; i < 16; i++) userId[i] = Math.floor(Math.random() * 256);
-    }
+    const challenge = getRandomBytes(32);
+    const userId = getRandomBytes(16);
 
     const rpId = getWebAuthnRpId();
 
@@ -269,12 +378,7 @@ export async function verifyBiometricsCredential(
   }
 
   try {
-    const challenge = new Uint8Array(32);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(challenge);
-    } else {
-      for (let i = 0; i < 32; i++) challenge[i] = Math.floor(Math.random() * 256);
-    }
+    const challenge = getRandomBytes(32);
 
     const rpId = getWebAuthnRpId();
 
@@ -361,7 +465,6 @@ function simpleSha256Fallback(ascii: string): string {
     0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
   ];
 
-  let compositeClear = false;
   words[asciiBitLength >> 5] |= 0x80 << (24 - (asciiBitLength % 32));
   words[(((asciiBitLength + 64) >> 9) << 4) + 15] = asciiBitLength;
 

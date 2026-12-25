@@ -195,20 +195,37 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
   const marginX = 14;
   let currentY = 14;
 
-  // Active entity arrays with safe property fallbacks
-  const activeBankAccounts = (data.bankAccounts || []).filter((a) => (a as any).status !== 'ARCHIVED' && !(a as any).archivedAt);
-  const activeFDs = (data.fixedDeposits || []).filter((f) => (f as any).status !== 'ARCHIVED' && !(f as any).archivedAt);
-  const activeCards = (data.creditCards || []).filter((c) => (c as any).status !== 'ARCHIVED' && !(c as any).archivedAt);
-  const activeCash = (data.cashHoldings || []).filter((c) => (c as any).status !== 'ARCHIVED' && !(c as any).archivedAt);
-  const activeWallets = (data.wallets || []).filter((w) => (w as any).status !== 'ARCHIVED' && !(w as any).archivedAt);
-  const activeInvestments = (data.investmentHoldings || []).filter((i) => (i as any).status !== 'ARCHIVED' && !(i as any).archivedAt);
-  const activeKhatabook = (data.khatabookEntries || []).filter((k) => (k as any).status !== 'ARCHIVED' && !(k as any).archivedAt);
-  const activeIPOs = (data.ipoApplications || []).filter((i) => (i as any).ipoStatus === 'APPLIED' || (i as any).ipoStatus === 'ALLOTTED' || (i as any).status === 'APPLIED');
+  // Active entity arrays with safe case-insensitive status checks
+  const isNotArchived = (record: unknown): boolean => {
+    const r = record as { status?: string; archivedAt?: string } | null | undefined;
+    if (!r) return false;
+    if (r.archivedAt) return false;
+    const status = String(r.status || '').toLowerCase();
+    return status !== 'archived' && status !== 'closed';
+  };
+  const activeBankAccounts = (data.bankAccounts || []).filter(isNotArchived);
+  const activeFDs = (data.fixedDeposits || []).filter(isNotArchived);
+  const activeCards = (data.creditCards || []).filter(isNotArchived);
+  const activeCash = (data.cashHoldings || []).filter(isNotArchived);
+  const activeWallets = (data.wallets || []).filter(isNotArchived);
+  const activeInvestments = (data.investmentHoldings || []).filter(isNotArchived);
+  const activeKhatabook = (data.khatabookEntries || []).filter(isNotArchived);
+  const activeIPOs = (data.ipoApplications || []).filter((i) => {
+    const st = String((i as any).ipoStatus || (i as any).status || '').toUpperCase();
+    return st === 'APPLIED' || st === 'ALLOTTED';
+  });
 
-  // Compute live financial totals
+  // Compute live financial totals (matching authoritative positive/overdraft bank semantics)
   const totalBankBal = activeBankAccounts
     .filter((b) => (b as any).includeInNetWorth !== false)
-    .reduce((sum, b) => sum + Number(b.balance || 0), 0);
+    .reduce((sum, b) => sum + Math.max(0, Number(b.balance || 0)), 0);
+
+  const totalOverdraftLiab = activeBankAccounts
+    .filter((b) => (b as any).includeInNetWorth !== false)
+    .reduce((sum, b) => {
+      const bal = Number(b.balance || 0);
+      return bal < 0 ? sum + Math.abs(bal) : sum;
+    }, 0);
 
   const totalFDBal = activeFDs
     .filter((f) => (f as any).includeInNetWorth !== false)
@@ -263,7 +280,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
   const creditUtilization = totalCreditLimit > 0 ? (totalCreditCardLiab / totalCreditLimit) * 100 : 0;
 
   const totalAssets = totalBankBal + totalFDBal + totalCashBal + totalWalletBal + totalInvestCurrentVal + totalKhatabookReceivables;
-  const totalLiabilities = totalCreditCardLiab + totalKhatabookPayables;
+  const totalLiabilities = totalCreditCardLiab + totalKhatabookPayables + totalOverdraftLiab;
   const netWorth = totalAssets - totalLiabilities;
 
   // Determine Title
@@ -327,7 +344,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `Scope: ${category === 'all' ? 'All 7 Asset & Liability Modules' : category.toUpperCase()} • Local-First Encrypted Vault • Currency: INR (Indian Rupees)`,
+    `Scope: ${category === 'all' ? 'All 7 Asset & Liability Modules' : category.toUpperCase()} • Local-First Browser Storage (Unencrypted at Rest) • Currency: INR (Indian Rupees)`,
     marginX,
     currentY
   );
@@ -838,7 +855,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
     doc.setFontSize(6.5);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      'Afinity Financial Report • Confidential & Encrypted • Generated locally via Afinity PWA',
+      'Afinity Financial Report • Confidential • Generated locally via Afinity PWA (stored unencrypted on device)',
       marginX,
       pageHeight - 6.5
     );

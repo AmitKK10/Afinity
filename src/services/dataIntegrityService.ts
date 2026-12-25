@@ -41,7 +41,7 @@ import {
 } from './calculations';
 import { calculateBudgetVsActual, getBudgetPeriodDates } from './budgetService';
 import { calculateGoalProgress } from './goalService';
-import { formatRupee } from '../utils/formatters';
+import { formatExactRupee as formatRupee } from '../utils/formatters';
 
 export interface DataIntegrityInputs {
   bankAccounts: BankAccount[];

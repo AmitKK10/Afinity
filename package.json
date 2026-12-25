@@ -10,9 +10,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts",
-    "test:unit": "tsx --test tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts",
-    "test:integration": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts",
+    "test": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts tests/task21_financialAudit.test.ts tests/task21_security.test.ts tests/task21_integrity.test.ts",
+    "test:unit": "tsx --test tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts tests/task21_security.test.ts",
+    "test:integration": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts tests/task21_financialAudit.test.ts tests/task21_integrity.test.ts",
     "test:e2e": "playwright test",
     "test:all": "npm test && npm run lint && npm run build",
     "benchmark:perf": "tsx scripts/benchmark_task20_4.ts"

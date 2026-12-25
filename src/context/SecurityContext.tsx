@@ -9,6 +9,7 @@ import {
   generateSalt,
   hashPasscode,
   verifyPasscode,
+  needsPasscodeHashUpgrade,
   checkBiometricsSupport,
   registerBiometricCredential,
   verifyBiometricsCredential,
@@ -57,6 +58,8 @@ const SecurityContext = createContext<SecurityContextType | undefined>(undefined
 const PASSHASH_ACTIVE_KEY = 'afinity_passcode_active';
 const SESSION_UNLOCKED_KEY = 'afinity_vault_unlocked_session';
 const LAST_ACTIVE_KEY = 'afinity_vault_last_active_ts';
+const FAILED_ATTEMPTS_KEY = 'afinity_vault_failed_attempts';
+const LOCKOUT_UNTIL_KEY = 'afinity_vault_lockout_until';
 const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
 const LOCKOUT_DURATION_SECONDS = 30;
 
@@ -86,13 +89,33 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCKED_KEY) === 'true';
       return !sessionUnlocked;
     } catch {
-      return false;
+      // Fail closed if storage access throws while passcode configuration is unknown
+      return Boolean(settings.passcodeEnabled);
     }
   });
 
   const [biometricAvailable, setBiometricAvailable] = useState<boolean>(false);
-  const [failedAttempts, setFailedAttempts] = useState<number>(0);
-  const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState<number>(0);
+  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const saved = Number(localStorage.getItem(FAILED_ATTEMPTS_KEY) || 0);
+      return Number.isFinite(saved) && saved >= 0 ? Math.floor(saved) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [lockoutRemainingSeconds, setLockoutRemainingSeconds] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const until = Number(localStorage.getItem(LOCKOUT_UNTIL_KEY) || 0);
+      if (Number.isFinite(until) && until > Date.now()) {
+        return Math.ceil((until - Date.now()) / 1000);
+      }
+      return 0;
+    } catch {
+      return 0;
+    }
+  });
 
   const hasBiometricCredential = Boolean(
     isBiometricCredentialRegistered(settings.biometricCredentialId)
@@ -137,7 +160,12 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         console.warn('Could not cache passcode status:', e);
       }
 
-      const sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCKED_KEY) === 'true';
+      let sessionUnlocked = false;
+      try {
+        sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCKED_KEY) === 'true';
+      } catch {
+        sessionUnlocked = false;
+      }
       if (!sessionUnlocked) {
         setIsLocked(true);
       }
@@ -213,19 +241,41 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       );
 
       if (isValid) {
+        // Transparently upgrade legacy single-round SHA-256 hash to PBKDF2-SHA256 v1
+        if (needsPasscodeHashUpgrade(settings.passcodeHash)) {
+          try {
+            const upgradedHash = await hashPasscode(enteredPin, settings.passcodeSalt);
+            if (upgradedHash !== settings.passcodeHash) {
+              await updateUserSettings({ passcodeHash: upgradedHash });
+            }
+          } catch {
+            // Keep existing valid legacy hash if upgrade cannot persist right now
+          }
+        }
         setIsLocked(false);
         setFailedAttempts(0);
         try {
           sessionStorage.setItem(SESSION_UNLOCKED_KEY, 'true');
           localStorage.setItem(LAST_ACTIVE_KEY, Date.now().toString());
+          localStorage.removeItem(FAILED_ATTEMPTS_KEY);
+          localStorage.removeItem(LOCKOUT_UNTIL_KEY);
         } catch {}
         return { success: true };
       } else {
         const nextAttempts = failedAttempts + 1;
         setFailedAttempts(nextAttempts);
+        try {
+          localStorage.setItem(FAILED_ATTEMPTS_KEY, String(nextAttempts));
+        } catch {}
 
         if (nextAttempts >= MAX_ATTEMPTS_BEFORE_LOCKOUT) {
           setLockoutRemainingSeconds(LOCKOUT_DURATION_SECONDS);
+          try {
+            localStorage.setItem(
+              LOCKOUT_UNTIL_KEY,
+              String(Date.now() + LOCKOUT_DURATION_SECONDS * 1000)
+            );
+          } catch {}
           return {
             success: false,
             error: `Incorrect PIN. Lockout active for ${LOCKOUT_DURATION_SECONDS}s.`,
@@ -246,6 +296,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       settings.passcodeHash,
       failedAttempts,
       lockoutRemainingSeconds,
+      updateUserSettings,
     ]
   );
 
@@ -257,6 +308,18 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     error?: string;
     noCredential?: boolean;
   }> => {
+    if (lockoutRemainingSeconds > 0) {
+      return {
+        success: false,
+        error: `Too many failed attempts. Please wait ${lockoutRemainingSeconds}s.`,
+      };
+    }
+    if (isLoading) {
+      return {
+        success: false,
+        error: 'Security settings are still loading. Please try again in a moment.',
+      };
+    }
     try {
       const res = await verifyBiometricsCredential(settings.biometricCredentialId);
       if (res.success) {
@@ -265,6 +328,8 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         try {
           sessionStorage.setItem(SESSION_UNLOCKED_KEY, 'true');
           localStorage.setItem(LAST_ACTIVE_KEY, Date.now().toString());
+          localStorage.removeItem(FAILED_ATTEMPTS_KEY);
+          localStorage.removeItem(LOCKOUT_UNTIL_KEY);
         } catch {}
         return { success: true };
       }
@@ -276,7 +341,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (err: any) {
       return { success: false, error: err?.message || 'Biometric authentication failed' };
     }
-  }, [settings.biometricCredentialId]);
+  }, [settings.biometricCredentialId, lockoutRemainingSeconds, isLoading]);
 
   /**
    * Enable Biometrics with explicit credential registration
