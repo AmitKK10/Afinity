@@ -11,7 +11,9 @@ import {
   WIDGET_SETTINGS_KEY,
   DEFAULT_WIDGET_SETTINGS,
   generateSampleDemoSnapshot,
+  maskWidgetSnapshot,
 } from './widgetDataService';
+import { getGlobalDisplayPreferences } from '../utils/formatters';
 
 export interface AfinityWidgetBridgePlugin {
   updateWidgetData(options: { snapshotJson: string }): Promise<{ success: boolean; message: string }>;
@@ -74,17 +76,36 @@ class CapacitorWidgetBridgeService {
 
   /**
    * Retrieves the current stored snapshot (from localStorage or demo fallback).
+   * Always applies privacy masking when Privacy Mode or widget masking is enabled,
+   * preventing stale unmasked snapshots from being displayed.
    */
   public getSnapshot(): AfinityWidgetSnapshot {
+    const mustMask =
+      Boolean(this.getSettings().maskSensitiveValues) ||
+      Boolean(getGlobalDisplayPreferences().privacyMode);
+
     try {
       const stored = localStorage.getItem(WIDGET_STORAGE_KEY);
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored) as AfinityWidgetSnapshot;
+        return mustMask ? maskWidgetSnapshot(parsed) : parsed;
       }
     } catch (e) {
       console.error('Error reading widget snapshot:', e);
     }
-    return generateSampleDemoSnapshot();
+    const demo = generateSampleDemoSnapshot();
+    return mustMask ? maskWidgetSnapshot(demo) : demo;
+  }
+
+  /**
+   * Removes cached widget snapshot from localStorage (e.g. privacy invalidation or vault clear).
+   */
+  public clearSnapshot(): void {
+    try {
+      localStorage.removeItem(WIDGET_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
   }
 
   /**

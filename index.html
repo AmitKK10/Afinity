@@ -29,14 +29,14 @@
       (function() {
         try {
           var metaColors = {
-            titanium_dark: ['#070b14', 'dark'],
+            titanium_dark: ['#090c10', 'dark'],
             midnight_amoled: ['#000000', 'dark'],
-            royal_sapphire: ['#060c1f', 'dark'],
-            emerald_wealth: ['#05110d', 'dark'],
-            luxury_gold: ['#0e0c0a', 'dark'],
-            graphite_silver: ['#111214', 'dark'],
-            aurora_violet: ['#0e091a', 'dark'],
-            pearl_light: ['#f5f7fb', 'light'],
+            royal_sapphire: ['#050b1c', 'dark'],
+            emerald_wealth: ['#04100c', 'dark'],
+            luxury_gold: ['#0c0a08', 'dark'],
+            graphite_silver: ['#101114', 'dark'],
+            aurora_violet: ['#0c0718', 'dark'],
+            pearl_light: ['#f4f5fa', 'light'],
             high_contrast_light: ['#f1f5f9', 'light']
           };
           var rawApp = localStorage.getItem('afinity_appearance');
@@ -47,6 +47,7 @@
           var cardStyle = 'elevated';
           var cardRadius = 'rounded';
           var animations = 'standard';
+          var effectIntensity = 'balanced';
           if (rawApp) {
             var parsed = JSON.parse(rawApp);
             if (parsed && typeof parsed === 'object') {
@@ -56,6 +57,7 @@
               if (typeof parsed.cardStyle === 'string') cardStyle = parsed.cardStyle;
               if (typeof parsed.cardRadius === 'string') cardRadius = parsed.cardRadius;
               if (typeof parsed.animations === 'string') animations = parsed.animations;
+              if (typeof parsed.effectIntensity === 'string') effectIntensity = parsed.effectIntensity;
             }
           }
           var t = String(themeId).toLowerCase();
@@ -81,6 +83,7 @@
           root.setAttribute('data-card-style', cardStyle);
           root.setAttribute('data-card-radius', cardRadius);
           root.setAttribute('data-animations', animations);
+          root.setAttribute('data-effect-intensity', effectIntensity);
           root.style.colorScheme = mode;
           root.style.setProperty('--color-bg-base', bg);
           if (localStorage.getItem('afinity_privacy_mode') === '1') {
@@ -92,7 +95,7 @@
       })();
     </script>
   </head>
-  <body class="bg-[var(--color-bg-base)] text-[var(--color-text-primary)] antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden min-h-screen">
+  <body class="bg-[var(--color-bg-base)] text-[var(--color-text-primary)] antialiased overflow-x-hidden min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -78,9 +78,30 @@ export function createAsyncSubmitGuard() {
 
 export const VAULT_MUTATION_LOCK_NAME = 'afinity-vault-mutation-lock';
 let activeVaultMutation = false;
+let activeVaultWriteCount = 0;
+let inProcessWriteQueue: Promise<void> = Promise.resolve();
+
+type WebLockOptions = { mode: 'exclusive'; ifAvailable?: boolean };
+type WebLockLike = {
+  request: <R>(
+    name: string,
+    options: WebLockOptions,
+    callback: (lock: unknown) => Promise<R>
+  ) => Promise<R>;
+};
+
+function getWebLockManager(): WebLockLike | null {
+  if (typeof navigator === 'undefined') return null;
+  const locks = (navigator as Navigator & { locks?: WebLockLike }).locks;
+  return locks && typeof locks.request === 'function' ? locks : null;
+}
 
 export function isVaultMutationInProgress(): boolean {
   return activeVaultMutation;
+}
+
+export function isVaultWriteInProgress(): boolean {
+  return activeVaultMutation || activeVaultWriteCount > 0;
 }
 
 export function assertVaultWritable(operationLabel: string): void {
@@ -94,26 +115,30 @@ export function assertVaultWritable(operationLabel: string): void {
 export function getVaultMutationLockCapabilities(): {
   inProcessMutex: boolean;
   crossTabWebLocks: boolean;
+  coordinationMode: 'web-locks-and-in-process' | 'in-process-only';
 } {
-  const hasWebLocks =
-    typeof navigator !== 'undefined' &&
-    Boolean((navigator as Navigator & { locks?: { request?: unknown } }).locks?.request);
+  const hasWebLocks = Boolean(getWebLockManager());
   return {
     inProcessMutex: true,
     crossTabWebLocks: hasWebLocks,
+    coordinationMode: hasWebLocks ? 'web-locks-and-in-process' : 'in-process-only',
   };
 }
 
+/**
+ * Exclusive fail-fast lock for destructive / whole-vault operations
+ * (full restore, import, clearAllData, resetToDemoData).
+ */
 export async function runWithVaultMutationLock<T>(
   operationLabel: string,
   fn: () => Promise<T>
 ): Promise<T> {
-  if (activeVaultMutation) {
+  if (activeVaultMutation || activeVaultWriteCount > 0) {
     throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
   }
 
   const execute = async (): Promise<T> => {
-    if (activeVaultMutation) {
+    if (activeVaultMutation || activeVaultWriteCount > 0) {
       throw new Error(`Another database operation is already in progress. Cannot start ${operationLabel}.`);
     }
     activeVaultMutation = true;
@@ -124,19 +149,8 @@ export async function runWithVaultMutationLock<T>(
     }
   };
 
-  type WebLockLike = {
-    request: <R>(
-      name: string,
-      options: { mode: 'exclusive'; ifAvailable: true },
-      callback: (lock: unknown) => Promise<R>
-    ) => Promise<R>;
-  };
-  const lockManager =
-    typeof navigator !== 'undefined'
-      ? ((navigator as Navigator & { locks?: WebLockLike }).locks ?? null)
-      : null;
-
-  if (lockManager && typeof lockManager.request === 'function') {
+  const lockManager = getWebLockManager();
+  if (lockManager) {
     return await lockManager.request(
       VAULT_MUTATION_LOCK_NAME,
       { mode: 'exclusive', ifAvailable: true },
@@ -152,4 +166,58 @@ export async function runWithVaultMutationLock<T>(
   }
 
   return await execute();
+}
+
+/**
+ * Serialized exclusive write lock for ordinary financial mutations.
+ * - Immediately rejects if an exclusive restore/import/reset is active in this tab.
+ * - Acquires the SAME shared Web Lock (`VAULT_MUTATION_LOCK_NAME`) across tabs when supported,
+ *   queuing ordinary writes so concurrent tabs serialize safely instead of racing.
+ * - Falls back to an in-process async FIFO queue when Web Locks are unavailable.
+ */
+export async function runWithVaultWriteLock<T>(
+  operationLabel: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  assertVaultWritable(operationLabel);
+
+  const runQueuedInProcess = async (): Promise<T> => {
+    const previous = inProcessWriteQueue;
+    let releaseQueue!: () => void;
+    inProcessWriteQueue = new Promise<void>((resolve) => {
+      releaseQueue = resolve;
+    });
+
+    await previous;
+    try {
+      assertVaultWritable(operationLabel);
+      activeVaultWriteCount++;
+      try {
+        return await fn();
+      } finally {
+        activeVaultWriteCount--;
+      }
+    } finally {
+      releaseQueue();
+    }
+  };
+
+  const lockManager = getWebLockManager();
+  if (lockManager) {
+    return await lockManager.request(
+      VAULT_MUTATION_LOCK_NAME,
+      { mode: 'exclusive' },
+      async () => {
+        assertVaultWritable(operationLabel);
+        activeVaultWriteCount++;
+        try {
+          return await fn();
+        } finally {
+          activeVaultWriteCount--;
+        }
+      }
+    );
+  }
+
+  return await runQueuedInProcess();
 }

@@ -29,6 +29,7 @@ export interface AfinityWidgetSnapshot {
   generatedAt: string;
   lastSyncedTimestamp: number;
   isDemoData: boolean;
+  isPrivacyMasked?: boolean;
   currencySymbol: string;
 
   // 1. Net Worth & Balance Totals

@@ -245,11 +245,15 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (needsPasscodeHashUpgrade(settings.passcodeHash)) {
           try {
             const upgradedHash = await hashPasscode(enteredPin, settings.passcodeSalt);
-            if (upgradedHash !== settings.passcodeHash) {
+            if (
+              upgradedHash !== settings.passcodeHash &&
+              (await verifyPasscode(enteredPin, settings.passcodeSalt, upgradedHash))
+            ) {
               await updateUserSettings({ passcodeHash: upgradedHash });
             }
-          } catch {
-            // Keep existing valid legacy hash if upgrade cannot persist right now
+          } catch (upgradeErr) {
+            // Keep existing valid legacy hash so failed upgrades never lock out users
+            console.warn('Passcode hash upgrade deferred; existing credential retained.', upgradeErr);
           }
         }
         setIsLocked(false);

@@ -263,20 +263,55 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
           </div>
         </div>
 
-        {/* Live Blocked Amount Preview */}
-        <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#0c1f30] to-[#07111b] border border-cyan-500/30 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] text-slate-400 block">Blocked ASBA Capital</span>
-            <span className="text-base font-bold font-mono text-cyan-300">
-              {formatRupee(blockedAmount)}
-            </span>
+        {/* Live Blocked Amount & ASBA Balance Treatment Preview */}
+        <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#0c1f30] to-[#07111b] border border-cyan-500/30 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-[11px] text-slate-400 block">Blocked ASBA Capital</span>
+              <span className="text-base font-bold font-mono text-cyan-300">
+                {formatRupee(blockedAmount)}
+              </span>
+            </div>
+            <div className="text-right text-[11px] text-slate-400">
+              <span>{totalShares} total shares</span>
+              <span className="block text-slate-300 font-semibold">
+                Held via {selectedBank ? selectedBank.displayName || selectedBank.name : bankUsed}
+              </span>
+            </div>
           </div>
-          <div className="text-right text-[11px] text-slate-400">
-            <span>{totalShares} total shares</span>
-            <span className="block text-slate-300 font-semibold">
-              Held via {selectedBank ? selectedBank.displayName || selectedBank.name : bankUsed}
-            </span>
-          </div>
+          {selectedBank && ipoStatus === 'applied' && (
+            <div className="pt-2 border-t border-cyan-500/20 grid grid-cols-3 gap-2 text-[10px]">
+              <div>
+                <span className="text-slate-400 block">Current Available</span>
+                <span className="font-mono font-semibold text-slate-200">
+                  {formatRupee(selectedBank.balance)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Post-Lien Available</span>
+                <span className="font-mono font-semibold text-amber-300">
+                  {formatRupee(
+                    initialData && (initialData.ipoStatus === 'applied' || initialData.ipoStatus === 'blocked')
+                      ? Number(selectedBank.balance || 0) + Number(initialData.blockedAmount || 0) - blockedAmount
+                      : Number(selectedBank.balance || 0) - blockedAmount
+                  )}
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block">Total Funds (incl. Lien)</span>
+                <span className="font-mono font-semibold text-emerald-300">
+                  {formatRupee(
+                    initialData && (initialData.ipoStatus === 'applied' || initialData.ipoStatus === 'blocked')
+                      ? Number(selectedBank.balance || 0) + Number(initialData.blockedAmount || 0)
+                      : Number(selectedBank.balance || 0)
+                  )}
+                </span>
+              </div>
+              <p className="col-span-3 text-[10px] text-slate-400 leading-snug">
+                ASBA funds are deducted once from available bank balance and tracked separately in Total Assets under Blocked ASBA Funds — Net Worth stays unchanged. Do not manually subtract the lien from your bank balance.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

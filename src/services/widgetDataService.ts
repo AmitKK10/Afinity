@@ -16,13 +16,14 @@ import {
   SIPRecord,
   PortfolioSummary,
   SIPSafetyReport,
+  AuditEvent,
 } from '../types';
 import {
   CreditPositionSummary,
   BankPositionSummary,
   calculateCardBillingCycle,
 } from './calculations';
-import { formatRupee } from '../utils/formatters';
+import { formatRupee, getGlobalDisplayPreferences, PRIVACY_MASK } from '../utils/formatters';
 
 export const WIDGET_STORAGE_KEY = 'afinity_widget_snapshot';
 export const WIDGET_SETTINGS_KEY = 'afinity_widget_settings';
@@ -34,6 +35,65 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSyncSettings = {
   preferredCommitmentType: 'auto',
   lastSyncedAt: undefined,
 };
+
+/**
+ * Infers whether the vault currently contains unmodified initial seeded demo data
+ * using the authoritative auditEvents log (no duplicate demo-data state flag).
+ */
+export function inferIsDemoVault(auditEvents: AuditEvent[] = []): boolean {
+  if (!Array.isArray(auditEvents) || auditEvents.length === 0) return false;
+  const sorted = [...auditEvents].sort((a, b) =>
+    String(b.timestamp || '').localeCompare(String(a.timestamp || ''))
+  );
+  const latestResetIdx = sorted.findIndex((e) => e.type === 'DATA_RESET');
+  if (latestResetIdx === -1) return false;
+  const latestReset = sorted[latestResetIdx];
+  const isSeedReset =
+    latestReset.metadata?.source === 'first_launch_seed' ||
+    latestReset.entityName === 'Initial Seed Data';
+  if (!isSeedReset) return false;
+
+  // Check if any user financial mutation occurred after the seed reset
+  const eventsAfterReset = sorted.slice(0, latestResetIdx);
+  const hasUserMutation = eventsAfterReset.some(
+    (e) =>
+      e.type !== 'DATA_RESET' &&
+      e.type !== 'BACKUP_CREATED' &&
+      e.entityType !== 'system'
+  );
+  return !hasUserMutation;
+}
+
+/**
+ * Returns a privacy-masked copy of a widget snapshot so unmasked values
+ * (including tooltip descriptions and cached localStorage strings) are never exposed
+ * when Privacy Mode is enabled. Note: Visual masking is NOT encryption.
+ */
+export function maskWidgetSnapshot(snapshot: AfinityWidgetSnapshot): AfinityWidgetSnapshot {
+  const maskedVal = `₹${PRIVACY_MASK}`;
+  return {
+    ...snapshot,
+    isPrivacyMasked: true,
+    formattedNetWorth: maskedVal,
+    formattedNetWorthCompact: maskedVal,
+    formattedTotalAssets: maskedVal,
+    formattedTotalLiabilities: maskedVal,
+    formattedBankBalance: maskedVal,
+    formattedInvestmentValue: maskedVal,
+    formattedCreditOutstanding: maskedVal,
+    investmentGainPercentage: undefined,
+    nextCommitment: snapshot.nextCommitment
+      ? {
+          ...snapshot.nextCommitment,
+          formattedAmount: maskedVal,
+        }
+      : null,
+    paymentSafety: {
+      ...snapshot.paymentSafety,
+      description: 'Details hidden while Privacy Mode is enabled (visual masking only).',
+    },
+  };
+}
 
 /**
  * Strips any sensitive numbers (like card 16-digit or 4-digit numbers, account numbers)
@@ -282,39 +342,53 @@ export function generateLiveWidgetSnapshot(params: {
     sipSafetyReport
   );
 
+  const shouldMask = Boolean(
+    settings.maskSensitiveValues || getGlobalDisplayPreferences().privacyMode
+  );
+
   const now = new Date();
 
-  return {
+  const snapshot: AfinityWidgetSnapshot = {
     version: 1,
     generatedAt: now.toISOString(),
     lastSyncedTimestamp: now.getTime(),
     isDemoData,
+    isPrivacyMasked: shouldMask,
     currencySymbol: '₹',
 
-    netWorth,
+    netWorth: shouldMask ? 0 : netWorth,
     formattedNetWorth: formatRupee(netWorth),
     formattedNetWorthCompact: formatRupee(netWorth, { compact: true }),
 
-    totalAssets,
+    totalAssets: shouldMask ? 0 : totalAssets,
     formattedTotalAssets: formatRupee(totalAssets, { compact: true }),
 
-    totalLiabilities,
+    totalLiabilities: shouldMask ? 0 : totalLiabilities,
     formattedTotalLiabilities: formatRupee(totalLiabilities, { compact: true }),
 
-    availableBankBalance: availableBank,
+    availableBankBalance: shouldMask ? 0 : availableBank,
     formattedBankBalance: formatRupee(availableBank),
     activeBankAccountsCount: bankAccounts.filter((b) => b.status === 'active').length,
 
-    investmentValue: investments,
+    investmentValue: shouldMask ? 0 : investments,
     formattedInvestmentValue: formatRupee(investments, { compact: true }),
     investmentGainPercentage: undefined,
 
-    creditCardOutstanding: creditDues,
+    creditCardOutstanding: shouldMask ? 0 : creditDues,
     formattedCreditOutstanding: formatRupee(creditDues),
     activeCardsCount: creditCards.filter((c) => c.status === 'active').length,
 
-    nextCommitment,
-    paymentSafety,
+    nextCommitment: nextCommitment
+      ? shouldMask
+        ? { ...nextCommitment, amount: 0, formattedAmount: `₹${PRIVACY_MASK}` }
+        : nextCommitment
+      : null,
+    paymentSafety: shouldMask
+      ? {
+          ...paymentSafety,
+          description: 'Details hidden while Privacy Mode is enabled (visual masking only).',
+        }
+      : paymentSafety,
 
     deepLinks: {
       home: 'afinity://home',
@@ -324,6 +398,8 @@ export function generateLiveWidgetSnapshot(params: {
       widgets: 'afinity://widgets',
     },
   };
+
+  return shouldMask ? maskWidgetSnapshot(snapshot) : snapshot;
 }
 
 /**

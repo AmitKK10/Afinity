@@ -240,7 +240,9 @@ export class MarketPriceService {
           key = `IPO:${holding.symbol || holding.name}`;
         } else if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
           key = `MF:${holding.schemeCode || holding.symbol || holding.name}`;
-        } else if (rawType === 'GOLD' || rawType === 'SGB') {
+        } else if (rawType === 'SGB') {
+          key = `SGB:${holding.symbol || holding.name}:${holding.unit || 'GRAM'}`;
+        } else if (rawType === 'GOLD' || rawType === 'JEWELLERY') {
           key = `GOLD:${holding.unit || 'GRAM'}`;
         } else if (rawType === 'ETF') {
           key = `ETF:${holding.symbol || holding.name}`;
@@ -300,7 +302,7 @@ export class MarketPriceService {
             } else if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
               const codeOrName = representative.schemeCode || representative.symbol || representative.name;
               res = await this.provider.getMutualFundNAV(codeOrName, representative.name);
-            } else if (rawType === 'GOLD' || rawType === 'SGB') {
+            } else if (rawType === 'GOLD' || rawType === 'SGB' || rawType === 'JEWELLERY') {
               res = await this.provider.getGoldPrice(representative.unit || 'GRAM');
             } else if (rawType === 'ETF' && this.provider.getEtfPrice) {
               const symbol = representative.symbol || representative.name;
@@ -611,6 +613,44 @@ export class MarketPriceService {
           isValid: false,
           reason: 'Holding is a Stock/ETF, but Mutual Fund NAV was returned. Rejected.',
         };
+      }
+    } else if (rawHoldingType === 'GOLD' || rawHoldingType === 'SGB' || rawHoldingType === 'JEWELLERY') {
+      const resSymUpper = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').toUpperCase();
+      const resInst = (result.instrumentType || '').toString().toUpperCase();
+      if (
+        resSymUpper === 'GOLDBEES' ||
+        resSymUpper === 'HDFCGOLD' ||
+        resSymUpper === 'SETFGOLD' ||
+        resInst === 'ETF' ||
+        resInst === 'STOCK' ||
+        resInst === 'MUTUAL_FUND' ||
+        result.source === 'AMFI'
+      ) {
+        return {
+          isValid: false,
+          reason: `Holding is ${rawHoldingType}, which cannot accept ${resSymUpper || resInst || result.source} unit prices. Retaining manual valuation.`,
+        };
+      }
+      if (rawHoldingType === 'SGB' && resInst && resInst !== 'SGB') {
+        return {
+          isValid: false,
+          reason: `Holding is Sovereign Gold Bond (SGB), but provider returned ${resInst} price. Rejected to prevent cross-instrument pricing.`,
+        };
+      }
+      if (rawHoldingType === 'GOLD' || rawHoldingType === 'JEWELLERY') {
+        const holdingUnit = (holding.unit || 'GRAM').toString().trim().toUpperCase();
+        if (holdingUnit !== 'GRAM' && holdingUnit !== 'GRAMS' && resSymUpper.includes('GRAM')) {
+          return {
+            isValid: false,
+            reason: `Unit mismatch: holding unit is ${holdingUnit}, but quote is priced per GRAM. Rejected.`,
+          };
+        }
+        if (resSymUpper.includes('DERIVED')) {
+          return {
+            isValid: false,
+            reason: 'Derived ETF gold prices cannot be assigned to physical gold or jewellery holdings. Rejected.',
+          };
+        }
       }
     }
 

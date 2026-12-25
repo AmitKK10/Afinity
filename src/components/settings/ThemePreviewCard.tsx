@@ -74,9 +74,12 @@ export const ThemePreviewCard: React.FC<ThemePreviewCardProps> = ({
     <div
       id="appearance-live-preview"
       data-preview-theme={themeDef.id}
+      data-effect-intensity={preferences.effectIntensity}
       style={{
         ...sampleVars,
         backgroundColor: 'var(--color-bg-base)',
+        backgroundImage:
+          preferences.effectIntensity === 'minimal' ? undefined : 'var(--mesh-gradient)',
         color: 'var(--color-text-primary)',
         borderColor: 'var(--color-border-default)',
         fontFamily: 'var(--font-sans)',

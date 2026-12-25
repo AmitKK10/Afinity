@@ -35,15 +35,16 @@ export const LargeWidgetView: React.FC<LargeWidgetViewProps> = ({
     }
   };
 
-  const displayNetWorth = maskValues ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
-  const displayAssets = maskValues ? '••••••' : snapshot.formattedTotalAssets;
-  const displayLiabilities = maskValues ? '••••••' : snapshot.formattedTotalLiabilities;
-  const displayInvestments = maskValues ? '••••••' : snapshot.formattedInvestmentValue;
-  const displayBank = maskValues ? '••••••' : snapshot.formattedBankBalance;
-  const displayCredit = maskValues ? '••••••' : snapshot.formattedCreditOutstanding;
+  const effectiveMask = maskValues || Boolean(snapshot.isPrivacyMasked);
+  const displayNetWorth = effectiveMask ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
+  const displayAssets = effectiveMask ? '••••••' : snapshot.formattedTotalAssets;
+  const displayLiabilities = effectiveMask ? '••••••' : snapshot.formattedTotalLiabilities;
+  const displayInvestments = effectiveMask ? '••••••' : snapshot.formattedInvestmentValue;
+  const displayBank = effectiveMask ? '••••••' : snapshot.formattedBankBalance;
+  const displayCredit = effectiveMask ? '••••••' : snapshot.formattedCreditOutstanding;
 
   const next = snapshot.nextCommitment;
-  const displayNextAmount = maskValues ? '••••••' : next?.formattedAmount || '₹0';
+  const displayNextAmount = effectiveMask ? '••••••' : next?.formattedAmount || '₹0';
   const safety = snapshot.paymentSafety;
   const isSafe = safety.status === 'SAFE';
   const isWarning = safety.status === 'WARNING';

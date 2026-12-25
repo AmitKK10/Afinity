@@ -8,6 +8,7 @@ interface BottomSheetProps {
   title?: string;
   subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   maxHeight?: string;
   id?: string;
   disableClose?: boolean;
@@ -30,6 +31,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   subtitle,
   children,
+  footer,
   maxHeight = 'max-h-[88dvh]',
   id,
   disableClose = false,
@@ -110,6 +112,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   return (
     <div
       id={id || 'afinity-bottom-sheet-portal'}
+      data-ui-v2=""
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
@@ -118,7 +121,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
+        className="af-modal-overlay fixed inset-0 transition-opacity"
         onClick={() => {
           if (closeOnBackdrop) attemptClose();
         }}
@@ -130,7 +133,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         ref={sheetRef}
         tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border-t sm:border border-[var(--color-border-default)] shadow-2xl flex flex-col overflow-hidden pb-safe animate-in slide-in-from-bottom-8 duration-300 outline-none',
+          'af-sheet-surface relative z-10 w-full max-w-lg rounded-t-[24px] sm:rounded-[var(--card-radius)] flex flex-col overflow-hidden pb-safe animate-in slide-in-from-bottom-8 duration-300 outline-none',
           maxHeight
         )}
       >
@@ -141,10 +144,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
         {/* Header */}
         {(title || subtitle) && (
-          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3 pb-3 border-b border-[var(--color-border-subtle)]">
+          <div
+            className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-2.5 pb-3 border-b"
+            style={{ borderBottomColor: 'var(--divider)' }}
+          >
             <div className="min-w-0">
               {title && (
-                <h3 id={titleId} className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
+                <h3
+                  id={titleId}
+                  className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] font-heading tracking-tight"
+                >
                   {title}
                 </h3>
               )}
@@ -157,15 +166,27 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
               onClick={attemptClose}
               disabled={disableClose}
               aria-label={disableClose ? 'Please wait until operation finishes' : 'Close dialog'}
-              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer shrink-0"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         )}
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4">
+          {children}
+        </div>
+
+        {/* Optional Sticky Footer */}
+        {footer && (
+          <div
+            className="flex-shrink-0 px-4 sm:px-5 py-3 border-t bg-[var(--color-bg-subtle)] pb-safe"
+            style={{ borderTopColor: 'var(--divider)' }}
+          >
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

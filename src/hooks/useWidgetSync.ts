@@ -1,17 +1,21 @@
 /**
  * Afinity Widget Synchronization Hook
- * Observes financial data context changes and auto-synchronizes snapshots
- * with the native Android widget provider and companion preview.
+ * Observes financial data context changes, Privacy Mode toggles, and demo-data status
+ * to keep cached snapshots and widget previews synchronized and masked.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useFinancialData } from '../context/FinancialDataContext';
 import { AfinityWidgetSnapshot, WidgetSyncSettings } from '../types/widget';
 import {
   generateLiveWidgetSnapshot,
   generateSampleDemoSnapshot,
+  inferIsDemoVault,
+  maskWidgetSnapshot,
 } from '../services/widgetDataService';
 import { capacitorWidgetBridge } from '../services/capacitorWidgetBridge';
+import { APPEARANCE_CHANGE_EVENT } from '../services/themeEngine';
+import { getGlobalDisplayPreferences } from '../utils/formatters';
 
 export function useWidgetSync() {
   const {
@@ -25,10 +29,14 @@ export function useWidgetSync() {
     creditPosition,
     bankPosition,
     sipSafetyReport,
+    auditEvents,
   } = useFinancialData();
 
   const [settings, setSettings] = useState<WidgetSyncSettings>(() =>
     capacitorWidgetBridge.getSettings()
+  );
+  const [privacyMode, setPrivacyMode] = useState<boolean>(() =>
+    Boolean(getGlobalDisplayPreferences().privacyMode)
   );
   const [snapshot, setSnapshot] = useState<AfinityWidgetSnapshot>(() =>
     capacitorWidgetBridge.getSnapshot()
@@ -39,12 +47,31 @@ export function useWidgetSync() {
   );
   const [previewDataSource, setPreviewDataSource] = useState<'live' | 'demo'>('live');
 
-  const debounceTimerRef = useRef<any>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Generates current live snapshot from React context
+  const isVaultDemoData = useMemo(() => inferIsDemoVault(auditEvents), [auditEvents]);
+
+  // Listen for Privacy Mode / Appearance toggles across the app
+  useEffect(() => {
+    const handleAppearanceChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ appearance?: { privacyMode?: boolean } }>).detail;
+      const nextPrivacy =
+        typeof detail?.appearance?.privacyMode === 'boolean'
+          ? detail.appearance.privacyMode
+          : Boolean(getGlobalDisplayPreferences().privacyMode);
+      setPrivacyMode(nextPrivacy);
+    };
+    window.addEventListener(APPEARANCE_CHANGE_EVENT, handleAppearanceChange);
+    return () => {
+      window.removeEventListener(APPEARANCE_CHANGE_EVENT, handleAppearanceChange);
+    };
+  }, []);
+
+  // Generates current live snapshot from React context using authoritative demo/privacy flags
   const computeCurrentSnapshot = useCallback(
     (customSettings?: WidgetSyncSettings): AfinityWidgetSnapshot => {
-      return generateLiveWidgetSnapshot({
+      const effectiveSettings = customSettings || settings;
+      const base = generateLiveWidgetSnapshot({
         netWorth,
         totalAssets,
         totalLiabilities,
@@ -55,9 +82,15 @@ export function useWidgetSync() {
         creditPosition,
         bankPosition,
         sipSafetyReport,
-        isDemoData: false,
-        settings: customSettings || settings,
+        isDemoData: isVaultDemoData,
+        settings: {
+          ...effectiveSettings,
+          maskSensitiveValues: Boolean(effectiveSettings.maskSensitiveValues || privacyMode),
+        },
       });
+      return privacyMode || effectiveSettings.maskSensitiveValues
+        ? maskWidgetSnapshot(base)
+        : base;
     },
     [
       netWorth,
@@ -70,6 +103,8 @@ export function useWidgetSync() {
       creditPosition,
       bankPosition,
       sipSafetyReport,
+      isVaultDemoData,
+      privacyMode,
       settings,
     ]
   );
@@ -99,7 +134,16 @@ export function useWidgetSync() {
     [computeCurrentSnapshot]
   );
 
-  // Auto-sync whenever core financial balances change (debounced 1.5s)
+  // Immediately re-sync and overwrite cached localStorage snapshot when privacyMode or maskSensitiveValues changes
+  useEffect(() => {
+    const refreshed = computeCurrentSnapshot();
+    setSnapshot(refreshed);
+    if (privacyMode || settings.maskSensitiveValues) {
+      void capacitorWidgetBridge.syncSnapshot(refreshed);
+    }
+  }, [privacyMode, settings.maskSensitiveValues, computeCurrentSnapshot]);
+
+  // Auto-sync whenever core financial balances or demo state change (debounced 1.5s)
   useEffect(() => {
     if (!settings.autoSyncEnabled) return;
 
@@ -109,7 +153,7 @@ export function useWidgetSync() {
 
     debounceTimerRef.current = setTimeout(() => {
       const newSnap = computeCurrentSnapshot();
-      syncNow(newSnap);
+      void syncNow(newSnap);
     }, 1500);
 
     return () => {
@@ -124,7 +168,10 @@ export function useWidgetSync() {
     bankAccounts,
     creditCards,
     sips,
+    isVaultDemoData,
+    privacyMode,
     settings.autoSyncEnabled,
+    settings.maskSensitiveValues,
     computeCurrentSnapshot,
     syncNow,
   ]);
@@ -135,12 +182,20 @@ export function useWidgetSync() {
     setSettings(updated);
   }, []);
 
-  const demoSnapshot = generateSampleDemoSnapshot();
-  const activeSnapshot = previewDataSource === 'demo' ? demoSnapshot : snapshot;
+  const demoSnapshot = useMemo(() => {
+    const raw = generateSampleDemoSnapshot();
+    return privacyMode || settings.maskSensitiveValues ? maskWidgetSnapshot(raw) : raw;
+  }, [privacyMode, settings.maskSensitiveValues]);
+
+  const effectiveLiveSnapshot = useMemo(() => {
+    return privacyMode || settings.maskSensitiveValues ? maskWidgetSnapshot(snapshot) : snapshot;
+  }, [snapshot, privacyMode, settings.maskSensitiveValues]);
+
+  const activeSnapshot = previewDataSource === 'demo' ? demoSnapshot : effectiveLiveSnapshot;
 
   return {
     snapshot: activeSnapshot,
-    liveSnapshot: snapshot,
+    liveSnapshot: effectiveLiveSnapshot,
     demoSnapshot,
     previewDataSource,
     setPreviewDataSource,

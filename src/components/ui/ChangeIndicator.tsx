@@ -22,7 +22,6 @@ export const ChangeIndicator: React.FC<ChangeIndicatorProps> = ({
 }) => {
   const isPositive = (amount ?? 0) > 0 || (percentage ?? 0) > 0;
   const isNegative = (amount ?? 0) < 0 || (percentage ?? 0) < 0;
-  const isZero = !isPositive && !isNegative;
 
   const sizeClasses = {
     sm: 'text-xs px-2 py-0.5 gap-1',
@@ -48,28 +47,31 @@ export const ChangeIndicator: React.FC<ChangeIndicatorProps> = ({
 
   return (
     <div
+      data-ui-v2=""
       className={cn(
         'inline-flex items-center rounded-md font-medium tabular-nums transition-colors',
-        variant === 'pill' && sizeClasses[size],
+        variant === 'pill' ? sizeClasses[size] : 'gap-1 text-xs',
         getColors(),
         className
       )}
     >
-      {isPositive && <ArrowUpRight className="w-3.5 h-3.5 flex-shrink-0 stroke-[2.25]" />}
-      {isNegative && <ArrowDownRight className="w-3.5 h-3.5 flex-shrink-0 stroke-[2.25]" />}
-      {isZero && <Minus className="w-3.5 h-3.5 flex-shrink-0" />}
+      {isPositive && <ArrowUpRight className="w-3.5 h-3.5 shrink-0 stroke-[2.25]" aria-hidden="true" />}
+      {isNegative && <ArrowDownRight className="w-3.5 h-3.5 shrink-0 stroke-[2.25]" aria-hidden="true" />}
+      {!isPositive && !isNegative && <Minus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 
       <span className="font-semibold whitespace-nowrap">
-        {amount !== undefined && (
-          <span>{formatRupee(amount, { showSign: true })}</span>
+        {amount !== undefined && <span>{formatRupee(amount, { showSign: true })}</span>}
+        {amount !== undefined && percentage !== undefined && (
+          <span className="mx-1 opacity-70">·</span>
         )}
-        {amount !== undefined && percentage !== undefined && <span className="mx-1 opacity-70">·</span>}
-        {percentage !== undefined && (
-          <span>{formatPercentage(percentage, true)}</span>
-        )}
+        {percentage !== undefined && <span>{formatPercentage(percentage, true)}</span>}
       </span>
 
-      {label && <span className="text-[var(--color-text-muted)] font-normal whitespace-nowrap text-[11px] ml-0.5">{label}</span>}
+      {label && variant !== 'compact' && (
+        <span className="text-[var(--color-text-muted)] font-normal whitespace-nowrap text-[11px] ml-0.5">
+          {label}
+        </span>
+      )}
     </div>
   );
 };

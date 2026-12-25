@@ -24,6 +24,8 @@ import {
   CardStyleId,
   ChartPaletteMode,
   DisplayDensityId,
+  EFFECT_INTENSITY_OPTIONS,
+  EffectIntensityId,
   FONT_FAMILY_OPTIONS,
   FontFamilyId,
   FontScaleId,
@@ -520,6 +522,45 @@ export const AppearanceStudio: React.FC<AppearanceStudioProps> = ({
                   {r.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* 6. Effect Intensity (V2 Theme Reconstruction) */}
+          <div className="space-y-2 pt-2 border-t border-[var(--color-border-subtle)]">
+            <span className="text-xs font-semibold text-[var(--color-text-primary)] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Effect Intensity
+            </span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {EFFECT_INTENSITY_OPTIONS.map((opt) => {
+                const selected = appearance.effectIntensity === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    id={`effect-intensity-${opt.id}`}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      void applyAndPersist(
+                        { effectIntensity: opt.id as EffectIntensityId },
+                        `✓ Effect intensity set to ${opt.label}`
+                      )
+                    }
+                    className={`min-h-[48px] px-2.5 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
+                        : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:border-[var(--color-border-strong)]'
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold block font-heading">
+                      {opt.label}
+                    </span>
+                    <span className="text-[10px] text-[var(--color-text-muted)] block leading-tight mt-0.5">
+                      {opt.description}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

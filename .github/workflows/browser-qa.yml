@@ -33,10 +33,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npx playwright test
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

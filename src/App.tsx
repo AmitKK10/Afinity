@@ -19,6 +19,7 @@ import { PasscodeLockScreen } from './components/security/PasscodeLockScreen';
 import { PwaInstallBanner } from './components/pwa/PwaInstallBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { PageSkeleton, VaultLoadError } from './components/ui/PageState';
+import { AmbientBackdrop } from './components/ui/Effects';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
 import { isVaultMutationInProgress } from './services/backupRestoreService';
 import { hasUnsavedForms } from './utils/appSafety';
@@ -39,6 +40,9 @@ const CategoriesPage = lazy(() => import('./pages/Categories/CategoriesPage').th
 const CashflowPage = lazy(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
 const FinancialHealthPage = lazy(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazy(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
+const DesignShowcasePage = import.meta.env.DEV
+  ? lazy(() => import('./pages/DesignShowcase/DesignShowcasePage').then((m) => ({ default: m.DesignShowcasePage })))
+  : null;
 
 // Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import, settings) on demand
 const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
@@ -171,6 +175,8 @@ function LayoutWrapper() {
       case '/data-integrity':
       case '/reconciliation':
         return { title: 'Data Integrity & Reconciliation', subtitle: 'Audit checks, cross-ledger consistency & vault diagnostics' };
+      case '/design-showcase':
+        return { title: 'Design System Showcase', subtitle: 'Development-only V2 theme, typography & component laboratory' };
       default:
         return { title: 'Afinity Command Center', subtitle: 'Personal financial vault' };
     }
@@ -215,7 +221,7 @@ function LayoutWrapper() {
       {/* Accessible skip link for keyboard users */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-cyan-500 focus:text-slate-950 focus:font-bold focus:text-xs"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--color-accent-primary)] focus:text-[var(--color-accent-contrast)] focus:font-bold focus:text-xs"
       >
         Skip to main content
       </a>
@@ -231,7 +237,7 @@ function LayoutWrapper() {
         <div
           role="status"
           aria-live="polite"
-          className="bg-amber-600 text-slate-950 font-bold text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50"
+          className="bg-[var(--color-warning)] text-slate-950 font-bold text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50"
         >
           <WifiOff className="w-4 h-4 shrink-0" />
           <span>Offline Mode Active — All financial data is being read and saved to local IndexedDB storage.</span>
@@ -239,7 +245,8 @@ function LayoutWrapper() {
       )}
 
       {/* 2. Main Application App Shell */}
-      <div className="min-h-screen bg-[#080c16] text-slate-100 flex flex-col md:flex-row antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+      <div className="relative min-h-screen bg-[var(--color-bg-base)] text-[var(--color-text-primary)] flex flex-col md:flex-row antialiased">
+        <AmbientBackdrop />
         {/* Desktop Sidebar / Navigation Rail */}
         <DesktopSidebar
           onQuickUpdateClick={() => setIsQuickUpdateOpen(true)}
@@ -385,6 +392,11 @@ function LayoutWrapper() {
               <Route path="/data-integrity" element={<DataIntegrityPage />} />
               <Route path="/reconciliation" element={<DataIntegrityPage />} />
 
+              {/* Dev-only Design System Showcase (tree-shaken in production builds) */}
+              {import.meta.env.DEV && DesignShowcasePage && (
+                <Route path="/design-showcase" element={<DesignShowcasePage />} />
+              )}
+
               {/* Fallback to prevent black-screen on unknown routes */}
               <Route
                 path="*"
@@ -528,17 +540,17 @@ function LayoutWrapper() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed z-40 left-3 right-3 bottom-[78px] md:bottom-6 md:left-auto md:right-6 md:max-w-sm rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl shadow-black/80 px-4 py-3 flex items-center gap-3 text-xs text-slate-100"
+            className="fixed z-40 left-3 right-3 bottom-[78px] md:bottom-6 md:left-auto md:right-6 md:max-w-sm rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-highlight)] shadow-[var(--shadow-lg)] px-4 py-3 flex items-center gap-3 text-xs text-[var(--color-text-primary)]"
           >
-            <RefreshCw className="w-4 h-4 text-cyan-400 shrink-0" />
+            <RefreshCw className="w-4 h-4 text-[var(--color-accent-primary-hover)] shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-white font-heading">Update ready</p>
-              <p className="text-[11px] text-slate-300">Reload safely when you finish your current task.</p>
+              <p className="font-bold text-[var(--color-text-primary)] font-heading">Update ready</p>
+              <p className="text-[11px] text-[var(--color-text-secondary)]">Reload safely when you finish your current task.</p>
             </div>
             <button
               type="button"
               onClick={handleApplySwUpdate}
-              className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
+              className="af-btn-primary px-3 min-h-[36px] rounded-xl font-bold text-[11px] shrink-0 cursor-pointer"
             >
               Update
             </button>
@@ -546,7 +558,7 @@ function LayoutWrapper() {
               type="button"
               aria-label="Dismiss update notification"
               onClick={() => setWaitingSwWorker(null)}
-              className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer shrink-0"
+              className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] rounded-lg cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -558,9 +570,9 @@ function LayoutWrapper() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed top-5 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)] z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl shadow-black/80 flex items-center gap-2.5 text-xs font-bold text-white animate-in slide-in-from-top-4 duration-300"
+            className="fixed top-5 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)] z-50 px-4 py-2.5 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-highlight)] shadow-[var(--shadow-lg)] flex items-center gap-2.5 text-xs font-semibold text-[var(--color-text-primary)] animate-in slide-in-from-top-4 duration-300"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)] flex-shrink-0" />
             <span className="truncate sm:whitespace-normal">{toastMessage}</span>
           </div>
         )}

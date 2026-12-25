@@ -24,8 +24,9 @@ export const SmallWidgetView: React.FC<SmallWidgetViewProps> = ({
     }
   };
 
-  const displayNetWorth = maskValues ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
-  const displayBank = maskValues ? '••••••' : snapshot.formattedBankBalance;
+  const effectiveMask = maskValues || Boolean(snapshot.isPrivacyMasked);
+  const displayNetWorth = effectiveMask ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
+  const displayBank = effectiveMask ? '••••••' : snapshot.formattedBankBalance;
 
   return (
     <div

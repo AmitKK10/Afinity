@@ -109,12 +109,18 @@ export class MutualFundNavProvider {
     const startTime = Date.now();
     const fetchedAt = new Date().toISOString();
 
-    // 1. Try local server endpoint first if available
+    // 1. Try authoritative same-origin API endpoint first
     try {
-      const serverRes = await fetch(`/api/market-price/mf?schemeCode=${encodeURIComponent(schemeCode)}`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const serverRes = await fetch(`/api/market-price/mf?schemeCode=${encodeURIComponent(schemeCode)}`, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      clearTimeout(timeoutId);
       if (serverRes.ok) {
         const json = await serverRes.json();
-        if (json.isSuccess && json.price > 0) {
+        if (json && json.isSuccess && typeof json.price === 'number' && Number.isFinite(json.price) && json.price > 0) {
           return {
             ...json,
             fetchedAt,
@@ -126,7 +132,7 @@ export class MutualFundNavProvider {
         }
       }
     } catch {
-      // Local server route not reachable; continue to direct client fetch
+      // Same-origin API unreachable or returned malformed payload; continue to direct AMFI mirror
     }
 
     // 2. Direct client fetch to AMFI Open API mirror (api.mfapi.in)
@@ -310,40 +316,62 @@ export class StockPriceProvider {
       };
     }
 
-    // 2. Try server-side proxy route first (fast, reliable, no CORS issues)
+    // 2. Authoritative same-origin API endpoint ONLY (no untrusted public CORS proxies)
+    let apiErrorMessage: string | undefined;
     try {
-      const serverRes = await fetch(`/api/market-price/stock?symbol=${encodeURIComponent(cleanSymbol)}`);
-      if (serverRes.ok) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const serverRes = await fetch(`/api/market-price/stock?symbol=${encodeURIComponent(cleanSymbol)}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+
+      const contentType = serverRes.headers?.get?.('content-type') || '';
+      if (contentType && !contentType.includes('application/json')) {
+        apiErrorMessage = `Market API endpoint returned non-JSON response (${serverRes.status}) for "${cleanSymbol}".`;
+      } else {
         const json = await serverRes.json();
-        if (json.isSuccess && json.price > 0) {
+        if (serverRes.ok && json && json.isSuccess && typeof json.price === 'number' && Number.isFinite(json.price) && json.price > 0) {
+          const returnedBase = String(json.symbolOrIdentifier || cleanSymbol)
+            .replace(/\.NS$|\.BO$/, '')
+            .toUpperCase();
+          if (returnedBase === cleanSymbol) {
+            return {
+              ...json,
+              fetchedAt,
+              dataAsOf: json.asOfDate,
+              instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
+              providerName: 'Afinity Server + NSE/BSE',
+              latencyMs: Date.now() - startTime,
+            };
+          }
+          apiErrorMessage = `Market API returned mismatched symbol "${returnedBase}" for requested "${cleanSymbol}".`;
+        } else if (json?.isUnlisted) {
           return {
-            ...json,
+            symbolOrIdentifier: cleanSymbol,
+            price: 0,
+            currency: 'INR',
+            source: 'MANUAL',
+            timestamp: fetchedAt,
             fetchedAt,
-            dataAsOf: json.asOfDate,
-            instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
-            providerName: 'Afinity Server + NSE/BSE',
+            isSuccess: false,
+            isUnlisted: true,
+            instrumentType: 'UNLISTED_EQUITY',
+            providerName: 'Afinity Server',
+            errorMessage: json.errorMessage || `${cleanSymbol} is unlisted. Manual valuation retained.`,
             latencyMs: Date.now() - startTime,
           };
+        } else if (typeof json?.errorMessage === 'string' && json.errorMessage.trim()) {
+          apiErrorMessage = json.errorMessage;
         }
       }
     } catch {
-      // Local server route not reachable; continue to client-side multi-proxy
+      apiErrorMessage = `Same-origin market quote API is unavailable for "${cleanSymbol}".`;
     }
 
-    // 3. Client-side query to Yahoo Finance with multi-proxy failover
-    const tickersToTry = [`${cleanSymbol}.NS`, `${cleanSymbol}.BO`];
-
-    for (const ticker of tickersToTry) {
-      const quote = await this.fetchYahooQuote(ticker, cleanSymbol, resolvedStock?.isEtf);
-      if (quote && quote.isSuccess && quote.price > 0) {
-        return {
-          ...quote,
-          latencyMs: Date.now() - startTime,
-        };
-      }
-    }
-
-    // 4. STRICT FAILURE: Do NOT invent a fake price or return benchmark price
+    // 3. STRICT FAILURE: Never route tickers through third-party public CORS proxies or invent a price
     return {
       symbolOrIdentifier: cleanSymbol,
       price: 0,
@@ -354,85 +382,12 @@ export class StockPriceProvider {
       isSuccess: false,
       isStale: true,
       instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
-      providerName: 'NSE/BSE Public Feed',
-      errorMessage: `Could not fetch live market quote for "${cleanSymbol}". Retaining current manual price without altering portfolio.`,
+      providerName: 'Afinity Same-Origin Market API',
+      errorMessage:
+        apiErrorMessage ||
+        `Could not fetch live market quote for "${cleanSymbol}". Retaining current manual price without altering portfolio.`,
       latencyMs: Date.now() - startTime,
     };
-  }
-
-  private async fetchYahooQuote(
-    ticker: string,
-    cleanSymbol: string,
-    isEtf?: boolean
-  ): Promise<MarketPriceResult | null> {
-    const fetchedAt = new Date().toISOString();
-    const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=1d`;
-
-    // Multi-tier proxies
-    const urls = [
-      targetUrl,
-      `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
-    ];
-
-    for (const url of urls) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 4500);
-
-        const response = await fetch(url, {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-          const json = await response.json();
-          const meta = json?.chart?.result?.[0]?.meta;
-          const regularPrice = meta?.regularMarketPrice ?? meta?.chartPreviousClose;
-
-          if (typeof regularPrice === 'number' && regularPrice > 0) {
-            // Strict symbol verification
-            const returnedBase = (meta?.symbol || ticker).replace(/\.NS$|\.BO$/, '').toUpperCase();
-            if (returnedBase !== cleanSymbol) {
-              return null;
-            }
-
-            const previousClose = meta?.chartPreviousClose ?? meta?.previousClose ?? regularPrice;
-            const changeAmount = Math.round((regularPrice - previousClose) * 100) / 100;
-            const changePercentage =
-              previousClose > 0 ? Math.round((changeAmount / previousClose) * 10000) / 100 : 0;
-
-            const marketTimeMs = meta?.regularMarketTime ? meta.regularMarketTime * 1000 : Date.now();
-            const asOfDate = new Date(marketTimeMs).toISOString();
-
-            return {
-              symbolOrIdentifier: cleanSymbol,
-              price: Math.round(regularPrice * 100) / 100,
-              currency: 'INR',
-              source: ticker.endsWith('.BO') ? 'BSE' : 'NSE',
-              timestamp: fetchedAt,
-              fetchedAt,
-              asOfDate,
-              dataAsOf: asOfDate,
-              marketDate: asOfDate,
-              freshness: 'LIVE',
-              changeAmount,
-              changePercentage,
-              isSuccess: true,
-              instrumentType: isEtf ? 'ETF' : 'STOCK',
-              providerName: ticker.endsWith('.BO') ? 'BSE Real-Time Feed' : 'NSE Real-Time Feed',
-            };
-          }
-        }
-      } catch {
-        // Try next proxy
-      }
-    }
-
-    return null;
   }
 }
 
@@ -447,43 +402,22 @@ export class EtfPriceProvider extends StockPriceProvider {
 
 /**
  * Gold & Sovereign Gold Bond (SGB) Provider
+ *
+ * UNIT & INSTRUMENT SAFETY:
+ * A GOLDBEES ETF unit quote represents an exchange-traded fund share, NOT a guaranteed
+ * 1-gram physical gold spot price, 10-gram bar price, Sovereign Gold Bond (SGB) unit,
+ * or jewellery valuation (making charges, purity, GST). Therefore this provider NEVER
+ * multiplies or assigns GOLDBEES ETF prices to physical gold, SGB, or jewellery holdings.
+ * Until a verified direct bullion/SGB price feed is configured, manual valuation is preserved.
  */
 export class GoldPriceProvider {
-  private stockProvider = new StockPriceProvider();
-
-  async getGoldPrice(unit: string = 'GRAM'): Promise<MarketPriceResult> {
+  async getGoldPrice(unit: string = 'GRAM', assetType: string = 'GOLD'): Promise<MarketPriceResult> {
     const fetchedAt = new Date().toISOString();
+    const normalizedUnit = (unit || 'GRAM').toString().trim().toUpperCase();
+    const normalizedType = (assetType || 'GOLD').toString().trim().toUpperCase();
 
-    // 1. Try to fetch live Gold ETF (GOLDBEES.NS / HDFCGOLD.NS / SETFGOLD.NS)
-    try {
-      const goldBees = await this.stockProvider.getPrice('GOLDBEES');
-      if (goldBees.isSuccess && Number.isFinite(goldBees.price) && goldBees.price > 0) {
-        // Nippon India Gold BeES ETF represents approximately 0.01 gram of physical gold
-        const derivedGramPrice = Math.round(goldBees.price * 100 * 100) / 100;
-        if (Number.isFinite(derivedGramPrice) && derivedGramPrice > 0) {
-          return {
-            symbolOrIdentifier: 'GOLD_24K_DERIVED',
-            price: derivedGramPrice,
-            currency: 'INR',
-            source: 'NSE',
-            timestamp: fetchedAt,
-            fetchedAt,
-            asOfDate: goldBees.asOfDate,
-            dataAsOf: goldBees.dataAsOf,
-            freshness: 'LIVE',
-            isSuccess: true,
-            instrumentType: 'GOLD',
-            providerName: 'NSE Gold ETF Derived Market Feed',
-          };
-        }
-      }
-    } catch {
-      // Continue to explicit failure without inventing a benchmark price
-    }
-
-    // 2. STRICT FAILURE: Never return a hardcoded fallback gold price as live/recent market data.
     return {
-      symbolOrIdentifier: `GOLD_${unit.toUpperCase()}`,
+      symbolOrIdentifier: `${normalizedType}_${normalizedUnit}`,
       price: 0,
       currency: 'INR',
       source: 'MANUAL',
@@ -492,8 +426,11 @@ export class GoldPriceProvider {
       isSuccess: false,
       isStale: true,
       instrumentType: 'GOLD',
-      providerName: 'NSE Gold ETF Derived Market Feed',
-      errorMessage: 'Could not fetch live gold market quote (GOLDBEES). Retaining current manual valuation without altering portfolio.',
+      providerName: 'Manual Bullion Valuation',
+      errorMessage:
+        normalizedType === 'SGB'
+          ? `Automated Sovereign Gold Bond (SGB) market quote is unavailable (Gold ETF unit prices cannot be substituted for SGB units). Retaining current manual valuation.`
+          : `Automated physical gold quote (${normalizedUnit}) is unavailable (GOLDBEES ETF unit prices cannot be substituted for physical gold, 10g bars, or jewellery). Retaining current manual valuation.`,
     };
   }
 }

@@ -7,11 +7,9 @@ import {
   ChevronDown,
   ChevronRight,
   Plus,
-  SlidersHorizontal,
-  Sparkles,
-  HelpCircle,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
+import { useMotionConfig } from './Effects';
 
 export interface SelectOption<T = string> {
   value: T;
@@ -60,28 +58,26 @@ export interface SelectionSheetProps<T = string> {
 export const getBadgeColorClass = (color?: string) => {
   switch (color) {
     case 'emerald':
-      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+      return 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]';
     case 'cyan':
-      return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30';
     case 'blue':
-      return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+      return 'bg-[var(--color-info-soft)] text-[var(--color-info)] border-[var(--color-info-border)]';
     case 'amber':
-      return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+      return 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]';
     case 'purple':
-      return 'bg-purple-500/20 text-purple-300 border-purple-500/30';
-    case 'rose':
-      return 'bg-rose-500/20 text-rose-300 border-rose-500/30';
     case 'indigo':
-      return 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30';
+      return 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]';
+    case 'rose':
+      return 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]';
     default:
-      return 'bg-slate-800 text-slate-300 border-slate-700';
+      return 'bg-[var(--color-bg-pill)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]';
   }
 };
 
 const DEFAULT_EMPTY_ARRAY: any[] = [];
 
 /**
- * Universal Afinity Dark-Glass Selection Sheet & Modal
+ * Universal Theme-Aware Afinity Selection Sheet & Modal
  */
 export function SelectionSheet<T = string>({
   isOpen,
@@ -106,12 +102,12 @@ export function SelectionSheet<T = string>({
   footerContent,
   maxHeight = 'max-h-[60vh]',
 }: SelectionSheetProps<T>) {
+  const { canAnimate } = useMotionConfig();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [tempMultiSelected, setTempMultiSelected] = useState<T[]>(selectedValues);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Auto show search if more than 6 options unless explicitly configured
   const shouldShowSearch = showSearch !== undefined ? showSearch : options.length > 5;
 
   useEffect(() => {
@@ -119,16 +115,23 @@ export function SelectionSheet<T = string>({
       setSearchQuery('');
       setSelectedCategory('all');
       setTempMultiSelected(selectedValues || DEFAULT_EMPTY_ARRAY);
-      // Small timeout to focus search if available
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
       if (shouldShowSearch) {
-        setTimeout(() => {
-          searchInputRef.current?.focus();
-        }, 100);
+        const timer = window.setTimeout(() => {
+          searchInputRef.current?.focus({ preventScroll: true });
+        }, 120);
+        return () => {
+          window.clearTimeout(timer);
+          document.body.style.overflow = originalOverflow;
+        };
       }
+      return () => {
+        document.body.style.overflow = originalOverflow;
+      };
     }
   }, [isOpen, shouldShowSearch]);
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -139,7 +142,6 @@ export function SelectionSheet<T = string>({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Derived category list with counts
   const resolvedCategories = useMemo(() => {
     if (!categories || categories.length === 0) return null;
     return [
@@ -152,15 +154,11 @@ export function SelectionSheet<T = string>({
     ];
   }, [categories, options]);
 
-  // Filtered options
   const filteredOptions = useMemo(() => {
     return options.filter((option) => {
-      // Category filter
       if (selectedCategory !== 'all' && option.category && option.category !== selectedCategory) {
         return false;
       }
-
-      // Search query filter
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase().trim();
       const matchLabel = option.label.toLowerCase().includes(q);
@@ -168,7 +166,6 @@ export function SelectionSheet<T = string>({
       const matchBadge = option.badge ? option.badge.toLowerCase().includes(q) : false;
       const matchCategory = option.category ? option.category.toLowerCase().includes(q) : false;
       const matchKeywords = option.keywords ? option.keywords.some((k) => k.toLowerCase().includes(q)) : false;
-
       return matchLabel || matchSub || matchBadge || matchCategory || matchKeywords;
     });
   }, [options, selectedCategory, searchQuery]);
@@ -182,7 +179,6 @@ export function SelectionSheet<T = string>({
 
   const handleOptionClick = (option: SelectOption<T>) => {
     if (option.disabled) return;
-
     if (multiSelect) {
       const exists = tempMultiSelected.includes(option.value);
       const updated = exists
@@ -207,302 +203,310 @@ export function SelectionSheet<T = string>({
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-        {/* Backdrop */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-          className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
-        />
-
-        {/* Modal / Bottom Sheet Window */}
-        <motion.div
-          initial={{ opacity: 0, y: 40, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 30, scale: 0.96 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className="relative w-full max-w-lg bg-gradient-to-b from-[#161c28] to-[#0d121c] border border-slate-700/70 rounded-t-[28px] sm:rounded-3xl shadow-2xl shadow-black/90 overflow-hidden flex flex-col z-10 max-h-[88vh] sm:max-h-[82vh]"
+      {isOpen && (
+        <div
+          data-ui-v2=""
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          {/* Mobile Handle Pull Bar */}
-          <div className="sm:hidden w-full flex items-center justify-center pt-2.5 pb-1">
-            <div className="w-10 h-1 rounded-full bg-slate-700/80" />
-          </div>
+          {/* Theme-aware Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: canAnimate ? 0.18 : 0 }}
+            onClick={onClose}
+            className="af-modal-overlay fixed inset-0"
+            aria-hidden="true"
+          />
 
-          {/* Header */}
-          <div className="px-5 pt-3 pb-3 border-b border-slate-800/80 flex-shrink-0">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-white font-heading tracking-tight flex items-center gap-2">
-                  <span>{title}</span>
-                  {multiSelect && tempMultiSelected.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold">
-                      {tempMultiSelected.length} selected
-                    </span>
-                  )}
-                </h3>
-                {description && (
-                  <p className="text-xs text-slate-400 mt-0.5">{description}</p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer flex-shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
+          {/* Sheet Window */}
+          <motion.div
+            initial={canAnimate ? { opacity: 0, y: 36, scale: 0.97 } : { opacity: 0 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={canAnimate ? { opacity: 0, y: 24, scale: 0.97 } : { opacity: 0 }}
+            transition={
+              canAnimate
+                ? { type: 'spring', damping: 28, stiffness: 320 }
+                : { duration: 0.05 }
+            }
+            className="af-sheet-surface relative w-full max-w-lg rounded-t-[26px] sm:rounded-[var(--card-radius)] overflow-hidden flex flex-col z-10 max-h-[88dvh] sm:max-h-[82dvh]"
+          >
+            {/* Mobile Handle Pull Bar */}
+            <div className="sm:hidden w-full flex items-center justify-center pt-2.5 pb-1" aria-hidden="true">
+              <div className="w-10 h-1 rounded-full bg-[var(--color-border-strong)]" />
             </div>
 
-            {/* Search Bar */}
-            {shouldShowSearch && (
-              <div className="relative mt-3">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30 transition-all font-sans"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Category Filter Chips */}
-            {resolvedCategories && resolvedCategories.length > 1 && (
-              <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar pb-1">
-                {resolvedCategories.map((cat) => {
-                  const isCatActive = selectedCategory === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer flex-shrink-0',
-                        isCatActive
-                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                          : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800'
-                      )}
-                    >
-                      <span>{cat.label}</span>
-                      <span
-                        className={cn(
-                          'text-[10px] px-1 rounded-full',
-                          isCatActive ? 'bg-cyan-500/30 text-cyan-200' : 'bg-slate-800 text-slate-400'
-                        )}
-                      >
-                        {cat.count}
+            {/* Header */}
+            <div
+              className="px-4 sm:px-5 pt-2.5 pb-3 border-b flex-shrink-0"
+              style={{ borderBottomColor: 'var(--divider)' }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] font-heading tracking-tight flex items-center gap-2 flex-wrap">
+                    <span className="truncate">{title}</span>
+                    {multiSelect && tempMultiSelected.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] text-[var(--color-accent-primary-hover)] text-[11px] font-semibold">
+                        {tempMultiSelected.length} selected
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Options List Body */}
-          <div
-            className={cn(
-              'overflow-y-auto p-3 sm:p-4 space-y-1.5 flex-1',
-              maxHeight
-            )}
-          >
-            {filteredOptions.length === 0 ? (
-              <div className="py-8 px-4 text-center">
-                <div className="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-500">
-                  <Search className="w-5 h-5" />
+                    )}
+                  </h3>
+                  {description && (
+                    <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{description}</p>
+                  )}
                 </div>
-                <p className="text-sm font-semibold text-slate-300">{emptyText}</p>
-                {searchQuery && (
-                  <p className="text-xs text-slate-500 mt-1">
-                    No results for &ldquo;{searchQuery}&rdquo;. Try another term.
-                  </p>
-                )}
-                {allowCustom && onCustomSelect && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onCustomSelect();
-                      onClose();
-                    }}
-                    className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600/20 border border-cyan-500/40 text-cyan-300 text-xs font-bold hover:bg-cyan-600/30 transition-all cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{customLabel}</span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                {filteredOptions.map((option) => {
-                  const selected = isOptionSelected(option.value);
-                  return (
-                    <motion.button
-                      key={String(option.value)}
-                      type="button"
-                      disabled={option.disabled}
-                      onClick={() => handleOptionClick(option)}
-                      whileTap={{ scale: 0.985 }}
-                      className={cn(
-                        'w-full text-left p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer group',
-                        option.disabled && 'opacity-50 cursor-not-allowed',
-                        selected
-                          ? 'bg-gradient-to-r from-cyan-950/40 via-slate-900/90 to-slate-900 border-cyan-500/50 shadow-lg shadow-cyan-950/20'
-                          : 'bg-slate-900/60 hover:bg-slate-800/80 border-slate-800 hover:border-slate-700'
-                      )}
-                    >
-                      {/* Left: Icon / Emblem */}
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {option.icon ? (
-                          <div
-                            className={cn(
-                              'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors border',
-                              selected
-                                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                                : option.iconBg || 'bg-slate-800/90 border-slate-700 text-slate-300 group-hover:text-white'
-                            )}
-                          >
-                            {option.icon}
-                          </div>
-                        ) : (
-                          <div
-                            className={cn(
-                              'w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 border',
-                              selected
-                                ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300'
-                                : 'bg-slate-800/90 border-slate-700 text-slate-300'
-                            )}
-                          >
-                            {option.label.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
 
-                        {/* Center: Label, Sublabel, Badge */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={cn(
-                                'text-xs sm:text-sm font-bold truncate leading-tight',
-                                selected ? 'text-white' : 'text-slate-200 group-hover:text-white'
-                              )}
-                            >
-                              {option.label}
-                            </span>
-                            {option.badge && (
-                              <span
-                                className={cn(
-                                  'px-2 py-0.5 rounded-full text-[10px] font-bold border flex-shrink-0',
-                                  getBadgeColorClass(option.badgeColor)
-                                )}
-                              >
-                                {option.badge}
-                              </span>
-                            )}
-                          </div>
-                          {option.sublabel && (
-                            <p className="text-[11px] sm:text-xs text-slate-400 truncate mt-0.5">
-                              {option.sublabel}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Right: Selection Indicator */}
-                      <div className="flex-shrink-0 pl-1">
-                        {selected ? (
-                          <div className="w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow-md shadow-cyan-500/40">
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          </div>
-                        ) : (
-                          <div className="w-6 h-6 rounded-full border border-slate-700 bg-slate-900/80 group-hover:border-slate-600 transition-colors" />
-                        )}
-                      </div>
-                    </motion.button>
-                  );
-                })}
-
-                {/* Custom Item Button if allowed */}
-                {allowCustom && onCustomSelect && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onCustomSelect();
-                      onClose();
-                    }}
-                    className="w-full text-left p-3 rounded-2xl border border-dashed border-cyan-500/40 hover:border-cyan-400 bg-cyan-500/5 hover:bg-cyan-500/10 text-cyan-300 transition-all flex items-center justify-between gap-3 cursor-pointer mt-2"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300">
-                        <Plus className="w-4 h-4" />
-                      </div>
-                      <span className="text-xs sm:text-sm font-bold text-cyan-200">
-                        {customLabel}
-                      </span>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-cyan-400" />
-                  </button>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Footer */}
-          {(showDoneButton || multiSelect || footerContent) && (
-            <div className="px-5 py-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-3 flex-shrink-0 pb-safe">
-              <div className="text-xs text-slate-400">
-                {footerContent || (
-                  multiSelect ? (
-                    <span>
-                      {tempMultiSelected.length} of {options.length} selected
-                    </span>
-                  ) : null
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  aria-label="Close selection sheet"
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDone}
-                  className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all shadow-lg shadow-cyan-600/30 cursor-pointer"
-                >
-                  {doneLabel}
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
+
+              {/* Search Bar */}
+              {shouldShowSearch && (
+                <div className="relative mt-3">
+                  <Search
+                    className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    className="af-input w-full min-h-[44px] pl-10 pr-10 py-2 rounded-xl text-sm"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Category Filter Chips */}
+              {resolvedCategories && resolvedCategories.length > 1 && (
+                <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar pb-1">
+                  {resolvedCategories.map((cat) => {
+                    const isCatActive = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedCategory(cat.id)}
+                        className={cn(
+                          'px-3 min-h-[36px] rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer flex-shrink-0 border',
+                          isCatActive
+                            ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]'
+                            : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] border-[var(--color-border-subtle)]'
+                        )}
+                      >
+                        <span>{cat.label}</span>
+                        <span
+                          className={cn(
+                            'text-[10px] px-1.5 py-0.5 rounded-md tabular-nums',
+                            isCatActive
+                              ? 'bg-[var(--color-bg-card)] text-[var(--color-accent-primary-hover)]'
+                              : 'bg-[var(--color-bg-card)] text-[var(--color-text-muted)]'
+                          )}
+                        >
+                          {cat.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </motion.div>
-      </div>
+
+            {/* Options List Body */}
+            <div className={cn('overflow-y-auto p-3 sm:p-4 space-y-1.5 flex-1', maxHeight)}>
+              {filteredOptions.length === 0 ? (
+                <div className="py-10 px-4 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center mx-auto mb-3 text-[var(--color-text-muted)]">
+                    <Search className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">{emptyText}</p>
+                  {searchQuery && (
+                    <p className="text-xs text-[var(--color-text-muted)] mt-1">
+                      No results for &ldquo;{searchQuery}&rdquo;. Try another term.
+                    </p>
+                  )}
+                  {allowCustom && onCustomSelect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCustomSelect();
+                        onClose();
+                      }}
+                      className="mt-4 inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)] text-xs font-semibold hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{customLabel}</span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {filteredOptions.map((option) => {
+                    const selected = isOptionSelected(option.value);
+                    return (
+                      <motion.button
+                        key={String(option.value)}
+                        type="button"
+                        disabled={option.disabled}
+                        onClick={() => handleOptionClick(option)}
+                        whileTap={canAnimate ? { scale: 0.985 } : undefined}
+                        className={cn(
+                          'w-full text-left p-3 min-h-[56px] rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                          option.disabled && 'opacity-50 cursor-not-allowed',
+                          selected
+                            ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] shadow-[var(--shadow-sm)]'
+                            : 'bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border-[var(--color-border-subtle)] hover:border-[var(--color-border-strong)]'
+                        )}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div
+                            className={cn(
+                              'w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors border font-semibold text-xs',
+                              selected
+                                ? 'bg-[var(--color-bg-card)] border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)]'
+                                : option.iconBg ||
+                                  'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]'
+                            )}
+                          >
+                            {option.icon || option.label.slice(0, 2).toUpperCase()}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={cn(
+                                  'text-xs sm:text-sm font-semibold truncate leading-tight',
+                                  selected
+                                    ? 'text-[var(--color-text-primary)]'
+                                    : 'text-[var(--color-text-primary)]'
+                                )}
+                              >
+                                {option.label}
+                              </span>
+                              {option.badge && (
+                                <span
+                                  className={cn(
+                                    'px-2 py-0.5 rounded-md text-[10px] font-semibold border flex-shrink-0',
+                                    getBadgeColorClass(option.badgeColor)
+                                  )}
+                                >
+                                  {option.badge}
+                                </span>
+                              )}
+                            </div>
+                            {option.sublabel && (
+                              <p className="text-[11px] sm:text-xs text-[var(--color-text-muted)] truncate mt-0.5">
+                                {option.sublabel}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex-shrink-0 pl-1">
+                          {selected ? (
+                            <div
+                              className="w-6 h-6 rounded-full flex items-center justify-center shadow-[var(--shadow-sm)]"
+                              style={{
+                                background: 'var(--gradient-accent)',
+                                color: 'var(--color-accent-contrast)',
+                              }}
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />
+                            </div>
+                          ) : (
+                            <div className="w-6 h-6 rounded-full border border-[var(--color-border-strong)] bg-[var(--color-bg-input)] transition-colors" />
+                          )}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+
+                  {allowCustom && onCustomSelect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onCustomSelect();
+                        onClose();
+                      }}
+                      className="w-full text-left p-3 min-h-[56px] rounded-2xl border border-dashed border-[var(--color-border-highlight)] hover:bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] transition-colors flex items-center justify-between gap-3 cursor-pointer mt-2"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] flex items-center justify-center">
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                        </div>
+                        <span className="text-xs sm:text-sm font-semibold">{customLabel}</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Footer */}
+            {(showDoneButton || multiSelect || footerContent) && (
+              <div
+                className="px-4 sm:px-5 py-3 border-t bg-[var(--color-bg-subtle)] flex items-center justify-between gap-3 flex-shrink-0 pb-safe"
+                style={{ borderTopColor: 'var(--divider)' }}
+              >
+                <div className="text-xs text-[var(--color-text-muted)]">
+                  {footerContent ||
+                    (multiSelect ? (
+                      <span>
+                        {tempMultiSelected.length} of {options.length} selected
+                      </span>
+                    ) : null)}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="af-btn-ghost px-4 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDone}
+                    className="af-btn-primary px-5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer"
+                  >
+                    {doneLabel}
+                  </button>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        </div>
+      )}
     </AnimatePresence>
   );
 }
 
 /**
  * Universal Dropdown / Select Field Trigger Component
- * Drop-in replacement for `<select>` tags in any form.
  */
 export interface SelectFieldProps<T = string> {
   id?: string;
@@ -565,61 +569,55 @@ export function SelectField<T = string>({
   };
 
   return (
-    <div className={cn('space-y-1', className)}>
+    <div data-ui-v2="" className={cn('space-y-1.5', className)}>
       {label && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={id}
-            className="block text-xs font-semibold text-slate-300 uppercase tracking-wider font-heading"
+            className="af-type-label text-[var(--color-text-secondary)]"
           >
-            {label} {required && <span className="text-rose-400">*</span>}
+            {label} {required && <span className="text-[var(--color-negative)]">*</span>}
           </label>
           {description && (
-            <span className="text-[10px] text-slate-400">{description}</span>
+            <span className="text-[11px] text-[var(--color-text-muted)]">{description}</span>
           )}
         </div>
       )}
 
-      {/* Interactive Trigger Box */}
       <button
         id={id}
         type="button"
         disabled={disabled}
         onClick={() => setIsSheetOpen(true)}
         className={cn(
-          'w-full text-left rounded-xl border transition-all flex items-center justify-between gap-2.5 cursor-pointer group focus:outline-none',
-          compact ? 'px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-xs sm:text-sm',
-          disabled
-            ? 'opacity-50 cursor-not-allowed bg-slate-900/50 border-slate-800'
-            : error
-            ? 'bg-rose-950/20 border-rose-500/50 text-white focus:ring-1 focus:ring-rose-500/30'
-            : 'bg-slate-900 border-slate-700/90 hover:border-slate-600 text-white focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/30',
+          'af-input w-full text-left rounded-xl border transition-all flex items-center justify-between gap-2.5 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+          compact ? 'px-3 min-h-[40px] py-2 text-xs' : 'px-3.5 min-h-[48px] py-2.5 text-sm',
+          disabled && 'opacity-50 cursor-not-allowed',
+          error && 'border-[var(--color-negative)]',
           triggerClassName
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          {/* Option Icon or Leading Icon */}
           {selectedOption?.icon ? (
-            <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center text-slate-300 group-hover:text-cyan-400">
+            <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center text-[var(--color-text-secondary)]">
               {selectedOption.icon}
             </div>
           ) : leadingIcon ? (
-            <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center text-slate-400">
+            <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center text-[var(--color-text-muted)]">
               {leadingIcon}
             </div>
           ) : null}
 
-          {/* Option Label + Badge */}
           <div className="min-w-0 flex-1 flex items-center gap-2 overflow-hidden">
             {selectedOption ? (
               <>
-                <span className="font-semibold text-slate-100 truncate text-xs sm:text-sm">
+                <span className="font-semibold text-[var(--color-text-primary)] truncate text-sm">
                   {selectedOption.label}
                 </span>
                 {selectedOption.badge && (
                   <span
                     className={cn(
-                      'px-2 py-0.5 rounded-md text-[10px] font-bold border flex-shrink-0 whitespace-nowrap uppercase tracking-wider',
+                      'px-2 py-0.5 rounded-md text-[10px] font-semibold border flex-shrink-0 whitespace-nowrap',
                       getBadgeColorClass(selectedOption.badgeColor)
                     )}
                   >
@@ -627,24 +625,29 @@ export function SelectField<T = string>({
                   </span>
                 )}
                 {selectedOption.sublabel && !compact && (
-                  <span className="text-[11px] text-slate-400 truncate hidden md:inline">
-                    • {selectedOption.sublabel}
+                  <span className="text-xs text-[var(--color-text-muted)] truncate hidden md:inline">
+                    · {selectedOption.sublabel}
                   </span>
                 )}
               </>
             ) : (
-              <span className="text-slate-500 text-xs sm:text-sm">{placeholder}</span>
+              <span className="text-[var(--color-text-dim)] text-sm">{placeholder}</span>
             )}
           </div>
         </div>
 
-        {/* Chevron Indicator */}
-        <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors flex-shrink-0" />
+        <ChevronDown
+          className="w-4 h-4 text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] transition-colors flex-shrink-0"
+          aria-hidden="true"
+        />
       </button>
 
-      {error && <p className="text-[11px] text-rose-400 mt-0.5">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--color-negative)] mt-0.5">
+          {error}
+        </p>
+      )}
 
-      {/* Selection Sheet */}
       <SelectionSheet<T>
         isOpen={isSheetOpen}
         onClose={() => setIsSheetOpen(false)}
@@ -666,7 +669,6 @@ export function SelectField<T = string>({
 
 /**
  * Inline Segmented Pill Picker
- * Great for 2-4 option toggles like Self / Parent / Spouse, or Billing Cycle types.
  */
 export interface SegmentedPickerOption<T = string> {
   value: T;
@@ -695,19 +697,17 @@ export function SegmentedPicker<T = string>({
   disabled = false,
 }: SegmentedPickerProps<T>) {
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div data-ui-v2="" className={cn('space-y-1.5', className)}>
       {label && (
-        <label
-          htmlFor={id}
-          className="block text-xs font-semibold text-slate-300 uppercase tracking-wider font-heading"
-        >
+        <label htmlFor={id} className="af-type-label block text-[var(--color-text-secondary)]">
           {label}
         </label>
       )}
 
       <div
         id={id}
-        className="p-1 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center gap-1 w-full overflow-x-auto"
+        role="radiogroup"
+        className="p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center gap-1 w-full overflow-x-auto no-scrollbar"
       >
         {options.map((option) => {
           const isSelected = option.value === value;
@@ -715,13 +715,24 @@ export function SegmentedPicker<T = string>({
             <button
               key={String(option.value)}
               type="button"
+              role="radio"
+              aria-checked={isSelected}
               disabled={disabled}
               onClick={() => onChange(option.value)}
-              className={cn(
-                'flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap',
+              style={
                 isSelected
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-600/30'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'
+                  ? {
+                      background: 'var(--gradient-accent)',
+                      color: 'var(--color-accent-contrast)',
+                      boxShadow: 'var(--shadow-sm)',
+                    }
+                  : undefined
+              }
+              className={cn(
+                'flex-1 min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+                disabled && 'opacity-50 cursor-not-allowed',
+                !isSelected &&
+                  'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
               )}
             >
               {option.icon && (
@@ -731,7 +742,14 @@ export function SegmentedPicker<T = string>({
               )}
               <span>{option.label}</span>
               {option.badge && (
-                <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-white/20 text-white">
+                <span
+                  className={cn(
+                    'px-1.5 py-0.5 rounded-md text-[10px]',
+                    isSelected
+                      ? 'bg-black/20 text-current'
+                      : 'bg-[var(--color-bg-card)] text-[var(--color-text-muted)]'
+                  )}
+                >
                   {option.badge}
                 </span>
               )}

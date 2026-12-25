@@ -91,7 +91,11 @@ import {
   DEMO_CASHFLOW_TRANSACTIONS,
 } from '../data/demoData';
 import { sipSafetyService } from './sipSafetyService';
-import { assertVaultWritable } from '../utils/appSafety';
+import {
+  assertVaultWritable,
+  runWithVaultMutationLock,
+  runWithVaultWriteLock,
+} from '../utils/appSafety';
 
 // Helper to create stable IDs
 export function generateId(prefix: string): string {
@@ -435,7 +439,7 @@ class RepositoryService {
    * Resets local data to fresh initial demo state while preserving device-local security credentials.
    */
   async resetToDemoData(): Promise<void> {
-    assertVaultWritable('reset to demo data');
+    // Exclusive lock is acquired by the exported repository Proxy via runWithVaultMutationLock.
     await db.transaction(
       'rw',
       [
@@ -3686,7 +3690,7 @@ class RepositoryService {
       applicationAmount: data.applicationAmount || blockedAmount,
       bankAccountId: bank ? bank.id : data.bankAccountId,
       bankUsed: bank ? (bank.displayName || bank.name || bank.bankName || data.bankUsed) : data.bankUsed,
-      isDeductedFromBank: !!bank,
+      isDeductedFromBank: Boolean(bank && (ipoStatus === 'applied' || ipoStatus === 'blocked') && blockedAmount > 0),
       ipoStatus,
       status: data.status || 'active',
       includeInNetWorth: false, // Default false to avoid double counting bank balances
@@ -7223,4 +7227,140 @@ class RepositoryService {
   }
 }
 
-export const repository = new RepositoryService();
+const EXCLUSIVE_VAULT_METHODS = new Set<string>([
+  'clearAllData',
+  'resetToDemoData',
+  'resetAndSeedSmartSplitTestData',
+]);
+
+const COORDINATED_WRITE_METHODS = new Set<string>([
+  'createBank',
+  'updateBank',
+  'archiveBank',
+  'createBankAccount',
+  'updateBankAccount',
+  'updateBankAccountBalance',
+  'logBankAccountAverageBalance',
+  'closeBankAccount',
+  'archiveBankAccount',
+  'restoreBankAccount',
+  'deleteBankAccount',
+  'createFixedDeposit',
+  'updateFixedDeposit',
+  'matureOrWithdrawFD',
+  'renewFD',
+  'archiveFixedDeposit',
+  'restoreFixedDeposit',
+  'deleteFixedDeposit',
+  'transferBankToBank',
+  'withdrawBankToCash',
+  'transferCashToBank',
+  'transferBankToWallet',
+  'transferWalletToBank',
+  'transferWalletToWallet',
+  'transferCashToWallet',
+  'transferWalletToCash',
+  'createCashHolding',
+  'updateCashHolding',
+  'updateCashDenominations',
+  'transferCashBetweenVaults',
+  'archiveCashHolding',
+  'restoreCashHolding',
+  'deleteCashHolding',
+  'createWallet',
+  'updateWallet',
+  'updateWalletBalance',
+  'addCashbackCredit',
+  'recordWalletSpend',
+  'recordCashbackEarned',
+  'recordCashbackUsed',
+  'recordCashbackAdjustment',
+  'archiveWallet',
+  'restoreWallet',
+  'deleteWallet',
+  'createWalletTransaction',
+  'createCreditCard',
+  'updateCreditCard',
+  'updateCreditCardOutstanding',
+  'archiveCreditCard',
+  'restoreCreditCard',
+  'deleteCreditCard',
+  'recordCreditCardPayment',
+  'deleteCreditCardPayment',
+  'createCreditLimitGroup',
+  'updateCreditLimitGroup',
+  'archiveCreditLimitGroup',
+  'deleteCreditLimitGroup',
+  'createInvestmentHolding',
+  'createInvestment',
+  'updateInvestmentHolding',
+  'updateInvestment',
+  'updateInvestmentPrice',
+  'archiveInvestmentHolding',
+  'archiveInvestment',
+  'restoreInvestmentHolding',
+  'restoreInvestment',
+  'deleteInvestmentHolding',
+  'deleteInvestment',
+  'createIPOApplication',
+  'updateIPOApplication',
+  'archiveIPOApplication',
+  'restoreIPOApplication',
+  'deleteIPOApplication',
+  'createKhatabookEntry',
+  'updateKhatabookEntry',
+  'archiveKhatabookEntry',
+  'deleteKhatabookEntry',
+  'restoreKhatabookEntry',
+  'settleKhatabookEntry',
+  'createSnapshot',
+  'createFinancialSnapshot',
+  'updateSnapshot',
+  'saveOrUpdateDailySnapshot',
+  'ensureMonthlySnapshot',
+  'deleteSnapshot',
+  'createSIP',
+  'updateSIP',
+  'toggleSIPStatus',
+  'deleteSIP',
+  'createCategory',
+  'updateCategory',
+  'archiveCategory',
+  'restoreCategory',
+  'reorderCategories',
+  'createSubcategory',
+  'updateSubcategory',
+  'archiveSubcategory',
+  'restoreSubcategory',
+  'reorderSubcategories',
+  'addCashflowExpense',
+  'recordExpenseRefund',
+  'addCashflowIncome',
+  'executeCashflowTransfer',
+  'recordInvestmentContribution',
+  'updateSettings',
+  'recordRecurringSkip',
+  'unskipRecurringOccurrence',
+]);
+
+const rawRepository = new RepositoryService();
+
+export const repository: RepositoryService = new Proxy(rawRepository, {
+  get(target, prop) {
+    const value = Reflect.get(target, prop, target);
+    if (typeof value !== 'function' || typeof prop !== 'string') {
+      return value;
+    }
+    if (EXCLUSIVE_VAULT_METHODS.has(prop)) {
+      return async (...args: unknown[]) => {
+        assertVaultWritable(prop);
+        return await runWithVaultMutationLock(prop, () => value.apply(target, args));
+      };
+    }
+    if (COORDINATED_WRITE_METHODS.has(prop)) {
+      return (...args: unknown[]) =>
+        runWithVaultWriteLock(prop, () => value.apply(target, args));
+    }
+    return value.bind(target);
+  },
+});

@@ -14,6 +14,20 @@ interface QuickActionProps {
   id?: string;
 }
 
+const ICON_TONE_STYLES: Record<NonNullable<QuickActionProps['iconColor']>, string> = {
+  blue: 'bg-[var(--color-info-soft)] text-[var(--color-info)] border-[var(--color-info-border)]',
+  emerald:
+    'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]',
+  gold:
+    'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]',
+  coral:
+    'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]',
+  purple:
+    'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]',
+  cyan:
+    'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-info-border)]',
+};
+
 export const QuickAction: React.FC<QuickActionProps> = ({
   label,
   sublabel,
@@ -25,30 +39,51 @@ export const QuickAction: React.FC<QuickActionProps> = ({
   className,
   id,
 }) => {
-  const iconColorStyles = {
-    blue: 'bg-blue-500/15 text-blue-400 border-blue-500/30 group-hover:bg-blue-500/25',
-    emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 group-hover:bg-emerald-500/25',
-    gold: 'bg-amber-500/15 text-amber-300 border-amber-500/30 group-hover:bg-amber-500/25',
-    coral: 'bg-rose-500/15 text-rose-400 border-rose-500/30 group-hover:bg-rose-500/25',
-    purple: 'bg-purple-500/15 text-purple-400 border-purple-500/30 group-hover:bg-purple-500/25',
-    cyan: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30 group-hover:bg-cyan-500/25',
-  };
-
   if (variant === 'pill') {
     return (
       <button
         id={id}
+        data-ui-v2=""
         type="button"
         onClick={onClick}
         className={cn(
-          'group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all text-xs font-semibold text-slate-800 dark:text-slate-200 active:scale-95 cursor-pointer shadow-xs',
+          'group inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] transition-all text-xs font-semibold text-[var(--color-text-primary)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer shadow-[var(--shadow-sm)]',
           className
         )}
       >
-        <div className={cn('p-1 rounded-lg border transition-colors', iconColorStyles[iconColor])}>
-          <Icon className="w-3.5 h-3.5" />
-        </div>
+        <span className={cn('p-1.5 rounded-lg border transition-colors', ICON_TONE_STYLES[iconColor])}>
+          <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+        </span>
         <span>{label}</span>
+      </button>
+    );
+  }
+
+  if (variant === 'compact') {
+    return (
+      <button
+        id={id}
+        data-ui-v2=""
+        type="button"
+        onClick={onClick}
+        className={cn(
+          'group relative flex items-center gap-2.5 min-h-[48px] px-3 py-2.5 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-strong)] transition-all text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer w-full',
+          className
+        )}
+      >
+        <span className={cn('p-2 rounded-lg border shrink-0', ICON_TONE_STYLES[iconColor])}>
+          <Icon className="w-4 h-4" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-semibold text-[var(--color-text-primary)] truncate font-heading">
+            {label}
+          </span>
+          {sublabel && (
+            <span className="block text-[10px] text-[var(--color-text-muted)] truncate">
+              {sublabel}
+            </span>
+          )}
+        </span>
       </button>
     );
   }
@@ -56,26 +91,32 @@ export const QuickAction: React.FC<QuickActionProps> = ({
   return (
     <button
       id={id}
+      data-ui-v2=""
       type="button"
       onClick={onClick}
       className={cn(
-        'group relative flex flex-col items-center justify-center p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-gradient-to-b dark:from-[#121c31] dark:to-[#0c1322] border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700/80 hover:bg-slate-50 dark:hover:from-[#172440] dark:hover:to-[#0f182b] transition-all duration-200 text-center active:scale-95 shadow-sm dark:shadow-md dark:shadow-black/20 cursor-pointer w-full',
+        'group relative flex flex-col items-center justify-center min-h-[88px] p-3.5 sm:p-4 rounded-[var(--card-radius)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-strong)] transition-all duration-200 text-center active:scale-[0.97] shadow-[var(--shadow-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer w-full',
         className
       )}
     >
       {badge && (
-        <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-100 dark:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-500/30">
+        <span className="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border border-[var(--color-info-border)]">
           {badge}
         </span>
       )}
-      <div className={cn('p-2.5 rounded-xl border mb-2 transition-transform duration-200 group-hover:scale-110', iconColorStyles[iconColor])}>
-        <Icon className="w-5 h-5" />
+      <div
+        className={cn(
+          'p-2.5 rounded-xl border mb-2 transition-transform duration-200 group-hover:scale-105',
+          ICON_TONE_STYLES[iconColor]
+        )}
+      >
+        <Icon className="w-5 h-5" aria-hidden="true" />
       </div>
-      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 group-hover:text-slate-950 dark:group-hover:text-white transition-colors font-heading">
+      <span className="text-xs font-semibold text-[var(--color-text-primary)] transition-colors font-heading">
         {label}
       </span>
       {sublabel && (
-        <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-normal">
+        <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5 font-normal">
           {sublabel}
         </span>
       )}

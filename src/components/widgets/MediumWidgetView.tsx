@@ -24,10 +24,11 @@ export const MediumWidgetView: React.FC<MediumWidgetViewProps> = ({
     }
   };
 
-  const displayNetWorth = maskValues ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
-  const displayInvestments = maskValues ? '••••••' : snapshot.formattedInvestmentValue;
-  const displayBank = maskValues ? '••••••' : snapshot.formattedBankBalance;
-  const displayCredit = maskValues ? '••••••' : snapshot.formattedCreditOutstanding;
+  const effectiveMask = maskValues || Boolean(snapshot.isPrivacyMasked);
+  const displayNetWorth = effectiveMask ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
+  const displayInvestments = effectiveMask ? '••••••' : snapshot.formattedInvestmentValue;
+  const displayBank = effectiveMask ? '••••••' : snapshot.formattedBankBalance;
+  const displayCredit = effectiveMask ? '••••••' : snapshot.formattedCreditOutstanding;
 
   const safety = snapshot.paymentSafety;
   const isSafe = safety.status === 'SAFE';
@@ -85,7 +86,7 @@ export const MediumWidgetView: React.FC<MediumWidgetViewProps> = ({
               ? 'bg-amber-950/80 text-amber-300 border-amber-800/60'
               : 'bg-rose-950/80 text-rose-300 border-rose-800/60'
           }`}
-          title={safety.description}
+          title={effectiveMask ? 'Hidden in Privacy Mode' : safety.description}
         >
           {isSafe ? (
             <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />

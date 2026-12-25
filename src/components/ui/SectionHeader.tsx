@@ -22,11 +22,15 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   id,
 }) => {
   return (
-    <div id={id} className={cn('flex items-center justify-between gap-4 mb-3 sm:mb-4', className)}>
+    <div
+      id={id}
+      data-ui-v2=""
+      className={cn('flex items-center justify-between gap-4 mb-3 sm:mb-4', className)}
+    >
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <h2
-            className="text-base sm:text-lg font-semibold font-heading tracking-tight"
+            className="af-type-section"
             style={{ color: 'var(--color-text-primary)' }}
           >
             {title}
@@ -34,7 +38,10 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
           {badge}
         </div>
         {subtitle && (
-          <p className="text-xs sm:text-[13px] mt-0.5 font-normal" style={{ color: 'var(--color-text-muted)' }}>
+          <p
+            className="text-xs sm:text-[13px] mt-0.5 font-normal"
+            style={{ color: 'var(--color-text-muted)' }}
+          >
             {subtitle}
           </p>
         )}
@@ -44,11 +51,11 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
         <button
           type="button"
           onClick={onActionClick}
-          className="inline-flex items-center gap-1 text-xs font-semibold transition-colors py-1.5 px-2.5 rounded-lg hover:bg-[var(--color-accent-primary-soft)] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1 text-xs font-semibold transition-colors min-h-[36px] py-1.5 px-2.5 rounded-lg hover:bg-[var(--color-accent-primary-soft)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] cursor-pointer whitespace-nowrap shrink-0"
           style={{ color: 'var(--color-accent-primary-hover)' }}
         >
           <span>{actionText}</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       )}
     </div>

@@ -12,7 +12,21 @@ import {
   KhatabookEntry,
   FinancialSnapshot,
 } from '../types';
-import { formatRupee, formatPercentage, formatFinancialDate } from './formatters';
+import { formatPercentage, formatFinancialDate, PRIVACY_MASK } from './formatters';
+import {
+  calculateTotalAssets,
+  calculateTotalLiabilities,
+  calculateNetWorth,
+  calculateTotalIPOBlockedFunds,
+  calculateTotalInvestmentValue,
+  calculateTotalInvestedAmount,
+  calculateOutstandingReceivables,
+  calculateOutstandingPayables,
+  calculateTotalCreditOutstanding,
+  calculateTotalCreditLimit,
+  calculateTotalCreditUtilization,
+  calculateWalletAssets,
+} from '../services/calculations';
 
 export type PdfReportCategory =
   | 'all'
@@ -45,6 +59,125 @@ export interface PdfExportOptions {
   orientation?: 'portrait' | 'landscape';
   reportTitle?: string;
   clientName?: string;
+  /** Optional privacy override to mask monetary figures in shared PDFs. */
+  maskValues?: boolean;
+}
+
+export interface PdfFinancialTotals {
+  totalBankBal: number;
+  totalOverdraftLiab: number;
+  totalFDBal: number;
+  totalCashBal: number;
+  totalWalletBal: number;
+  totalIPOBlocked: number;
+  totalInvestedAmount: number;
+  totalInvestCurrentVal: number;
+  totalInvestmentPnL: number;
+  totalInvestmentPnLPct: number;
+  totalKhatabookReceivables: number;
+  totalKhatabookPayables: number;
+  totalCreditCardLiab: number;
+  totalCreditLimit: number;
+  creditUtilization: number;
+  totalAssets: number;
+  totalLiabilities: number;
+  netWorth: number;
+}
+
+function isRecordActive(record: unknown): boolean {
+  const r = record as { status?: string; archivedAt?: string } | null | undefined;
+  if (!r) return false;
+  if (r.archivedAt) return false;
+  const status = String(r.status || 'active').toLowerCase();
+  return status !== 'archived' && status !== 'closed';
+}
+
+/**
+ * Computes PDF report totals by delegating directly to the authoritative
+ * financial calculation engine (zero duplicated Net Worth accounting).
+ */
+export function computePdfFinancialTotals(data: ExportedBackupData): PdfFinancialTotals {
+  const bankAccounts = (data.bankAccounts || []).filter(isRecordActive);
+  const fixedDeposits = (data.fixedDeposits || []).filter(isRecordActive);
+  const cashHoldings = (data.cashHoldings || []).filter(isRecordActive);
+  const wallets = (data.wallets || []).filter(isRecordActive);
+  const investments = (data.investmentHoldings || []).filter(isRecordActive);
+  const creditCards = (data.creditCards || []).filter(isRecordActive);
+  const creditLimitGroups = (data.creditLimitGroups || []).filter(isRecordActive);
+  const khatabookEntries = (data.khatabookEntries || []).filter(isRecordActive);
+  const ipoApplications = (data.ipoApplications || []).filter(isRecordActive);
+
+  const calcInput = {
+    bankAccounts,
+    fixedDeposits,
+    cashHoldings,
+    wallets,
+    investments,
+    creditCards,
+    creditLimitGroups,
+    khatabookEntries,
+    ipoApplications,
+  };
+
+  const totalAssets = calculateTotalAssets(calcInput);
+  const totalLiabilities = calculateTotalLiabilities(calcInput);
+  const netWorth = calculateNetWorth(totalAssets, totalLiabilities);
+
+  const totalBankBal = bankAccounts.reduce((sum, b) => {
+    const bal = Number(b.balance || 0);
+    return sum + (bal > 0 ? bal : 0);
+  }, 0);
+
+  const totalOverdraftLiab = bankAccounts.reduce((sum, b) => {
+    const bal = Number(b.balance || 0);
+    return sum + (bal < 0 ? Math.abs(bal) : 0);
+  }, 0);
+
+  const totalFDBal = fixedDeposits.reduce((sum, f) => {
+    const val =
+      f.estimatedCurrentValue !== undefined
+        ? Number(f.estimatedCurrentValue)
+        : Number(f.principal || f.balance || 0);
+    return sum + Math.max(0, val);
+  }, 0);
+
+  const totalCashBal = cashHoldings.reduce((sum, c) => sum + Math.max(0, Number(c.balance || 0)), 0);
+  const totalWalletBal = calculateWalletAssets(wallets);
+  const totalIPOBlocked = calculateTotalIPOBlockedFunds(ipoApplications);
+
+  const totalInvestedAmount = calculateTotalInvestedAmount(investments);
+  const totalInvestCurrentVal = calculateTotalInvestmentValue(investments);
+  const totalInvestmentPnL = Math.round((totalInvestCurrentVal - totalInvestedAmount) * 100) / 100;
+  const totalInvestmentPnLPct =
+    totalInvestedAmount > 0 ? (totalInvestmentPnL / totalInvestedAmount) * 100 : 0;
+
+  const totalKhatabookReceivables = calculateOutstandingReceivables(khatabookEntries);
+  const totalKhatabookPayables = calculateOutstandingPayables(khatabookEntries);
+
+  const totalCreditCardLiab = calculateTotalCreditOutstanding(creditCards);
+  const totalCreditLimit = calculateTotalCreditLimit(creditCards, creditLimitGroups);
+  const creditUtilization = calculateTotalCreditUtilization(creditCards, creditLimitGroups);
+
+  return {
+    totalBankBal,
+    totalOverdraftLiab,
+    totalFDBal,
+    totalCashBal,
+    totalWalletBal,
+    totalIPOBlocked,
+    totalInvestedAmount,
+    totalInvestCurrentVal,
+    totalInvestmentPnL,
+    totalInvestmentPnLPct,
+    totalKhatabookReceivables,
+    totalKhatabookPayables,
+    totalCreditCardLiab,
+    totalCreditLimit,
+    creditUtilization,
+    totalAssets,
+    totalLiabilities,
+    netWorth,
+  };
 }
 
 interface DateRangeBounds {
@@ -130,10 +263,14 @@ export function getDateRangeBounds(
 export function formatPdfCurrency(
   val: number | null | undefined,
   prefix: 'INR' | 'Rs.' | '₹' = 'INR',
-  showSign: boolean = false
+  showSign: boolean = false,
+  maskValues: boolean = false
 ): string {
-  if (val === null || val === undefined || isNaN(val)) {
-    return `${prefix} 0.00`;
+  if (maskValues) {
+    return `${prefix} ${PRIVACY_MASK}`;
+  }
+  if (val === null || val === undefined || typeof val !== 'number' || !Number.isFinite(val)) {
+    return 'Not available';
   }
   const isNeg = val < 0;
   const absVal = Math.abs(val);
@@ -169,7 +306,11 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
     includeNotes = true,
     orientation = 'portrait',
     reportTitle,
+    maskValues = false,
   } = options;
+
+  const fmtMoney = (val: number | null | undefined, showSign = false) =>
+    formatPdfCurrency(val, currencyPrefix, showSign, maskValues);
 
   const doc = new jsPDF({
     orientation,
@@ -196,92 +337,38 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
   let currentY = 14;
 
   // Active entity arrays with safe case-insensitive status checks
-  const isNotArchived = (record: unknown): boolean => {
-    const r = record as { status?: string; archivedAt?: string } | null | undefined;
-    if (!r) return false;
-    if (r.archivedAt) return false;
-    const status = String(r.status || '').toLowerCase();
-    return status !== 'archived' && status !== 'closed';
-  };
-  const activeBankAccounts = (data.bankAccounts || []).filter(isNotArchived);
-  const activeFDs = (data.fixedDeposits || []).filter(isNotArchived);
-  const activeCards = (data.creditCards || []).filter(isNotArchived);
-  const activeCash = (data.cashHoldings || []).filter(isNotArchived);
-  const activeWallets = (data.wallets || []).filter(isNotArchived);
-  const activeInvestments = (data.investmentHoldings || []).filter(isNotArchived);
-  const activeKhatabook = (data.khatabookEntries || []).filter(isNotArchived);
+  const activeBankAccounts = (data.bankAccounts || []).filter(isRecordActive);
+  const activeFDs = (data.fixedDeposits || []).filter(isRecordActive);
+  const activeCards = (data.creditCards || []).filter(isRecordActive);
+  const activeCash = (data.cashHoldings || []).filter(isRecordActive);
+  const activeWallets = (data.wallets || []).filter(isRecordActive);
+  const activeInvestments = (data.investmentHoldings || []).filter(isRecordActive);
+  const activeKhatabook = (data.khatabookEntries || []).filter(isRecordActive);
   const activeIPOs = (data.ipoApplications || []).filter((i) => {
-    const st = String((i as any).ipoStatus || (i as any).status || '').toUpperCase();
-    return st === 'APPLIED' || st === 'ALLOTTED';
+    if (!isRecordActive(i)) return false;
+    const st = String(i.ipoStatus || 'applied').toUpperCase();
+    return st === 'APPLIED' || st === 'BLOCKED' || st === 'ALLOTTED';
   });
 
-  // Compute live financial totals (matching authoritative positive/overdraft bank semantics)
-  const totalBankBal = activeBankAccounts
-    .filter((b) => (b as any).includeInNetWorth !== false)
-    .reduce((sum, b) => sum + Math.max(0, Number(b.balance || 0)), 0);
-
-  const totalOverdraftLiab = activeBankAccounts
-    .filter((b) => (b as any).includeInNetWorth !== false)
-    .reduce((sum, b) => {
-      const bal = Number(b.balance || 0);
-      return bal < 0 ? sum + Math.abs(bal) : sum;
-    }, 0);
-
-  const totalFDBal = activeFDs
-    .filter((f) => (f as any).includeInNetWorth !== false)
-    .reduce((sum, f) => sum + Number((f as any).estimatedCurrentValue ?? f.principal ?? (f as any).currentAmount ?? (f as any).balance ?? 0), 0);
-
-  const totalCashBal = activeCash
-    .filter((c) => (c as any).includeInNetWorth !== false)
-    .reduce((sum, c) => sum + Number(c.balance ?? (c as any).totalAmount ?? 0), 0);
-
-  const totalWalletBal = activeWallets
-    .filter((w) => w.includeInNetWorth !== false)
-    .reduce((sum, w) => sum + Number(w.balance || 0) + Number((w as any).cashbackBalance || 0), 0);
-
-  const totalInvestedAmount = activeInvestments
-    .filter((i) => (i as any).includeInNetWorth !== false)
-    .reduce((sum, i) => {
-      const qty = Number((i as any).quantity ?? (i as any).unitsHeld ?? (i as any).units ?? 1);
-      const avg = Number((i as any).averageBuyPrice ?? (i as any).buyPrice ?? 0);
-      return sum + Number(i.investedAmount ?? (qty * avg));
-    }, 0);
-
-  const totalInvestCurrentVal = activeInvestments
-    .filter((i) => (i as any).includeInNetWorth !== false)
-    .reduce((sum, i) => {
-      const qty = Number((i as any).quantity ?? (i as any).unitsHeld ?? (i as any).units ?? 1);
-      const curr = Number((i as any).currentPrice ?? (i as any).currentNav ?? (i as any).averageBuyPrice ?? 0);
-      return sum + Number(i.currentValue ?? (qty * curr));
-    }, 0);
-
-  const totalInvestmentPnL = totalInvestCurrentVal - totalInvestedAmount;
-  const totalInvestmentPnLPct = totalInvestedAmount > 0 ? (totalInvestmentPnL / totalInvestedAmount) * 100 : 0;
-
-  const totalKhatabookReceivables = activeKhatabook
-    .filter((k) => {
-      const t = ((k as any).entryType || (k as any).type || 'RECEIVABLE').toString().toUpperCase();
-      return t === 'RECEIVABLE' && (k as any).includeInNetWorth !== false && !(k as any).isSettled;
-    })
-    .reduce((sum, k) => sum + Number((k as any).remainingAmount ?? (k as any).amount ?? (k as any).originalAmount ?? 0), 0);
-
-  const totalKhatabookPayables = activeKhatabook
-    .filter((k) => {
-      const t = ((k as any).entryType || (k as any).type || 'RECEIVABLE').toString().toUpperCase();
-      return t === 'PAYABLE' && (k as any).includeInNetWorth !== false && !(k as any).isSettled;
-    })
-    .reduce((sum, k) => sum + Number((k as any).remainingAmount ?? (k as any).amount ?? (k as any).originalAmount ?? 0), 0);
-
-  const totalCreditCardLiab = activeCards
-    .filter((c) => (c as any).includeInNetWorth !== false)
-    .reduce((sum, c) => sum + Number(c.outstanding ?? (c as any).currentOutstanding ?? (c as any).outstandingBalance ?? 0), 0);
-
-  const totalCreditLimit = activeCards.reduce((sum, c) => sum + Number(c.creditLimit ?? (c as any).totalLimit ?? 0), 0);
-  const creditUtilization = totalCreditLimit > 0 ? (totalCreditCardLiab / totalCreditLimit) * 100 : 0;
-
-  const totalAssets = totalBankBal + totalFDBal + totalCashBal + totalWalletBal + totalInvestCurrentVal + totalKhatabookReceivables;
-  const totalLiabilities = totalCreditCardLiab + totalKhatabookPayables + totalOverdraftLiab;
-  const netWorth = totalAssets - totalLiabilities;
+  // Authoritative totals via calculations.ts (single accounting source of truth)
+  const {
+    totalBankBal,
+    totalFDBal,
+    totalCashBal,
+    totalWalletBal,
+    totalIPOBlocked,
+    totalInvestedAmount,
+    totalInvestCurrentVal,
+    totalInvestmentPnL,
+    totalInvestmentPnLPct,
+    totalKhatabookReceivables,
+    totalKhatabookPayables,
+    totalCreditCardLiab,
+    creditUtilization,
+    totalAssets,
+    totalLiabilities,
+    netWorth,
+  } = computePdfFinancialTotals(data);
 
   // Determine Title
   const categoryTitleMap: Record<PdfReportCategory, string> = {
@@ -366,29 +453,29 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
     const cards = [
       {
         title: 'TOTAL NET WORTH',
-        value: formatPdfCurrency(netWorth, currencyPrefix),
-        subtitle: `Assets: ${formatPdfCurrency(totalAssets, currencyPrefix)}`,
+        value: fmtMoney(netWorth),
+        subtitle: `Assets: ${fmtMoney(totalAssets)}`,
         accentColor: [8, 145, 178], // Cyan
         bgFill: [240, 249, 255],
       },
       {
         title: 'TOTAL LIABILITIES',
-        value: formatPdfCurrency(totalLiabilities, currencyPrefix),
-        subtitle: `Credit + Payables`,
+        value: fmtMoney(totalLiabilities),
+        subtitle: `Credit + Payables + Overdraft`,
         accentColor: [225, 29, 72], // Rose
         bgFill: [255, 241, 242],
       },
       {
         title: 'PORTFOLIO GAIN / LOSS',
-        value: `${totalInvestmentPnL >= 0 ? '+' : ''}${formatPdfCurrency(totalInvestmentPnL, currencyPrefix)}`,
-        subtitle: `Return: ${formatPercentage(totalInvestmentPnLPct, true)}`,
+        value: fmtMoney(totalInvestmentPnL, true),
+        subtitle: maskValues ? 'Hidden in Privacy Mode' : `Return: ${formatPercentage(totalInvestmentPnLPct, true)}`,
         accentColor: totalInvestmentPnL >= 0 ? [16, 185, 129] : [225, 29, 72],
         bgFill: totalInvestmentPnL >= 0 ? [240, 253, 244] : [255, 241, 242],
       },
       {
-        title: 'LIQUID CASH & BANKS',
-        value: formatPdfCurrency(totalBankBal + totalFDBal + totalCashBal + totalWalletBal, currencyPrefix),
-        subtitle: `Banks, FDs, Cash & Wallets`,
+        title: 'LIQUID & BLOCKED FUNDS',
+        value: fmtMoney(totalBankBal + totalFDBal + totalCashBal + totalWalletBal + totalIPOBlocked),
+        subtitle: totalIPOBlocked > 0 ? `Includes ASBA: ${fmtMoney(totalIPOBlocked)}` : `Banks, FDs, Cash & Wallets`,
         accentColor: [59, 130, 246], // Blue
         bgFill: [239, 246, 255],
       },
@@ -494,7 +581,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         '1. Bank Accounts (Savings & Current)',
         activeBankAccounts.length,
-        `Total: ${formatPdfCurrency(totalBankBal, currencyPrefix)}`
+        `Total: ${fmtMoney(totalBankBal)}`
       );
 
       const bankRows = activeBankAccounts.map((b) => [
@@ -503,7 +590,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
         b.accountType ? b.accountType.replace('_', ' ').toUpperCase() : 'SAVINGS',
         b.last4 ? `•••• ${b.last4}` : (b as any).accountNumberMasked || '—',
         (b as any).includeInNetWorth !== false ? 'Included' : 'Excluded',
-        formatPdfCurrency(b.balance || 0, currencyPrefix),
+        fmtMoney(b.balance),
       ]);
 
       autoTable(doc, {
@@ -528,16 +615,16 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         '2. Fixed Deposits (Term Deposits & FDs)',
         activeFDs.length,
-        `Total FD Value: ${formatPdfCurrency(totalFDBal, currencyPrefix)}`
+        `Total FD Value: ${fmtMoney(totalFDBal)}`
       );
 
       const fdRows = activeFDs.map((f) => [
         f.name || (f as any).fdName || 'Fixed Deposit',
         f.bankName || (f as any).institution || 'Bank FD',
-        formatPdfCurrency(f.principal || (f as any).principalAmount || (f as any).balance || 0, currencyPrefix),
+        fmtMoney(f.principal ?? (f as any).principalAmount ?? (f as any).balance),
         f.interestRate ? `${Number(f.interestRate).toFixed(2)}% p.a.` : '—',
         f.maturityDate ? formatFinancialDate(f.maturityDate) : '—',
-        formatPdfCurrency(f.estimatedCurrentValue || (f as any).currentAmount || f.principal || 0, currencyPrefix),
+        fmtMoney(f.estimatedCurrentValue ?? (f as any).currentAmount ?? f.principal),
       ]);
 
       autoTable(doc, {
@@ -567,7 +654,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         category === 'all' ? '3. Credit Cards & Liabilities' : 'Credit Cards & Credit Lines',
         activeCards.length,
-        `Total Outstanding: ${formatPdfCurrency(totalCreditCardLiab, currencyPrefix)} (Util: ${formatPercentage(creditUtilization, false)})`
+        `Total Outstanding: ${fmtMoney(totalCreditCardLiab)} (Util: ${formatPercentage(creditUtilization, false)})`
       );
 
       const cardRows = activeCards.map((c) => {
@@ -579,10 +666,10 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
           c.cardName,
           c.issuer || (c as any).bankName || '—',
           c.lastFourDigits ? `•••• ${c.lastFourDigits}` : '—',
-          formatPdfCurrency(limit, currencyPrefix),
-          formatPdfCurrency(avail, currencyPrefix),
+          fmtMoney(limit),
+          fmtMoney(avail),
           `${formatPercentage(util, false)}`,
-          formatPdfCurrency(out, currencyPrefix),
+          fmtMoney(out),
         ];
       });
 
@@ -614,7 +701,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         category === 'all' ? '4. Physical Cash & Locker Vaults' : 'Physical Cash Holdings',
         activeCash.length,
-        `Total Cash: ${formatPdfCurrency(totalCashBal, currencyPrefix)}`
+        `Total Cash: ${fmtMoney(totalCashBal)}`
       );
 
       const cashRows = activeCash.map((c) => {
@@ -631,7 +718,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
           c.location || 'Primary Wallet',
           includeDenominations ? denomSummary : '—',
           formatFinancialDate(c.lastUpdated || (c as any).updatedAt || generatedAt.toISOString()),
-          formatPdfCurrency(c.balance ?? (c as any).totalAmount ?? 0, currencyPrefix),
+          fmtMoney(c.balance ?? (c as any).totalAmount),
         ];
       });
 
@@ -659,30 +746,28 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
   if (category === 'all' || category === 'wallets') {
     if (activeWallets.length > 0) {
       addSectionHeader(
-        category === 'all' ? '5. Digital Wallets & Prepaid Balances' : 'Digital Wallets & Cashback',
+        category === 'all' ? '5. Digital Wallets & Prepaid Balances' : 'Digital Wallets Statement',
         activeWallets.length,
-        `Total Wallets: ${formatPdfCurrency(totalWalletBal, currencyPrefix)}`
+        `Total Wallets: ${fmtMoney(totalWalletBal)}`
       );
 
       const walletRows = activeWallets.map((w) => [
         w.name || (w as any).walletName,
         w.providerName || (w as any).provider || 'Prepaid',
-        formatPdfCurrency(w.balance || 0, currencyPrefix),
-        formatPdfCurrency((w as any).cashbackBalance || 0, currencyPrefix),
-        formatPdfCurrency((w.balance || 0) + Number((w as any).cashbackBalance || 0), currencyPrefix),
+        w.includeInNetWorth !== false ? 'Included' : 'Excluded',
+        fmtMoney(w.balance),
       ]);
 
       autoTable(doc, {
         ...commonTableStyles,
         startY: currentY,
-        head: [['Wallet Name', 'Provider', 'Main Balance', 'Cashback / Rewards', 'Total Combined']],
+        head: [['Wallet Name', 'Provider', 'Net Worth', 'Balance (incl. Cashback)']],
         body: walletRows,
         columnStyles: {
-          0: { cellWidth: 45, fontStyle: 'bold' },
-          1: { cellWidth: 35 },
-          2: { halign: 'right', cellWidth: 30 },
-          3: { halign: 'right', cellWidth: 32 },
-          4: { halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
+          0: { cellWidth: 55, fontStyle: 'bold' },
+          1: { cellWidth: 45 },
+          2: { cellWidth: 28, halign: 'center' },
+          3: { halign: 'right', fontStyle: 'bold', textColor: [15, 23, 42] },
         },
       });
 
@@ -698,7 +783,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         category === 'all' ? '6. Investment Portfolio & Market Valuations' : 'Investment Portfolio & Holdings',
         activeInvestments.length,
-        `Invested: ${formatPdfCurrency(totalInvestedAmount, currencyPrefix)} | Current: ${formatPdfCurrency(totalInvestCurrentVal, currencyPrefix)}`
+        `Invested: ${fmtMoney(totalInvestedAmount)} | Current: ${fmtMoney(totalInvestCurrentVal)}`
       );
 
       const investRows = activeInvestments.map((inv) => {
@@ -726,11 +811,11 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
           inv.name || (inv as any).holdingName,
           catLabel,
           qty ? qty.toLocaleString('en-IN', { maximumFractionDigits: 3 }) : '—',
-          formatPdfCurrency(avg, currencyPrefix),
-          formatPdfCurrency(curr, currencyPrefix),
-          formatPdfCurrency(invested, currencyPrefix),
-          formatPdfCurrency(current, currencyPrefix),
-          `${pnl >= 0 ? '+' : ''}${formatPdfCurrency(pnl, currencyPrefix)} (${formatPercentage(pnlPct, true)})`,
+          fmtMoney(avg),
+          fmtMoney(curr),
+          fmtMoney(invested),
+          fmtMoney(current),
+          maskValues ? fmtMoney(pnl) : `${fmtMoney(pnl, true)} (${formatPercentage(pnlPct, true)})`,
         ];
       });
 
@@ -758,17 +843,14 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         'IPO Applications & ASBA Blocked Funds',
         activeIPOs.length,
-        `Blocked Funds: ${formatPdfCurrency(
-          activeIPOs.reduce((s, i) => s + Number(i.blockedAmount || 0), 0),
-          currencyPrefix
-        )}`
+        `Blocked Funds: ${fmtMoney(totalIPOBlocked)}`
       );
 
       const ipoRows = activeIPOs.map((i) => [
         i.companyName || (i as any).name || i.symbol,
         (i as any).sharesPerLot && (i as any).lotsApplied ? `${(i as any).lotsApplied * (i as any).sharesPerLot} shares` : '—',
-        formatPdfCurrency(i.bidPrice || (i as any).pricePerShare || 0, currencyPrefix),
-        formatPdfCurrency(i.blockedAmount || 0, currencyPrefix),
+        fmtMoney(i.bidPrice ?? (i as any).pricePerShare),
+        fmtMoney(i.blockedAmount),
         i.ipoStatus || (i as any).status || 'APPLIED',
         i.allotmentDate ? formatFinancialDate(i.allotmentDate) : 'Awaiting Allotment',
       ]);
@@ -800,7 +882,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
       addSectionHeader(
         category === 'all' ? '7. Dues & Receivables (Khatabook Ledger)' : 'Dues & Receivables Ledger',
         activeKhatabook.length,
-        `Receivables: ${formatPdfCurrency(totalKhatabookReceivables, currencyPrefix)} | Payables: ${formatPdfCurrency(totalKhatabookPayables, currencyPrefix)}`
+        `Receivables: ${fmtMoney(totalKhatabookReceivables)} | Payables: ${fmtMoney(totalKhatabookPayables)}`
       );
 
       const khatabookRows = activeKhatabook.map((k) => {
@@ -814,7 +896,7 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
           k.dueDate ? formatFinancialDate(k.dueDate) : 'No due date',
           includeNotes ? k.notes || '—' : '—',
           (k as any).isSettled || k.status === 'SETTLED' ? 'Settled' : 'Active',
-          formatPdfCurrency(bal, currencyPrefix),
+          fmtMoney(bal),
         ];
       });
 

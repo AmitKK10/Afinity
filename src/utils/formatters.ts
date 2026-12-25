@@ -163,6 +163,29 @@ export function formatExactRupee(
 }
 
 /**
+ * Format an optional/historical currency value without conflating missing or invalid
+ * data with legitimate ₹0 balances.
+ */
+export function formatOptionalRupee(
+  amount: number | null | undefined,
+  missingLabel: string = 'Not available',
+  options?: {
+    showSign?: boolean;
+    includeSymbol?: boolean;
+    decimals?: number;
+    compact?: boolean;
+    numberingSystem?: 'indian' | 'international';
+    exact?: boolean;
+    maskIfPrivate?: boolean;
+  }
+): string {
+  if (amount === null || amount === undefined || typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return missingLabel;
+  }
+  return formatRupee(amount, options);
+}
+
+/**
  * Format percentage with positive/negative signs
  */
 export function formatPercentage(

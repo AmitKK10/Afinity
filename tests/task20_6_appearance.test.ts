@@ -235,6 +235,7 @@ describe('Task 20.6 — Theme Engine, Appearance Studio & Personalization', () =
         showChartLegend: true,
         chartPaletteMode: 'semantic',
         animations: 'reduced',
+        effectIntensity: 'balanced',
         privacyMode: true,
       } as UserSettings['appearance'],
     };
