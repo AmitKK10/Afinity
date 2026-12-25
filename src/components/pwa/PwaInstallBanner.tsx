@@ -173,8 +173,14 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({
       {showIosGuide && (
         <div
           id="ios-pwa-guide-overlay"
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Install Afinity on iOS instructions"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 pb-safe animate-in fade-in duration-200"
           onClick={() => setShowIosGuide(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowIosGuide(false);
+          }}
         >
           <div
             className="w-full max-w-sm rounded-2xl bg-[#0f172a] border border-slate-700 p-4 text-slate-100 shadow-2xl space-y-3"
@@ -189,8 +195,9 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({
               </div>
               <button
                 type="button"
+                aria-label="Close iOS install instructions"
                 onClick={() => setShowIosGuide(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+                className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

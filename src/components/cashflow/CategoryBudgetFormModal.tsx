@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   PieChart,
   X,
@@ -48,6 +48,7 @@ export const CategoryBudgetFormModal: React.FC<CategoryBudgetFormModalProps> = (
   const [notes, setNotes] = useState<string>('');
   const [subcategoryLimits, setSubcategoryLimits] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Initialize form state
@@ -99,7 +100,7 @@ export const CategoryBudgetFormModal: React.FC<CategoryBudgetFormModalProps> = (
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setError(null);
 
     const parsedLimit = parseFloat(limitAmount);
@@ -137,6 +138,7 @@ export const CategoryBudgetFormModal: React.FC<CategoryBudgetFormModalProps> = (
       // Allowed, but capped logic or informative
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const budgetRecord: CategoryBudget = {
@@ -156,14 +158,15 @@ export const CategoryBudgetFormModal: React.FC<CategoryBudgetFormModalProps> = (
       await onSave(budgetRecord);
       onToast?.(
         budget
-          ? `✓ Updated budget limit for ${selectedCategory.name} to ₹${formatRupee(parsedLimit)}`
-          : `✓ Created ₹${formatRupee(parsedLimit)} budget for ${selectedCategory.name}`
+          ? `✓ Updated budget limit for ${selectedCategory.name} to ${formatRupee(parsedLimit)}`
+          : `✓ Created ${formatRupee(parsedLimit)} budget for ${selectedCategory.name}`
       );
       onClose();
     } catch (err: any) {
       console.error('Failed to save budget:', err);
       setError(err?.message || 'Failed to save budget limit.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };

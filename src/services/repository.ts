@@ -5387,6 +5387,7 @@ class RepositoryService {
         financialCalendarEventId: input.financialCalendarEventId,
         scheduledEventId: input.scheduledEventId,
         occurrenceDate: input.occurrenceDate,
+        copiedFromTransactionId: input.copiedFromTransactionId,
         createdAt: now,
         updatedAt: now,
       };
@@ -5526,6 +5527,7 @@ class RepositoryService {
         financialCalendarEventId: input.financialCalendarEventId,
         scheduledEventId: input.scheduledEventId,
         occurrenceDate: input.occurrenceDate,
+        copiedFromTransactionId: input.copiedFromTransactionId,
         createdAt: now,
         updatedAt: now,
       };
@@ -5697,6 +5699,7 @@ class RepositoryService {
         financialCalendarEventId: input.financialCalendarEventId,
         scheduledEventId: input.scheduledEventId,
         occurrenceDate: input.occurrenceDate,
+        copiedFromTransactionId: input.copiedFromTransactionId,
         createdAt: now,
         updatedAt: now,
       };
@@ -5824,6 +5827,7 @@ class RepositoryService {
         financialCalendarEventId: input.financialCalendarEventId,
         scheduledEventId: input.scheduledEventId,
         occurrenceDate: input.occurrenceDate,
+        copiedFromTransactionId: input.copiedFromTransactionId,
         createdAt: now,
         updatedAt: now,
       };
@@ -7123,15 +7127,18 @@ class RepositoryService {
 
   // ==================== BACKUP EXPORT & IMPORT (Hardened Disaster Recovery) ====================
 
-  async exportAllData(): Promise<ExportedBackupData> {
+  async exportAllData(options?: { recordAudit?: boolean }): Promise<ExportedBackupData> {
     const { createHardenedBackup } = await import('./backupRestoreService');
-    const { backup } = await createHardenedBackup();
+    const { backup } = await createHardenedBackup(options);
     return backup;
   }
 
-  async importAllData(backup: ExportedBackupData): Promise<boolean> {
+  async importAllData(
+    backup: ExportedBackupData,
+    options?: { fileSizeBytes?: number; isPartialImport?: boolean }
+  ): Promise<boolean> {
     const { executeAtomicRestore } = await import('./backupRestoreService');
-    const result = await executeAtomicRestore(backup);
+    const result = await executeAtomicRestore(backup, options);
     return result.success;
   }
 

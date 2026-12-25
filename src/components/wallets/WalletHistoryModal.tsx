@@ -233,13 +233,13 @@ export const WalletHistoryModal: React.FC<WalletHistoryModalProps> = ({
                 .filter(
                   (h) =>
                     !transactionsForWallet.some(
-                      (t) => Math.abs(t.amount) === Math.abs(h.delta) && Math.abs(new Date(t.date || t.createdAt).getTime() - new Date(h.timestamp).getTime()) < 3000
+                      (t) => Math.abs(t.amount) === Math.abs(h.changeAmount) && Math.abs(new Date(t.date || t.createdAt).getTime() - new Date(h.timestamp).getTime()) < 3000
                     )
                 )
                 .map((record) => {
-                  const delta = record.delta;
+                  const delta = record.changeAmount;
                   const isCredit = delta > 0;
-                  const txBadge = formatTxType(undefined, record.reason);
+                  const txBadge = formatTxType(undefined, record.notes);
 
                   return (
                     <div
@@ -264,7 +264,7 @@ export const WalletHistoryModal: React.FC<WalletHistoryModalProps> = ({
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-white">
-                                {record.reason || (isCredit ? 'Balance Credited' : 'Balance Debited')}
+                                {record.notes || (isCredit ? 'Balance Credited' : 'Balance Debited')}
                               </span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-neutral-800 text-indigo-300 border border-indigo-500/30">
                                 {txBadge}

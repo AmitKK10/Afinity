@@ -61,7 +61,7 @@ const MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
 const LOCKOUT_DURATION_SECONDS = 30;
 
 export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { settings, updateUserSettings } = useFinancialData();
+  const { settings, updateUserSettings, isLoading } = useFinancialData();
 
   const isPasscodeConfigured = Boolean(
     settings.passcodeEnabled && settings.passcodeHash && settings.passcodeSalt
@@ -114,8 +114,22 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
   }, []);
 
-  // Sync lock state when settings change from database
+  // Sync lock state when settings finish loading or change from database.
+  // CRITICAL: Do NOT clear local passcode markers or unlock while IndexedDB is still loading (fail closed).
   useEffect(() => {
+    if (isLoading) {
+      try {
+        const isLocallyActive = localStorage.getItem(PASSHASH_ACTIVE_KEY) === 'true';
+        const sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCKED_KEY) === 'true';
+        if (isLocallyActive && !sessionUnlocked) {
+          setIsLocked(true);
+        }
+      } catch {
+        // Ignore storage read errors while loading
+      }
+      return;
+    }
+
     if (isPasscodeConfigured) {
       try {
         localStorage.setItem(PASSHASH_ACTIVE_KEY, 'true');
@@ -136,7 +150,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
       setIsLocked(false);
     }
-  }, [isPasscodeConfigured]);
+  }, [isPasscodeConfigured, isLoading]);
 
   // Rate limiting cooldown timer
   useEffect(() => {
@@ -174,6 +188,13 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return {
           success: false,
           error: `Too many failed attempts. Please wait ${lockoutRemainingSeconds}s.`,
+        };
+      }
+
+      if (isLoading) {
+        return {
+          success: false,
+          error: 'Security settings are still loading. Please try again in a moment.',
         };
       }
 
@@ -219,6 +240,7 @@ export const SecurityProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     },
     [
+      isLoading,
       isPasscodeConfigured,
       settings.passcodeSalt,
       settings.passcodeHash,

@@ -135,7 +135,7 @@ export const FinancialAmountInput: React.FC<FinancialAmountInputProps> = ({
     <div className={`relative flex items-center w-full ${className}`}>
       {/* Optional Currency Symbol Prefix */}
       {currencySymbol && (
-        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold font-mono text-sm pointer-events-none select-none z-10">
+        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] font-semibold tabular-nums text-sm pointer-events-none select-none z-10">
           {currencySymbol}
         </span>
       )}
@@ -160,12 +160,12 @@ export const FinancialAmountInput: React.FC<FinancialAmountInputProps> = ({
         onFocus={onFocus}
         onKeyDown={onKeyDown}
         aria-label={ariaLabel || name || placeholder}
-        className={`w-full ${
+        className={`w-full min-h-[44px] ${
           currencySymbol ? 'pl-8' : 'pl-3.5'
         } ${
           allowNegative && showSignToggle ? 'pr-12' : 'pr-3.5'
-        } py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-base font-bold focus:outline-none focus:border-cyan-500 transition-colors ${
-          isNegative ? 'text-rose-400 border-rose-800/80 focus:border-rose-500' : ''
+        } py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] tabular-nums text-base font-semibold focus:outline-none focus:border-[var(--color-accent-primary)] transition-colors ${
+          isNegative ? '!text-[var(--color-negative)] !border-[var(--color-negative-border)] focus:!border-[var(--color-negative)]' : ''
         } ${inputClassName}`}
       />
 
@@ -177,10 +177,10 @@ export const FinancialAmountInput: React.FC<FinancialAmountInputProps> = ({
           title={isNegative ? 'Switch to positive (+)' : 'Switch to negative (-)'}
           aria-label="Toggle positive/negative sign"
           tabIndex={-1}
-          className={`absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-xs font-mono font-bold transition-all select-none cursor-pointer flex items-center justify-center ${
+          className={`absolute right-2 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[30px] px-2 py-1 rounded-lg text-xs font-semibold tabular-nums transition-colors select-none cursor-pointer flex items-center justify-center ${
             isNegative
-              ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500/30'
-              : 'bg-slate-800 text-slate-400 border border-slate-700 hover:text-white hover:bg-slate-700'
+              ? 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border border-[var(--color-negative-border)]'
+              : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] border border-[var(--color-border-subtle)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
           }`}
         >
           {isNegative ? '−' : '±'}

@@ -179,7 +179,14 @@ export const CreditBillingSummaryView: React.FC<CreditBillingSummaryViewProps> =
                       </span>
                       <span>•</span>
                       <span>
-                        Due Date: <strong className="text-cyan-300">{formatFinancialDate(billing.nextDueDate)}</strong>
+                        Due Date:{' '}
+                        <strong className="text-cyan-300">
+                          {billing.currentDueDate
+                            ? formatFinancialDate(billing.currentDueDate)
+                            : card.dueDate
+                            ? formatFinancialDate(card.dueDate)
+                            : 'Not set'}
+                        </strong>
                       </span>
                       {billing.isOverdue && (
                         <span className="px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 font-bold text-[10px]">

@@ -147,10 +147,10 @@ export const CreditSafetyHealthCard: React.FC<CreditSafetyHealthCardProps> = ({
           )}
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/40 border border-slate-800/80 flex items-center justify-between text-xs font-mono">
+        <div className="af-card-subtle p-3.5 rounded-xl flex items-center justify-between text-xs">
           <div>
-            <div className="text-slate-500 text-[11px] uppercase tracking-wider">Auto-Pay Safety Status</div>
-            <div className="text-white font-bold mt-0.5">
+            <div className="text-[var(--color-text-muted)] text-[11px] font-medium">Auto-Pay Safety Status</div>
+            <div className="text-[var(--color-text-primary)] font-semibold mt-0.5">
               {creditHealth.safetyStatus === 'SUFFICIENT' || creditHealth.safetyStatus === 'SAFE'
                 ? 'Bank Balance Sufficient'
                 : creditHealth.safetyStatus === 'INSUFFICIENT' || creditHealth.safetyStatus === 'DEFICIT'
@@ -160,12 +160,12 @@ export const CreditSafetyHealthCard: React.FC<CreditSafetyHealthCardProps> = ({
           </div>
           <span
             className={cn(
-              'w-3 h-3 rounded-full',
+              'w-2.5 h-2.5 rounded-full',
               creditHealth.safetyStatus === 'SUFFICIENT' || creditHealth.safetyStatus === 'SAFE'
-                ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]'
+                ? 'bg-[var(--color-positive)]'
                 : creditHealth.safetyStatus === 'INSUFFICIENT' || creditHealth.safetyStatus === 'DEFICIT'
-                ? 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.8)]'
-                : 'bg-slate-400'
+                ? 'bg-[var(--color-negative)]'
+                : 'bg-[var(--color-text-dim)]'
             )}
           />
         </div>

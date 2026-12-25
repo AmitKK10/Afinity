@@ -321,12 +321,13 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
 
     // 8. Khatabook / Dues & Receivables
     (khatabookEntries || []).forEach((entry) => {
-      const isReceivable = (entry.type || '').toUpperCase() === 'RECEIVABLE';
+      const isReceivable = (entry.entryType || entry.type || '').toUpperCase() === 'RECEIVABLE';
+      const noteText = entry.notes || entry.reason || '';
       items.push({
         id: `khatabook-${entry.id}`,
-        title: entry.personName || entry.partyName || 'Contact',
-        subtitle: `${isReceivable ? 'Receivable (They owe you)' : 'Payable (You owe them)'} ${
-          entry.description ? `• ${entry.description}` : ''
+        title: entry.personName || 'Contact',
+        subtitle: `${isReceivable ? 'Receivable (They owe you)' : 'Payable (You owe them)'}${
+          noteText ? ` • ${noteText}` : ''
         }`,
         category: 'khatabook',
         categoryLabel: 'Dues & Receivables',
@@ -340,29 +341,30 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
           ? 'text-teal-400 bg-teal-500/10 border-teal-500/30'
           : 'text-purple-400 bg-purple-500/10 border-purple-500/30',
         badge: isReceivable ? 'RECEIVABLE' : 'PAYABLE',
-        metadata: `${entry.personName} ${entry.partyName || ''} ${entry.description || ''} ${entry.phone || ''}`,
+        metadata: `${entry.personName} ${noteText} ${entry.phone || ''}`,
       });
     });
 
     // 9. IPO Applications
     (ipoApplications || []).forEach((ipo) => {
+      const statusLabel = ipo.ipoStatus || ipo.status || 'APPLIED';
       items.push({
         id: `ipo-${ipo.id}`,
         title: ipo.companyName || ipo.symbol || 'IPO Application',
-        subtitle: `Symbol: ${ipo.symbol || 'N/A'} • Status: ${ipo.status} • App #${
+        subtitle: `Symbol: ${ipo.symbol || 'N/A'} • Status: ${statusLabel} • App #${
           ipo.applicationNumber || 'N/A'
         }`,
         category: 'ipo',
         categoryLabel: 'IPO Application',
-        amount: ipo.amountBlocked || ipo.bidAmount,
+        amount: ipo.blockedAmount ?? ipo.applicationAmount,
         amountLabel: 'Amount Blocked',
         amountType: 'neutral',
         route: '/ipo',
         state: { targetIpoId: ipo.id },
         icon: Rocket,
         accentColor: 'text-violet-400 bg-violet-500/10 border-violet-500/30',
-        badge: ipo.status?.toUpperCase() || 'IPO',
-        metadata: `${ipo.companyName} ${ipo.symbol || ''} ${ipo.applicationNumber || ''} ${ipo.status}`,
+        badge: statusLabel.toUpperCase(),
+        metadata: `${ipo.companyName || ''} ${ipo.symbol || ''} ${ipo.applicationNumber || ''} ${statusLabel}`,
       });
     });
 

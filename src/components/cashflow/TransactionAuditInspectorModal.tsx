@@ -111,7 +111,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
       case 'INCOME':
         return {
           amount: transaction.amount,
-          label: `+₹${formatRupee(transaction.amount)}`,
+          label: `+${formatRupee(transaction.amount)}`,
           desc: 'Liquid asset increase resulting in direct Net Worth expansion.',
           color: 'text-emerald-400',
           bg: 'bg-emerald-950/60 border-emerald-800/60',
@@ -120,9 +120,9 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
       default:
         return {
           amount: -transaction.amount,
-          label: `−₹${formatRupee(transaction.amount)}`,
+          label: `−${formatRupee(transaction.amount)}`,
           desc: transaction.isSplit
-            ? `Personal expense share (−₹${formatRupee(transaction.amount)}). Friend share recorded as receivable asset in Khatabook.`
+            ? `Personal expense share (−${formatRupee(transaction.amount)}). Friend share recorded as receivable asset in Khatabook.`
             : 'Outflow reducing account asset or increasing card liability.',
           color: 'text-rose-400',
           bg: 'bg-rose-950/60 border-rose-800/60',
@@ -248,18 +248,18 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
               )}
             >
               {transaction.type === 'INCOME'
-                ? `+₹${formatRupee(transaction.amount)}`
+                ? `+${formatRupee(transaction.amount)}`
                 : transaction.type === 'TRANSFER'
-                ? `↔ ₹${formatRupee(transaction.amount)}`
+                ? `↔ ${formatRupee(transaction.amount)}`
                 : transaction.type === 'CARD_PAYMENT'
-                ? `₹${formatRupee(transaction.amount)}`
+                ? `${formatRupee(transaction.amount)}`
                 : transaction.type === 'INVESTMENT'
-                ? `₹${formatRupee(transaction.amount)}`
-                : `−₹${formatRupee(transaction.amount)}`}
+                ? `${formatRupee(transaction.amount)}`
+                : `−${formatRupee(transaction.amount)}`}
             </div>
             {transaction.isSplit && transaction.totalAmount && (
               <div className="text-[10.5px] text-slate-400 font-mono">
-                Total bill: ₹{formatRupee(transaction.totalAmount)}
+                Total bill: {formatRupee(transaction.totalAmount)}
               </div>
             )}
             {onCopyTransaction && (
@@ -320,7 +320,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                 {transaction.paymentSourceName || 'Unknown Source'}
               </div>
               <div className="text-[11px] font-mono text-rose-400">
-                Outflow: −₹{formatRupee(transaction.totalAmount || transaction.amount)}
+                Outflow: −{formatRupee(transaction.totalAmount || transaction.amount)}
               </div>
               <div className="text-[10px] font-mono text-slate-500 truncate">
                 ID: {transaction.paymentSourceId}
@@ -338,7 +338,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                   {transaction.destinationName || 'Target Account'}
                 </div>
                 <div className="text-[11px] font-mono text-emerald-400">
-                  {transaction.type === 'CARD_PAYMENT' ? 'Outstanding Reduced: −' : 'Inflow: +'}₹{formatRupee(transaction.amount)}
+                  {transaction.type === 'CARD_PAYMENT' ? 'Outstanding Reduced: −' : 'Inflow: +'}{formatRupee(transaction.amount)}
                 </div>
                 <div className="text-[10px] font-mono text-slate-500 truncate">
                   ID: {transaction.destinationId}
@@ -369,14 +369,14 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                 <span>Smart Split Ledger Trace</span>
               </h4>
               <span className="text-[10px] font-mono text-amber-400 font-semibold">
-                Total Bill: ₹{formatRupee(transaction.splitDetails.totalAmount)}
+                Total Bill: {formatRupee(transaction.splitDetails.totalAmount)}
               </span>
             </div>
 
             <div className="space-y-1.5 text-xs font-mono">
               <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800">
                 <span className="text-slate-300 font-bold">Your Personal Expense Share:</span>
-                <span className="text-rose-400 font-bold">₹{formatRupee(transaction.splitDetails.myShare)}</span>
+                <span className="text-rose-400 font-bold">{formatRupee(transaction.splitDetails.myShare)}</span>
               </div>
 
               {transaction.splitDetails.participants && transaction.splitDetails.participants.length > 0 ? (
@@ -406,14 +406,14 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                           </span>
                         )}
                       </div>
-                      <span className="text-emerald-300 font-bold">₹{formatRupee(p.share)}</span>
+                      <span className="text-emerald-300 font-bold">{formatRupee(p.share)}</span>
                     </div>
                   );
                 })
               ) : (
                 <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/40 border border-slate-800/80">
                   <span className="text-white">{transaction.splitDetails.personName || 'Peer'}</span>
-                  <span className="text-emerald-300 font-bold">₹{formatRupee(transaction.splitDetails.theirShare || 0)}</span>
+                  <span className="text-emerald-300 font-bold">{formatRupee(transaction.splitDetails.theirShare || 0)}</span>
                 </div>
               )}
             </div>
@@ -429,7 +429,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
             </h4>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs font-mono">
               <span className="text-slate-300">Amount Credited:</span>
-              <span className="text-purple-300 font-black">+₹{formatRupee(transaction.cashbackDetails.amount)}</span>
+              <span className="text-purple-300 font-black">+{formatRupee(transaction.cashbackDetails.amount)}</span>
             </div>
             <div className="text-[11px] text-slate-400 font-mono">
               Destination: {transaction.cashbackDetails.destinationName} ({transaction.cashbackDetails.destinationType})
@@ -446,7 +446,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                 <span>Refund Records Trace</span>
               </h4>
               <span className="text-[10px] font-mono text-teal-300 font-bold">
-                Total Refunded: ₹{formatRupee(transaction.refundDetails.totalRefunded)}
+                Total Refunded: {formatRupee(transaction.refundDetails.totalRefunded)}
               </span>
             </div>
             <div className="space-y-1 text-xs font-mono">
@@ -456,7 +456,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                   className="flex items-center justify-between p-2 rounded-xl bg-slate-900/60 border border-slate-800"
                 >
                   <span className="text-slate-300">{ref.date} → {ref.destinationName}</span>
-                  <span className="text-teal-300 font-bold">+₹{formatRupee(ref.amount)}</span>
+                  <span className="text-teal-300 font-bold">+{formatRupee(ref.amount)}</span>
                 </div>
               ))}
             </div>
@@ -528,13 +528,13 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
               </div>
               <div className="flex items-center justify-between pt-1 border-t border-slate-800">
                 <span className="text-slate-400">Attributed Contribution:</span>
-                <span className="text-emerald-400 font-black">+₹{formatRupee(transaction.goalContributionDetails.contributionAmount)}</span>
+                <span className="text-emerald-400 font-black">+{formatRupee(transaction.goalContributionDetails.contributionAmount)}</span>
               </div>
               {transaction.amount > transaction.goalContributionDetails.contributionAmount && (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400">Unallocated Income Remainder:</span>
                   <span className="text-slate-300 font-bold">
-                    ₹{formatRupee(transaction.amount - transaction.goalContributionDetails.contributionAmount)}
+                    {formatRupee(transaction.amount - transaction.goalContributionDetails.contributionAmount)}
                   </span>
                 </div>
               )}
@@ -549,7 +549,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
             <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-[11px] text-slate-400 flex items-start gap-2">
               <Info className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
               <span>
-                <strong>Accounting Safety:</strong> Goal allocation is metadata progress attribution. Real money movement is recorded once (+₹{formatRupee(transaction.amount)} to {transaction.paymentSourceName || 'Account'}). Net Worth is governed by Cashflow ledger with zero duplicate transactions.
+                <strong>Accounting Safety:</strong> Goal allocation is metadata progress attribution. Real money movement is recorded once (+{formatRupee(transaction.amount)} to {transaction.paymentSourceName || 'Account'}). Net Worth is governed by Cashflow ledger with zero duplicate transactions.
               </span>
             </div>
           </div>
@@ -595,7 +595,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
               )}
               <div className="flex items-center justify-between pt-1 border-t border-slate-800">
                 <span className="text-slate-400">Contribution Capital:</span>
-                <span className="text-indigo-400 font-black">₹{formatRupee(transaction.investmentDetails?.amount || transaction.amount)}</span>
+                <span className="text-indigo-400 font-black">{formatRupee(transaction.investmentDetails?.amount || transaction.amount)}</span>
               </div>
               {transaction.investmentDetails?.purchaseNav && (
                 <div className="flex items-center justify-between">
@@ -614,7 +614,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
             <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-[11px] text-slate-300 flex items-start gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5" />
               <span>
-                <strong>Double-Entry Invariance Proof:</strong> Source account balance reduced (−₹{formatRupee(transaction.amount)}) and investment portfolio cost basis increased (+₹{formatRupee(transaction.amount)}). Net Worth is strictly invariant (₹0 change) and operating expense impact is ₹0.
+                <strong>Double-Entry Invariance Proof:</strong> Source account balance reduced (−{formatRupee(transaction.amount)}) and investment portfolio cost basis increased (+{formatRupee(transaction.amount)}). Net Worth is strictly invariant (₹0 change) and operating expense impact is ₹0.
               </span>
             </div>
           </div>
@@ -639,7 +639,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                       <span className="text-[10px] text-slate-500 uppercase">({bh.entityType})</span>
                     </div>
                     <div className="text-[10.5px] text-slate-400">
-                      Previous: ₹{formatRupee(bh.previousBalance)} → New: ₹{formatRupee(bh.newBalance)}
+                      Previous: {formatRupee(bh.previousBalance)} → New: {formatRupee(bh.newBalance)}
                     </div>
                   </div>
                   <div
@@ -648,7 +648,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                       bh.changeAmount >= 0 ? 'text-emerald-400' : 'text-rose-400'
                     )}
                   >
-                    {bh.changeAmount >= 0 ? `+₹${formatRupee(bh.changeAmount)}` : `−₹${formatRupee(Math.abs(bh.changeAmount))}`}
+                    {bh.changeAmount >= 0 ? `+${formatRupee(bh.changeAmount)}` : `−${formatRupee(Math.abs(bh.changeAmount))}`}
                   </div>
                 </div>
               ))}

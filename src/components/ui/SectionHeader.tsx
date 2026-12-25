@@ -23,27 +23,29 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
 }) => {
   return (
     <div id={id} className={cn('flex items-center justify-between gap-4 mb-3 sm:mb-4', className)}>
-      <div className="flex items-center gap-2.5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold text-white font-heading tracking-tight">
-              {title}
-            </h2>
-            {badge}
-          </div>
-          {subtitle && (
-            <p className="text-xs text-slate-400 mt-0.5 font-normal">
-              {subtitle}
-            </p>
-          )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <h2
+            className="text-base sm:text-lg font-semibold font-heading tracking-tight"
+            style={{ color: 'var(--color-text-primary)' }}
+          >
+            {title}
+          </h2>
+          {badge}
         </div>
+        {subtitle && (
+          <p className="text-xs sm:text-[13px] mt-0.5 font-normal" style={{ color: 'var(--color-text-muted)' }}>
+            {subtitle}
+          </p>
+        )}
       </div>
 
       {actionText && (
         <button
           type="button"
           onClick={onActionClick}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition-colors py-1 px-2 rounded-lg hover:bg-cyan-500/10 active:scale-95 cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-semibold transition-colors py-1.5 px-2.5 rounded-lg hover:bg-[var(--color-accent-primary-soft)] active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
+          style={{ color: 'var(--color-accent-primary-hover)' }}
         >
           <span>{actionText}</span>
           <ChevronRight className="w-3.5 h-3.5" />

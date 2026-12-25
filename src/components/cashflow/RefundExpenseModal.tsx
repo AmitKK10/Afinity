@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   RotateCcw,
   ArrowDownLeft,
@@ -56,6 +56,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [myRefundShare, setMyRefundShare] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Computed transaction limits
@@ -174,7 +175,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (!transaction) return;
@@ -186,7 +187,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
 
     if (parsedAmount > remainingRefundable) {
       setErrorMessage(
-        `Refund cannot exceed remaining refundable amount of ₹${formatRupee(remainingRefundable)}`
+        `Refund cannot exceed remaining refundable amount of ${formatRupee(remainingRefundable)}`
       );
       return;
     }
@@ -197,7 +198,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
         return;
       }
       if (parsedMyShare > remainingMyShare) {
-        setErrorMessage(`Your refund share cannot exceed your remaining personal expense share of ₹${formatRupee(remainingMyShare)}`);
+        setErrorMessage(`Your refund share cannot exceed your remaining personal expense share of ${formatRupee(remainingMyShare)}`);
         return;
       }
     }
@@ -209,6 +210,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
 
     const [destType, destId] = destinationKey.split(':') as ['bank' | 'cash' | 'wallet', string];
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const input: RecordExpenseRefundInput = {
@@ -224,13 +226,14 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
       await recordExpenseRefund(input);
 
       onSuccess?.(
-        `Recorded ₹${formatRupee(parsedAmount)} refund into ${selectedDestination.name} for ${transaction.merchant || transaction.subcategoryName || 'Expense'}`
+        `Recorded ${formatRupee(parsedAmount)} refund into ${selectedDestination.name} for ${transaction.merchant || transaction.subcategoryName || 'Expense'}`
       );
       onClose();
     } catch (err: any) {
       console.error('Failed to record expense refund:', err);
       setErrorMessage(err.message || 'Failed to record refund. Please try again.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -276,7 +279,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
 
             <div className="text-right shrink-0">
               <div className="text-xs sm:text-sm font-bold text-rose-400 font-mono">
-                ₹{formatRupee(totalBill)}
+                {formatRupee(totalBill)}
               </div>
               <div className="text-[10px] text-slate-400 uppercase font-mono tracking-wider">
                 Original Bill
@@ -288,15 +291,15 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-center font-mono">
             <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-850">
               <div className="text-[10px] text-slate-400 uppercase tracking-wider font-heading">Original</div>
-              <div className="text-xs font-bold text-slate-200 mt-0.5">₹{formatRupee(totalBill)}</div>
+              <div className="text-xs font-bold text-slate-200 mt-0.5">{formatRupee(totalBill)}</div>
             </div>
             <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-850">
               <div className="text-[10px] text-amber-400 uppercase tracking-wider font-heading">Already Refunded</div>
-              <div className="text-xs font-bold text-amber-300 mt-0.5">₹{formatRupee(alreadyRefunded)}</div>
+              <div className="text-xs font-bold text-amber-300 mt-0.5">{formatRupee(alreadyRefunded)}</div>
             </div>
             <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-850">
               <div className="text-[10px] text-emerald-400 uppercase tracking-wider font-heading">Refundable</div>
-              <div className="text-xs font-bold text-emerald-300 mt-0.5">₹{formatRupee(remainingRefundable)}</div>
+              <div className="text-xs font-bold text-emerald-300 mt-0.5">{formatRupee(remainingRefundable)}</div>
             </div>
           </div>
 
@@ -308,7 +311,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 <span>Smart Split Transaction</span>
               </div>
               <div className="text-slate-300 flex items-center justify-between font-mono text-[10.5px]">
-                <span>Your personal share: ₹{formatRupee(personalExpense)} ({myAlreadyRefunded > 0 ? `₹${formatRupee(remainingMyShare)} left` : 'Unrefunded'})</span>
+                <span>Your personal share: {formatRupee(personalExpense)} ({myAlreadyRefunded > 0 ? `${formatRupee(remainingMyShare)} left` : 'Unrefunded'})</span>
                 <span className="text-slate-400">{transaction.splitDetails.participants?.length || 1} others</span>
               </div>
             </div>
@@ -324,7 +327,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
             </span>
             {parsedAmount > 0 && (
               <span className="text-[11px] font-mono text-emerald-400 font-semibold">
-                +₹{formatRupee(parsedAmount)}
+                +{formatRupee(parsedAmount)}
               </span>
             )}
           </label>
@@ -360,7 +363,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
               disabled={remainingRefundable <= 0}
               className="py-1 px-2.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-medium transition-all cursor-pointer disabled:opacity-50"
             >
-              Full Remaining (₹{formatRupee(remainingRefundable)})
+              Full Remaining ({formatRupee(remainingRefundable)})
             </button>
             {remainingRefundable > 10 && (
               <button
@@ -368,7 +371,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 onClick={() => handleSetPreset(0.5)}
                 className="py-1 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-mono font-medium transition-all cursor-pointer"
               >
-                50% (₹{formatRupee(Math.round((remainingRefundable * 0.5) * 100) / 100)})
+                50% ({formatRupee(Math.round((remainingRefundable * 0.5) * 100) / 100)})
               </button>
             )}
           </div>
@@ -377,7 +380,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
           {isOverpayment && (
             <div className="p-2.5 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-300 text-xs flex items-center gap-2 font-mono animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-              <span>Settlement cannot exceed remaining refundable ₹{formatRupee(remainingRefundable)}</span>
+              <span>Settlement cannot exceed remaining refundable {formatRupee(remainingRefundable)}</span>
             </div>
           )}
         </div>
@@ -391,7 +394,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 <span>Your Share of Refund (₹)</span>
               </span>
               <span className="text-[11px] text-slate-400 font-mono">
-                Remaining my expense: ₹{formatRupee(remainingMyShare)}
+                Remaining my expense: {formatRupee(remainingMyShare)}
               </span>
             </div>
             <div className="relative">
@@ -411,7 +414,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
               />
             </div>
             <p className="text-[10.5px] text-slate-400">
-              Allocates ₹{formatRupee(parsedMyShare)} of this refund to lower your personal expense from ₹{formatRupee(personalExpense)}.
+              Allocates {formatRupee(parsedMyShare)} of this refund to lower your personal expense from {formatRupee(personalExpense)}.
             </p>
           </div>
         )}
@@ -434,7 +437,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 <optgroup label="Bank Accounts">
                   {activeBanks.map((b) => (
                     <option key={`bank:${b.id}`} value={`bank:${b.id}`}>
-                      {b.displayName || b.name} (Bal: ₹{formatRupee(b.balance)})
+                      {b.displayName || b.name} (Bal: {formatRupee(b.balance)})
                     </option>
                   ))}
                 </optgroup>
@@ -443,7 +446,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 <optgroup label="Digital Wallets">
                   {activeWallets.map((w) => (
                     <option key={`wallet:${w.id}`} value={`wallet:${w.id}`}>
-                      {w.displayName || w.name} (Bal: ₹{formatRupee(w.balance)})
+                      {w.displayName || w.name} (Bal: {formatRupee(w.balance)})
                     </option>
                   ))}
                 </optgroup>
@@ -452,7 +455,7 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
                 <optgroup label="Physical Cash">
                   {activeCashVaults.map((c) => (
                     <option key={`cash:${c.id}`} value={`cash:${c.id}`}>
-                      {c.displayName || c.name} (Bal: ₹{formatRupee(c.balance)})
+                      {c.displayName || c.name} (Bal: {formatRupee(c.balance)})
                     </option>
                   ))}
                 </optgroup>
@@ -515,35 +518,35 @@ export const RefundExpenseModal: React.FC<RefundExpenseModalProps> = ({
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">{selectedDestination.name} Balance:</span>
                 <span className="text-emerald-400 font-bold">
-                  ₹{formatRupee(selectedDestination.currentBalance || 0)} → ₹{formatRupee((selectedDestination.currentBalance || 0) + parsedAmount)} (+₹{formatRupee(parsedAmount)})
+                  {formatRupee(selectedDestination.currentBalance || 0)} → {formatRupee((selectedDestination.currentBalance || 0) + parsedAmount)} (+{formatRupee(parsedAmount)})
                 </span>
               </div>
 
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Original Transaction:</span>
                 <span className="text-slate-300 font-semibold">
-                  Remains ₹{formatRupee(totalBill)} (Unmodified)
+                  Remains {formatRupee(totalBill)} (Unmodified)
                 </span>
               </div>
 
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Total Refunded to Date:</span>
                 <span className="text-amber-300 font-semibold">
-                  ₹{formatRupee(alreadyRefunded + parsedAmount)} of ₹{formatRupee(totalBill)}
+                  {formatRupee(alreadyRefunded + parsedAmount)} of {formatRupee(totalBill)}
                 </span>
               </div>
 
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">Net Economic Expense:</span>
                 <span className="text-rose-400 font-semibold">
-                  ₹{formatRupee(Math.max(0, totalBill - (alreadyRefunded + parsedAmount)))}
+                  {formatRupee(Math.max(0, totalBill - (alreadyRefunded + parsedAmount)))}
                 </span>
               </div>
 
               <div className="flex justify-between items-center pt-1 border-t border-emerald-900/60">
                 <span className="text-slate-400">Net Worth Effect:</span>
                 <span className="text-emerald-400 font-bold">
-                  +₹{formatRupee(parsedAmount)}
+                  +{formatRupee(parsedAmount)}
                 </span>
               </div>
             </div>

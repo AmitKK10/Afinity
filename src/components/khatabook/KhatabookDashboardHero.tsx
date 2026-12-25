@@ -57,31 +57,27 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
     <div className="space-y-4">
       {/* 1. Main Summary Header Card */}
       <FinancialCard
-        variant="elevated"
-        padding="lg"
-        className="relative overflow-hidden border-cyan-500/20 bg-gradient-to-br from-slate-900 via-[#0a1224] to-[#0d1b33]"
+        variant="gradient"
+        padding="p-5 sm:p-6"
+        className="relative overflow-hidden"
       >
-        {/* Subtle decorative glow */}
-        <div className="absolute top-0 right-0 w-72 h-72 bg-cyan-500/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="absolute bottom-0 left-0 w-72 h-72 bg-blue-500/5 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
-
         <div className="relative z-10 space-y-4">
-          {/* Header row with badge & Add button */}
+          {/* Header row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-inner">
+              <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-accent-primary)]">
                 <BookOpen className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-black text-white font-heading tracking-tight">
-                    Dues & Receivables Command Center
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
+                    Dues &amp; Receivables
                   </h2>
-                  <Badge variant="cyan" size="sm">
-                    {summary.personCount} {summary.personCount === 1 ? 'Person' : 'People'}
-                  </Badge>
+                  <span className="text-xs text-[var(--color-text-muted)] font-medium">
+                    · {summary.personCount} {summary.personCount === 1 ? 'Person' : 'People'}
+                  </span>
                 </div>
-                <p className="text-xs text-slate-400 font-medium">
+                <p className="text-xs text-[var(--color-text-muted)]">
                   Track personal lendings, friend splits, and upcoming payables
                 </p>
               </div>
@@ -91,7 +87,7 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
               type="button"
               id="khatabook-add-entry-btn"
               onClick={onAddEntry}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-98 self-start sm:self-auto"
+              className="af-btn-primary px-4 min-h-[42px] rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer self-start sm:self-auto whitespace-nowrap font-heading"
             >
               <Plus className="w-4 h-4" />
               <span>Add Record</span>
@@ -100,97 +96,87 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
 
           {/* Core Metrics Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* You will receive (Receivable) */}
-            <div className="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-800/40 relative overflow-hidden group hover:border-cyan-700/60 transition-all">
-              <div className="flex items-center justify-between text-xs text-cyan-300 font-semibold mb-1">
+            {/* You will receive */}
+            <div className="af-card-subtle p-3.5 rounded-xl">
+              <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] font-medium mb-1">
                 <span className="flex items-center gap-1.5">
-                  <ArrowDownLeft className="w-4 h-4 text-cyan-400" />
+                  <ArrowDownLeft className="w-4 h-4 text-[var(--color-positive)]" />
                   You Will Receive
                 </span>
-                <span className="text-[10px] text-cyan-400/80 bg-cyan-500/10 px-2 py-0.5 rounded-full font-medium">
+                <span className="text-[11px] text-[var(--color-accent-primary)] font-medium">
                   {summary.activeReceivablesCount} active
                 </span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-cyan-200 font-mono tracking-tight">
+              <div className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] tabular-nums tracking-tight font-heading">
                 +{formatRupee(summary.totalReceivables)}
               </div>
-              <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+              <div className="text-[11px] text-[var(--color-text-dim)] mt-1 flex items-center justify-between tabular-nums">
                 <span>Original: {formatRupee(summary.totalOriginalReceivables)}</span>
-                <span className="text-emerald-400">Settled: {formatRupee(summary.totalSettledReceivables)}</span>
+                <span className="text-[var(--color-positive)]">Settled: {formatRupee(summary.totalSettledReceivables)}</span>
               </div>
             </div>
 
-            {/* You owe (Payable) */}
-            <div className="p-3.5 rounded-2xl bg-rose-950/30 border border-rose-800/40 relative overflow-hidden group hover:border-rose-700/60 transition-all">
-              <div className="flex items-center justify-between text-xs text-rose-300 font-semibold mb-1">
+            {/* You owe */}
+            <div className="af-card-subtle p-3.5 rounded-xl">
+              <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] font-medium mb-1">
                 <span className="flex items-center gap-1.5">
-                  <ArrowUpRight className="w-4 h-4 text-rose-400" />
-                  You Owe (Payable)
+                  <ArrowUpRight className="w-4 h-4 text-[var(--color-negative)]" />
+                  You Owe
                 </span>
-                <span className="text-[10px] text-rose-400/80 bg-rose-500/10 px-2 py-0.5 rounded-full font-medium">
+                <span className="text-[11px] text-[var(--color-negative)] font-medium">
                   {summary.activePayablesCount} active
                 </span>
               </div>
-              <div className="text-xl sm:text-2xl font-black text-rose-200 font-mono tracking-tight">
+              <div className="text-xl sm:text-2xl font-bold text-[var(--color-negative)] tabular-nums tracking-tight font-heading">
                 -{formatRupee(summary.totalPayables)}
               </div>
-              <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between">
+              <div className="text-[11px] text-[var(--color-text-dim)] mt-1 flex items-center justify-between tabular-nums">
                 <span>Original: {formatRupee(summary.totalOriginalPayables)}</span>
-                <span className="text-emerald-400">Paid: {formatRupee(summary.totalSettledPayables)}</span>
+                <span className="text-[var(--color-positive)]">Paid: {formatRupee(summary.totalSettledPayables)}</span>
               </div>
             </div>
 
             {/* Net Balance */}
-            <div
-              className={`p-3.5 rounded-2xl border relative overflow-hidden group transition-all ${
-                isNetPositive
-                  ? 'bg-emerald-950/30 border-emerald-800/40 hover:border-emerald-700/60'
-                  : 'bg-amber-950/30 border-amber-800/40 hover:border-amber-700/60'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-semibold mb-1">
-                <span className={`flex items-center gap-1.5 ${isNetPositive ? 'text-emerald-300' : 'text-amber-300'}`}>
+            <div className="af-card-subtle p-3.5 rounded-xl">
+              <div className="flex items-center justify-between text-xs font-medium mb-1">
+                <span className={`flex items-center gap-1.5 ${isNetPositive ? 'text-[var(--color-positive)]' : 'text-[var(--color-warning)]'}`}>
                   <TrendingUp className="w-4 h-4" />
                   {isNetPositive ? 'Net Receivable' : 'Net Payable'}
                 </span>
-                <span
-                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                    isNetPositive ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-                  }`}
-                >
-                  {isNetPositive ? 'Asset Surplus' : 'Liability Surplus'}
+                <span className="text-[11px] text-[var(--color-text-muted)] font-medium">
+                  {isNetPositive ? 'Asset' : 'Liability'}
                 </span>
               </div>
               <div
-                className={`text-xl sm:text-2xl font-black font-mono tracking-tight ${
-                  isNetPositive ? 'text-emerald-200' : 'text-amber-200'
+                className={`text-xl sm:text-2xl font-bold tabular-nums tracking-tight font-heading ${
+                  isNetPositive ? 'text-[var(--color-positive)]' : 'text-[var(--color-warning)]'
                 }`}
               >
                 {isNetPositive ? '+' : ''}
                 {formatRupee(summary.netPosition)}
               </div>
-              <div className="text-[10px] text-slate-400 mt-1">
+              <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
                 {isNetPositive
-                  ? 'Contributes positively to your net worth calculation'
-                  : 'Subtracts from total liquid net worth'}
+                  ? 'Included as positive net worth'
+                  : 'Deducted from net worth'}
               </div>
             </div>
           </div>
 
-          {/* Overdue / Due Soon Alert Ribbon (if any exist) */}
+          {/* Overdue / Due Soon Alert Ribbon */}
           {(summary.overdueCount > 0 || summary.dueSoonCount > 0) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               {summary.overdueCount > 0 && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-rose-950/40 border border-rose-500/30 flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-[var(--color-negative)] flex-shrink-0" />
                     <div>
-                      <span className="text-xs font-bold text-rose-200 block">
+                      <span className="text-xs font-semibold text-[var(--color-negative)] block">
                         {summary.overdueCount} {summary.overdueCount === 1 ? 'Entry' : 'Entries'} Overdue
                       </span>
-                      <span className="text-[10px] text-rose-300/80">
+                      <span className="text-[11px] text-[var(--color-text-muted)]">
                         {summary.overdueReceivablesAmount > 0 && `Receivable: ${formatRupee(summary.overdueReceivablesAmount)}`}
-                        {summary.overdueReceivablesAmount > 0 && summary.overduePayablesAmount > 0 && ' • '}
+                        {summary.overdueReceivablesAmount > 0 && summary.overduePayablesAmount > 0 && ' · '}
                         {summary.overduePayablesAmount > 0 && `Payable: ${formatRupee(summary.overduePayablesAmount)}`}
                       </span>
                     </div>
@@ -202,14 +188,14 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
               )}
 
               {summary.dueSoonCount > 0 && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                    <Clock className="w-4 h-4 text-[var(--color-warning)] flex-shrink-0" />
                     <div>
-                      <span className="text-xs font-bold text-amber-200 block">
+                      <span className="text-xs font-semibold text-[var(--color-warning)] block">
                         {summary.dueSoonCount} {summary.dueSoonCount === 1 ? 'Entry' : 'Entries'} Due Soon
                       </span>
-                      <span className="text-[10px] text-amber-300/80">Upcoming deadline in the next 7 days</span>
+                      <span className="text-[11px] text-[var(--color-text-muted)]">Due within next 7 days</span>
                     </div>
                   </div>
                   <Badge variant="amber" size="sm">
@@ -220,37 +206,36 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
             </div>
           )}
 
-          {/* Net Worth Contribution Informational pill */}
-          <div className="px-3.5 py-2 rounded-xl bg-slate-950/50 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          {/* Net Worth Contribution Bar */}
+          <div className="px-3.5 py-2 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
               <span>
-                <strong className="text-slate-300">Net Worth Impact:</strong> +{formatRupee(summary.totalReceivables)} assets
-                {' • '}-{formatRupee(summary.totalPayables)} liabilities ={' '}
-                <strong className={isNetPositive ? 'text-emerald-400' : 'text-amber-400'}>
+                <strong className="text-[var(--color-text-secondary)]">Net Worth Impact:</strong> +{formatRupee(summary.totalReceivables)} assets
+                {' · '}-{formatRupee(summary.totalPayables)} liabilities ={' '}
+                <strong className={isNetPositive ? 'text-[var(--color-positive)]' : 'text-[var(--color-warning)]'}>
                   {isNetPositive ? '+' : ''}{formatRupee(summary.netPosition)}
                 </strong>
               </span>
             </div>
-            <span className="text-[10px] text-slate-500">Atomic balance sync enabled</span>
+            <span className="text-[11px] text-[var(--color-text-dim)]">Synced with balances</span>
           </div>
         </div>
       </FinancialCard>
 
       {/* 2. Controls & Filter Bar */}
       <div className="space-y-3">
-        {/* Top bar: View Mode Switcher + Search + Sort */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-          {/* View Mode Toggle: All Entries vs By Person */}
-          <div className="flex items-center p-1 bg-slate-900/90 rounded-xl border border-slate-800 self-start">
+          {/* View Mode Toggle */}
+          <div className="flex items-center p-1 bg-[var(--color-bg-subtle)] rounded-xl border border-[var(--color-border-subtle)] self-start">
             <button
               type="button"
               id="khatabook-view-entries-tab"
               onClick={() => onViewModeChange('entries')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 min-h-[36px] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 viewMode === 'entries'
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
               }`}
             >
               <ListFilter className="w-3.5 h-3.5" />
@@ -260,10 +245,10 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
               type="button"
               id="khatabook-view-people-tab"
               onClick={() => onViewModeChange('people')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 min-h-[36px] rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 viewMode === 'people'
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -273,29 +258,28 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
 
           {/* Search and Sort controls */}
           <div className="flex items-center gap-2 flex-1 sm:max-w-md">
-            {/* Search Input */}
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--color-text-dim)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 id="khatabook-search-input"
                 placeholder="Search person or notes..."
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="af-input w-full min-h-[40px] pl-9 pr-8 py-2 rounded-xl text-xs"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] text-xs cursor-pointer"
                 >
                   ✕
                 </button>
               )}
             </div>
 
-            {/* Sort Dropdown */}
             <div className="w-44 flex-shrink-0">
               <SelectField
                 value={sortOption}
@@ -306,88 +290,42 @@ export const KhatabookDashboardHero: React.FC<KhatabookDashboardHeroProps> = ({
                   { value: 'nearest_due', label: 'Nearest Due Date', sublabel: 'Sort by payment timeline' },
                   { value: 'name', label: 'Name (A-Z)', sublabel: 'Alphabetical order' },
                 ]}
-                triggerClassName="py-2 px-3 rounded-xl bg-slate-900/90 border-slate-800 text-xs"
+                triggerClassName="py-2 px-3 min-h-[40px] rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
               />
             </div>
           </div>
         </div>
 
-        {/* Filter Pills (All / Receivable / Payable / Overdue / Paid / Archived) */}
+        {/* Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <button
-            type="button"
-            id="khatabook-filter-all"
-            onClick={() => onFilterChange('all')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeFilter === 'all'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            id="khatabook-filter-receivable"
-            onClick={() => onFilterChange('receivable')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
-              activeFilter === 'receivable'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-900 border border-slate-800 text-cyan-300 hover:bg-cyan-950/40'
-            }`}
-          >
-            Receivable ({summary.activeReceivablesCount})
-          </button>
-          <button
-            type="button"
-            id="khatabook-filter-payable"
-            onClick={() => onFilterChange('payable')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
-              activeFilter === 'payable'
-                ? 'bg-rose-500 text-white shadow-md shadow-rose-500/20'
-                : 'bg-slate-900 border border-slate-800 text-rose-300 hover:bg-rose-950/40'
-            }`}
-          >
-            Payable ({summary.activePayablesCount})
-          </button>
-          <button
-            type="button"
-            id="khatabook-filter-overdue"
-            onClick={() => onFilterChange('overdue')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
-              activeFilter === 'overdue'
-                ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                : summary.overdueCount > 0
-                ? 'bg-rose-950/40 border border-rose-700/50 text-rose-400'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Overdue {summary.overdueCount > 0 && `(${summary.overdueCount})`}
-          </button>
-          <button
-            type="button"
-            id="khatabook-filter-paid"
-            onClick={() => onFilterChange('paid')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeFilter === 'paid'
-                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Paid ({summary.settledCount})
-          </button>
-          <button
-            type="button"
-            id="khatabook-filter-archived"
-            onClick={() => onFilterChange('archived')}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer ${
-              activeFilter === 'archived'
-                ? 'bg-slate-700 text-white shadow-md'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Archived
-          </button>
+          {[
+            { id: 'khatabook-filter-all', key: 'all' as const, label: 'All' },
+            { id: 'khatabook-filter-receivable', key: 'receivable' as const, label: `Receivable (${summary.activeReceivablesCount})` },
+            { id: 'khatabook-filter-payable', key: 'payable' as const, label: `Payable (${summary.activePayablesCount})` },
+            { id: 'khatabook-filter-overdue', key: 'overdue' as const, label: summary.overdueCount > 0 ? `Overdue (${summary.overdueCount})` : 'Overdue' },
+            { id: 'khatabook-filter-paid', key: 'paid' as const, label: `Paid (${summary.settledCount})` },
+            { id: 'khatabook-filter-archived', key: 'archived' as const, label: 'Archived' },
+          ].map((tab) => {
+            const isActive = activeFilter === tab.key;
+            const isOverdueAlert = tab.key === 'overdue' && summary.overdueCount > 0 && !isActive;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                id={tab.id}
+                onClick={() => onFilterChange(tab.key)}
+                className={`px-3 min-h-[36px] rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                    : isOverdueAlert
+                    ? 'bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)]'
+                    : 'bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

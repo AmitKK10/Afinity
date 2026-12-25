@@ -9,7 +9,13 @@
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts",
+    "test:unit": "tsx --test tests/task20_4_concurrency.test.ts tests/task20_6_appearance.test.ts",
+    "test:integration": "tsx --test tests/task20_2_dataSafety.test.ts tests/task20_4_accounting.test.ts",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run lint && npm run build",
+    "benchmark:perf": "tsx scripts/benchmark_task20_4.ts"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.1",
@@ -39,6 +45,7 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",

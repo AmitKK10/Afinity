@@ -33,9 +33,7 @@ export const AndroidWidgetSimulator: React.FC<AndroidWidgetSimulatorProps> = ({
       {/* Screen Frame with Android Wallpaper */}
       <div className="relative w-full rounded-[32px] overflow-hidden bg-gradient-to-br from-[#0b1329] via-[#080d1a] to-[#040810] min-h-[580px] flex flex-col justify-between p-3.5 border border-slate-800/60 shadow-inner">
         {/* Subtle geometric wallpaper lines */}
-        <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-25 pointer-events-none" />
-        <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-900/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/4 -right-20 w-64 h-64 bg-blue-900/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px] opacity-20 pointer-events-none" />
 
         {/* 1. Android Status Bar */}
         <div className="relative z-20 flex items-center justify-between text-[11px] text-slate-300 font-semibold px-2 pt-0.5">

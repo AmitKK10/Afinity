@@ -36,61 +36,54 @@ export const WalletDashboardHero: React.FC<WalletDashboardHeroProps> = ({
   return (
     <div
       id="wallet-dashboard-hero"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-900 via-neutral-900 to-neutral-950 border border-neutral-800/80 p-5 sm:p-6 md:p-8 shadow-2xl"
+      className="af-hero relative overflow-hidden rounded-2xl p-5 sm:p-6"
     >
-      {/* Background ambient glows */}
-      <div className="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
         {/* Left: Main Balance display */}
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <div className="p-1.5 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="w-8 h-8 rounded-xl bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border border-[var(--color-info-border)] flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </div>
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-              DIGITAL WALLETS
+            <span className="text-sm font-semibold text-[var(--color-text-secondary)] font-heading">
+              Digital Wallets
             </span>
           </div>
 
           <div className="flex items-baseline gap-3 flex-wrap">
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white font-mono tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold text-[var(--color-text-primary)] tabular-nums tracking-tight font-heading">
               {summary.totalBalance < 0 ? '-' : ''}
               {formatCurrency(summary.totalBalance)}
             </h1>
-            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+            <span className="text-xs font-medium text-[var(--color-positive)] bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] px-2.5 py-0.5 rounded-md inline-flex items-center gap-1">
               {summary.activeWalletsCount} Active {summary.activeWalletsCount === 1 ? 'Wallet' : 'Wallets'}
             </span>
           </div>
 
-          {/* Sub-breakdowns: Net worth vs Excluded & Negative */}
-          <div className="mt-4 flex items-center gap-2.5 sm:gap-3 flex-wrap text-xs">
-            {/* Included in Net Worth */}
-            <div className="flex items-center gap-1.5 bg-neutral-800/70 border border-neutral-700/60 px-3 py-1.5 rounded-xl">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="text-neutral-400">Included in Net Worth:</span>
-              <strong className="text-emerald-400 font-mono">
+          {/* Sub-breakdowns */}
+          <div className="mt-4 flex items-center gap-2.5 flex-wrap text-xs">
+            <div className="flex items-center gap-1.5 bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] px-3 py-1.5 rounded-xl">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-positive)] shrink-0" />
+              <span className="text-[var(--color-text-muted)]">Included in Net Worth:</span>
+              <strong className="text-[var(--color-positive)] tabular-nums">
                 {summary.includedInNetWorth < 0 ? '-' : ''}
                 {formatCurrency(summary.includedInNetWorth)}
               </strong>
             </div>
 
-            {/* Excluded Balance */}
-            <div className="flex items-center gap-1.5 bg-neutral-800/70 border border-neutral-700/60 px-3 py-1.5 rounded-xl">
-              <EyeOff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span className="text-neutral-400">Excluded Balance:</span>
-              <strong className="text-neutral-300 font-mono">
+            <div className="flex items-center gap-1.5 bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] px-3 py-1.5 rounded-xl">
+              <EyeOff className="w-3.5 h-3.5 text-[var(--color-warning)] shrink-0" />
+              <span className="text-[var(--color-text-muted)]">Excluded:</span>
+              <strong className="text-[var(--color-text-primary)] tabular-nums">
                 {formatCurrency(summary.excludedFromNetWorth)}
               </strong>
             </div>
 
-            {/* Negative Liability (if any) */}
             {hasNegative && (
-              <div className="flex items-center gap-1.5 bg-rose-950/30 border border-rose-500/30 px-3 py-1.5 rounded-xl text-rose-300">
-                <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <div className="flex items-center gap-1.5 bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] px-3 py-1.5 rounded-xl text-[var(--color-negative)]">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 <span>Overdraft Liability:</span>
-                <strong className="text-rose-400 font-mono">
+                <strong className="tabular-nums">
                   -{formatCurrency(summary.negativeBalancesLiability)}
                 </strong>
               </div>
@@ -99,14 +92,15 @@ export const WalletDashboardHero: React.FC<WalletDashboardHeroProps> = ({
         </div>
 
         {/* Right: Quick actions */}
-        <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {onTransfer && (
             <button
               id="btn-hero-transfer-wallet"
+              type="button"
               onClick={onTransfer}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-neutral-200 hover:text-white font-semibold text-xs border border-neutral-700 transition-all"
+              className="af-btn-secondary inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[42px] rounded-xl font-semibold text-xs cursor-pointer font-heading whitespace-nowrap"
             >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-400" />
+              <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span>Transfer</span>
             </button>
           )}
@@ -114,18 +108,20 @@ export const WalletDashboardHero: React.FC<WalletDashboardHeroProps> = ({
           {onViewTransferHistory && (
             <button
               id="btn-hero-history-wallet"
+              type="button"
               onClick={onViewTransferHistory}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-neutral-200 hover:text-white font-semibold text-xs border border-neutral-700 transition-all"
+              className="af-btn-secondary inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[42px] rounded-xl font-semibold text-xs cursor-pointer font-heading whitespace-nowrap"
             >
-              <History className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Transfer Logs</span>
+              <History className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+              <span>Logs</span>
             </button>
           )}
 
           <button
             id="btn-hero-add-wallet"
+            type="button"
             onClick={onAddWallet}
-            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 transition-all"
+            className="af-btn-primary inline-flex items-center justify-center gap-1.5 px-4 min-h-[42px] rounded-xl font-semibold text-xs cursor-pointer font-heading whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>Add Wallet</span>

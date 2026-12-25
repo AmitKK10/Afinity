@@ -120,8 +120,8 @@ export const FinancialGoalsCard: React.FC<FinancialGoalsCardProps> = ({
         <div className="flex items-center justify-between text-xs font-mono">
           <div className="flex items-center gap-2">
             <span className="text-slate-400">Total Funded:</span>
-            <span className="text-white font-bold">₹{formatRupee(totalProgress)}</span>
-            <span className="text-slate-500">/ ₹{formatRupee(totalTarget)}</span>
+            <span className="text-white font-bold">{formatRupee(totalProgress)}</span>
+            <span className="text-slate-500">/ {formatRupee(totalTarget)}</span>
           </div>
           <div className="flex items-center gap-1.5 font-bold">
             <span className="text-emerald-400 font-black">{overallPercentage}%</span>
@@ -146,16 +146,16 @@ export const FinancialGoalsCard: React.FC<FinancialGoalsCardProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>Cashflow Contributions:</span>
               <strong className="text-emerald-300 font-mono">
-                +₹{formatRupee(totalCashflowContributions)}
+                +{formatRupee(totalCashflowContributions)}
               </strong>
             </span>
             <span className="text-slate-600 hidden sm:inline">•</span>
             <span className="hidden sm:inline">
-              Baseline: <strong className="text-slate-300 font-mono">₹{formatRupee(totalProgress - totalCashflowContributions)}</strong>
+              Baseline: <strong className="text-slate-300 font-mono">{formatRupee(totalProgress - totalCashflowContributions)}</strong>
             </span>
           </div>
           <span className="font-mono text-slate-400">
-            Remaining: <strong className="text-slate-200">₹{formatRupee(Math.max(0, totalTarget - totalProgress))}</strong>
+            Remaining: <strong className="text-slate-200">{formatRupee(Math.max(0, totalTarget - totalProgress))}</strong>
           </span>
         </div>
       </div>
@@ -192,7 +192,7 @@ export const FinancialGoalsCard: React.FC<FinancialGoalsCardProps> = ({
                         {goal.name}
                       </h4>
                       <span className="text-[10px] text-slate-400 font-mono">
-                        Target: ₹{formatRupee(goal.targetAmount)}
+                        Target: {formatRupee(goal.targetAmount)}
                       </span>
                     </div>
                   </div>
@@ -225,14 +225,14 @@ export const FinancialGoalsCard: React.FC<FinancialGoalsCardProps> = ({
                 {/* Footnote details */}
                 <div className="flex items-center justify-between text-[10.5px] font-mono text-slate-400 pt-0.5">
                   <span className="truncate">
-                    Funded: <strong className="text-slate-200">₹{formatRupee(goal.totalProgress)}</strong>
+                    Funded: <strong className="text-slate-200">{formatRupee(goal.totalProgress)}</strong>
                   </span>
                   {goal.cashflowContributionsTotal > 0 ? (
                     <span className="text-emerald-400 font-semibold truncate">
                       +{formatRupee(goal.cashflowContributionsTotal)} from Cashflow
                     </span>
                   ) : (
-                    <span className="text-slate-500">Remaining: ₹{formatRupee(goal.remainingAmount)}</span>
+                    <span className="text-slate-500">Remaining: {formatRupee(goal.remainingAmount)}</span>
                   )}
                 </div>
               </div>

@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -171,7 +172,9 @@ export const FinancialHealthPage: React.FC = () => {
 
       {(activeTab === 'all' || activeTab === 'cashflow') && (
         <div className="space-y-6">
-          <CashflowTrendCard trend={report.cashflowTrend} />
+          <ErrorBoundary compact fallbackTitle="Cashflow trend visualization unavailable">
+            <CashflowTrendCard trend={report.cashflowTrend} />
+          </ErrorBoundary>
           <ExpenseChangesCard
             changes={report.expenseChanges}
             hasEnoughData={report.hasEnoughHistoricalDataForExpenseChange}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Coins,
   ArrowRight,
@@ -55,6 +55,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
   const [referenceNumber, setReferenceNumber] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Active accounts lists
@@ -170,7 +171,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
 
   const handleSettleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (parsedSettlementAmount <= 0) {
@@ -199,6 +200,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       await settleKhatabook({
@@ -221,6 +223,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to record settlement');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -546,8 +549,8 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
               </div>
               <p className="text-[10px] text-slate-400 mt-0.5">
                 {isReceivable
-                  ? `₹${formatRupee(parsedSettlementAmount)} transfers from Receivable Asset into ${selectedAccountName || 'selected account'}. No artificial income is created.`
-                  : `₹${formatRupee(parsedSettlementAmount)} transfers from ${selectedAccountName || 'selected account'} to clear Payable Liability. No artificial expense is created.`}
+                  ? `${formatRupee(parsedSettlementAmount)} transfers from Receivable Asset into ${selectedAccountName || 'selected account'}. No artificial income is created.`
+                  : `${formatRupee(parsedSettlementAmount)} transfers from ${selectedAccountName || 'selected account'} to clear Payable Liability. No artificial expense is created.`}
               </p>
             </div>
 
@@ -561,7 +564,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
             {!isFullSettlement && parsedSettlementAmount > 0 && (
               <div className="flex items-center gap-1 text-[11px] font-bold text-blue-400 bg-blue-950/40 p-1.5 rounded-lg border border-blue-800/40">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>PARTIALLY SETTLED: ₹{formatRupee(remainingAfterSettlement)} will remain outstanding.</span>
+                <span>PARTIALLY SETTLED: {formatRupee(remainingAfterSettlement)} will remain outstanding.</span>
               </div>
             )}
           </div>

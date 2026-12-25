@@ -424,21 +424,13 @@ export const UpcomingPaymentRisksSection: React.FC<UpcomingPaymentRisksSectionPr
     <div
       id="upcoming-payment-risks-section"
       className={cn(
-        'rounded-3xl p-4 sm:p-5 border transition-all shadow-xl relative overflow-hidden',
+        'af-card p-4 sm:p-5 border transition-colors relative overflow-hidden',
         criticalCount > 0
-          ? 'bg-gradient-to-br from-[#1a080d] via-[#12070e] to-[#0a0d18] border-rose-500/40 shadow-rose-950/20'
-          : 'bg-gradient-to-br from-[#1c1204] via-[#120d06] to-[#0a0d18] border-amber-500/40 shadow-amber-950/20',
+          ? 'border-[var(--color-negative-border)]'
+          : 'border-[var(--color-warning-border)]',
         className
       )}
     >
-      {/* Background ambient blur */}
-      <div
-        className={cn(
-          'absolute -top-16 -right-16 w-64 h-64 rounded-full blur-3xl pointer-events-none opacity-40',
-          criticalCount > 0 ? 'bg-rose-500' : 'bg-amber-500'
-        )}
-      />
-
       <div className="relative z-10 space-y-4">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -447,8 +439,8 @@ export const UpcomingPaymentRisksSection: React.FC<UpcomingPaymentRisksSectionPr
               className={cn(
                 'p-2.5 rounded-2xl border shrink-0',
                 criticalCount > 0
-                  ? 'bg-rose-500/20 text-rose-400 border-rose-500/40 animate-pulse'
-                  : 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                  ? 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
+                  : 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]'
               )}
             >
               {criticalCount > 0 ? <AlertCircle className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
@@ -766,19 +758,19 @@ export const UpcomingPaymentRisksSection: React.FC<UpcomingPaymentRisksSectionPr
                   {/* Right: Reminder Trigger Date Details & Active Alert Indicator */}
                   <div className="flex items-center gap-2 text-[11px]">
                     {isReminderActive ? (
-                      <div className="flex items-center gap-1.5 text-cyan-300 bg-cyan-950/40 border border-cyan-500/30 px-2 py-0.5 rounded-lg">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                      <div className="flex items-center gap-1.5 text-[var(--color-info)] bg-[var(--color-info-soft)] border border-[var(--color-info-border)] px-2 py-0.5 rounded-lg">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-info)]" aria-hidden="true" />
                         <span>Alert scheduled for 1 day before ({item.reminderDateFormatted})</span>
                       </div>
                     ) : (
-                      <span className="text-slate-500 text-[11px]">
+                      <span className="text-[var(--color-text-muted)] text-[11px]">
                         Reminder scheduled 1 day prior ({item.reminderDateFormatted})
                       </span>
                     )}
 
                     {isReminderActive && isDeductionTomorrow && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35 animate-pulse font-mono">
-                        ⏰ Reminder: Due Tomorrow
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--color-negative-soft)] text-[var(--color-negative)] border border-[var(--color-negative-border)] font-mono">
+                        Due Tomorrow
                       </span>
                     )}
                   </div>

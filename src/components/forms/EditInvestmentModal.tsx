@@ -135,7 +135,6 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
         name: name.trim(),
         displayName: name.trim(),
         symbol: symbol.toUpperCase().trim() || undefined,
-        ticker: symbol.toUpperCase().trim() || undefined,
         assetType: normAssetType as any,
         type: isUnlisted ? 'unlisted_equity' as any : type,
         category: isUnlisted ? 'unlisted_equity' : type,

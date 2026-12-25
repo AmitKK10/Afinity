@@ -738,8 +738,8 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-slate-400">{new Date(rec.timestamp).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</span>
-                        <span className="text-white font-medium">{rec.accountName || 'Bank Account'}</span>
-                        {rec.reason && <span className="text-slate-500 text-[11px]">({rec.reason})</span>}
+                        <span className="text-white font-medium">{rec.entityName || 'Bank Account'}</span>
+                        {rec.notes && <span className="text-slate-500 text-[11px]">({rec.notes})</span>}
                       </div>
                       <div className="flex items-center gap-2 font-mono">
                         <span className="text-slate-500 line-through">{formatRupee(rec.previousBalance)}</span>

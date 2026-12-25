@@ -229,18 +229,18 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
                       )}
                     >
                       {isIncome
-                        ? `+₹${formatRupee(tx.amount)}`
+                        ? `+${formatRupee(tx.amount)}`
                         : isTransfer
-                        ? `↔ ₹${formatRupee(tx.amount)}`
+                        ? `↔ ${formatRupee(tx.amount)}`
                         : isCardPayment
-                        ? `₹${formatRupee(tx.amount)}`
+                        ? `${formatRupee(tx.amount)}`
                         : isInvestment
-                        ? `₹${formatRupee(tx.amount)}`
-                        : `−₹${formatRupee(tx.amount)}`}
+                        ? `${formatRupee(tx.amount)}`
+                        : `−${formatRupee(tx.amount)}`}
                     </div>
                     {tx.isSplit && tx.totalAmount && (
                       <span className="text-[10px] text-slate-500 block">
-                        (₹{formatRupee(tx.totalAmount)} total bill)
+                        ({formatRupee(tx.totalAmount)} total bill)
                       </span>
                     )}
                   </div>

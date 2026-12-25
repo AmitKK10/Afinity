@@ -1093,7 +1093,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-black text-indigo-300 font-mono tracking-tight">
-                  ₹{formatRupee(totalInvestmentContributions)}
+                  {formatRupee(totalInvestmentContributions)}
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 font-mono">
                   <span>{investmentTransactionCount} contribution{investmentTransactionCount === 1 ? '' : 's'} • ₹0 expense impact</span>
@@ -1136,7 +1136,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               </div>
               <div>
                 <div className="text-xl sm:text-2xl font-black text-emerald-300 font-mono tracking-tight">
-                  +₹{formatRupee(expectedSummary.expectedIncome)}
+                  +{formatRupee(expectedSummary.expectedIncome)}
                 </div>
                 <p className="text-[10.5px] text-slate-400 mt-1 font-mono">
                   Scheduled salary / recurring inflows
@@ -1156,7 +1156,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               </div>
               <div>
                 <div className="text-xl sm:text-2xl font-black text-rose-300 font-mono tracking-tight">
-                  ₹{formatRupee(expectedSummary.expectedExpenses)}
+                  {formatRupee(expectedSummary.expectedExpenses)}
                 </div>
                 <p className="text-[10.5px] text-slate-400 mt-1 font-mono">
                   Scheduled rent, SIPs & commitments
@@ -1225,7 +1225,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               1. Gross Expenses
             </span>
             <div className="text-xl font-black font-mono text-white">
-              ₹{formatRupee(grossExpenses)}
+              {formatRupee(grossExpenses)}
             </div>
             <p className="text-[10px] text-slate-500 font-mono">
               Personal share of purchases
@@ -1241,7 +1241,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               <RotateCcw className="w-3.5 h-3.5 text-teal-400" />
             </div>
             <div className="text-xl font-black font-mono text-teal-300">
-              −₹{formatRupee(totalRefunds)}
+              −{formatRupee(totalRefunds)}
             </div>
             <p className="text-[10px] text-slate-400 font-mono">
               Returned merchant funds
@@ -1257,7 +1257,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               <Gift className="w-3.5 h-3.5 text-purple-400" />
             </div>
             <div className="text-xl font-black font-mono text-purple-300">
-              −₹{formatRupee(totalCashback)}
+              −{formatRupee(totalCashback)}
             </div>
             <p className="text-[10px] text-slate-400 font-mono">
               Direct cashback credits
@@ -1270,7 +1270,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               = Net Spending
             </span>
             <div className="text-xl font-black font-mono text-cyan-200">
-              ₹{formatRupee(netSpending)}
+              {formatRupee(netSpending)}
             </div>
             <p className="text-[10px] text-cyan-400/80 font-mono">
               Real Out-of-Pocket Outflow
@@ -1349,7 +1349,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
                         <div className="text-sm sm:text-base font-black font-mono text-white">
-                          ₹{formatRupee(cat.amount)}
+                          {formatRupee(cat.amount)}
                         </div>
                         <div className="text-[10px] text-slate-500 font-mono">
                           {cat.subcategories.length} subcategor{cat.subcategories.length === 1 ? 'y' : 'ies'}
@@ -1393,7 +1393,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                             </div>
                             <div className="text-right shrink-0">
                               <div className="font-bold font-mono text-rose-300">
-                                ₹{formatRupee(sub.amount)}
+                                {formatRupee(sub.amount)}
                               </div>
                               <div className="text-[9.5px] text-slate-500 font-mono">
                                 {sub.count} tx{sub.count === 1 ? '' : 's'}
@@ -1440,7 +1440,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Total Budget
             </span>
             <div className="text-lg font-black font-mono text-white mt-0.5">
-              ₹{formatRupee(budgetAggregate.totalBudget)}
+              {formatRupee(budgetAggregate.totalBudget)}
             </div>
           </div>
 
@@ -1449,7 +1449,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Actual Net Outflow
             </span>
             <div className="text-lg font-black font-mono text-rose-400 mt-0.5">
-              ₹{formatRupee(budgetAggregate.totalActual)}
+              {formatRupee(budgetAggregate.totalActual)}
             </div>
           </div>
 
@@ -1464,8 +1464,8 @@ export const CashflowAnalyticsView: React.FC = () => {
               )}
             >
               {budgetAggregate.totalRemaining >= 0
-                ? `₹${formatRupee(budgetAggregate.totalRemaining)}`
-                : `−₹${formatRupee(Math.abs(budgetAggregate.totalRemaining))}`}
+                ? `${formatRupee(budgetAggregate.totalRemaining)}`
+                : `−${formatRupee(Math.abs(budgetAggregate.totalRemaining))}`}
             </div>
           </div>
 
@@ -1588,16 +1588,16 @@ export const CashflowAnalyticsView: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
-                          <span>Budget: ₹{formatRupee(res.limitAmount)}</span>
+                          <span>Budget: {formatRupee(res.limitAmount)}</span>
                           <span>•</span>
                           <span>
                             {res.remainingAmount >= 0 ? (
                               <span className="text-emerald-400">
-                                ₹{formatRupee(res.remainingAmount)} remaining
+                                {formatRupee(res.remainingAmount)} remaining
                               </span>
                             ) : (
                               <span className="text-rose-400 font-bold">
-                                ₹{formatRupee(Math.abs(res.remainingAmount))} over limit
+                                {formatRupee(Math.abs(res.remainingAmount))} over limit
                               </span>
                             )}
                           </span>
@@ -1613,7 +1613,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                             res.isOverBudget ? "text-rose-400" : "text-white"
                           )}
                         >
-                          ₹{formatRupee(res.netActual)}
+                          {formatRupee(res.netActual)}
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono">
                           {res.utilizationPercentage}% utilization
@@ -1675,11 +1675,11 @@ export const CashflowAnalyticsView: React.FC = () => {
                                 </span>
                                 <div className="text-right">
                                   <span className="text-white font-bold">
-                                    ₹{formatRupee(sub.actualAmount)}
+                                    {formatRupee(sub.actualAmount)}
                                   </span>
                                   {sub.limitAmount !== undefined && sub.limitAmount > 0 && (
                                     <div className="text-[9.5px] text-slate-500">
-                                      / ₹{formatRupee(sub.limitAmount)} ({sub.utilizationPercentage}%)
+                                      / {formatRupee(sub.limitAmount)} ({sub.utilizationPercentage}%)
                                     </div>
                                   )}
                                 </div>
@@ -1699,25 +1699,25 @@ export const CashflowAnalyticsView: React.FC = () => {
                           <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
                             <span className="text-[10px] text-slate-400">Credit Cards</span>
                             <div className="text-white font-bold mt-0.5">
-                              ₹{formatRupee(res.paymentSourceBreakdown.creditCard)}
+                              {formatRupee(res.paymentSourceBreakdown.creditCard)}
                             </div>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
                             <span className="text-[10px] text-slate-400">Bank Accounts</span>
                             <div className="text-white font-bold mt-0.5">
-                              ₹{formatRupee(res.paymentSourceBreakdown.bank)}
+                              {formatRupee(res.paymentSourceBreakdown.bank)}
                             </div>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
                             <span className="text-[10px] text-slate-400">Cash Vaults</span>
                             <div className="text-white font-bold mt-0.5">
-                              ₹{formatRupee(res.paymentSourceBreakdown.cash)}
+                              {formatRupee(res.paymentSourceBreakdown.cash)}
                             </div>
                           </div>
                           <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
                             <span className="text-[10px] text-slate-400">Wallets</span>
                             <div className="text-white font-bold mt-0.5">
-                              ₹{formatRupee(res.paymentSourceBreakdown.wallet)}
+                              {formatRupee(res.paymentSourceBreakdown.wallet)}
                             </div>
                           </div>
                         </div>
@@ -1731,12 +1731,12 @@ export const CashflowAnalyticsView: React.FC = () => {
                             <span className="text-slate-300">
                               Upcoming Scheduled:{' '}
                               <strong className="text-amber-300">
-                                ₹{formatRupee(res.upcomingScheduled)}
+                                {formatRupee(res.upcomingScheduled)}
                               </strong>
                             </span>
                           </div>
                           <span className="text-slate-400 text-[11px]">
-                            Projected Total: <strong className="text-white">₹{formatRupee(res.projectedSpending)}</strong>
+                            Projected Total: <strong className="text-white">{formatRupee(res.projectedSpending)}</strong>
                           </span>
                         </div>
                       )}
@@ -1784,19 +1784,26 @@ export const CashflowAnalyticsView: React.FC = () => {
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={monthlyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="label" stroke="#64748b" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#64748b" fontSize={11} tickLine={false} tickFormatter={(v) => `₹${formatRupee(v, { compact: true })}`} />
+                  <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
+                  <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} tickFormatter={(v) => formatRupee(v, { compact: true })} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;
                       const data = payload[0].payload as MonthlyTrendItem;
                       return (
-                        <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 shadow-xl text-xs font-mono space-y-1">
-                          <div className="font-bold text-white">{data.label}</div>
-                          <div className="text-emerald-400">Income: +₹{formatRupee(data.income)}</div>
-                          <div className="text-rose-400">Expenses: −₹{formatRupee(data.expenses)}</div>
+                        <div
+                          className="p-3 rounded-xl border shadow-xl text-xs font-mono space-y-1"
+                          style={{
+                            backgroundColor: 'var(--chart-tooltip-bg)',
+                            borderColor: 'var(--chart-tooltip-border)',
+                            color: 'var(--chart-tooltip-text)',
+                          }}
+                        >
+                          <div className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.label}</div>
+                          <div className="text-emerald-400">Income: +{formatRupee(data.income)}</div>
+                          <div className="text-rose-400">Expenses: −{formatRupee(data.expenses)}</div>
                           <div className={data.net >= 0 ? 'text-cyan-300' : 'text-amber-400'}>
-                            Net Surplus: {data.net >= 0 ? '+' : '−'}₹{formatRupee(Math.abs(data.net))}
+                            Net Surplus: {data.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(data.net))}
                           </div>
                         </div>
                       );
@@ -1813,10 +1820,10 @@ export const CashflowAnalyticsView: React.FC = () => {
               {monthlyTrends.map((m) => (
                 <div key={m.monthKey} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1 text-xs font-mono">
                   <div className="font-bold text-slate-200">{m.label}</div>
-                  <div className="text-emerald-400 text-[11px]">+₹{formatRupee(m.income)}</div>
-                  <div className="text-rose-400 text-[11px]">−₹{formatRupee(m.expenses)}</div>
+                  <div className="text-emerald-400 text-[11px]">+{formatRupee(m.income)}</div>
+                  <div className="text-rose-400 text-[11px]">−{formatRupee(m.expenses)}</div>
                   <div className={cn('text-[11px] font-bold pt-0.5 border-t border-slate-800', m.net >= 0 ? 'text-cyan-300' : 'text-amber-400')}>
-                    Net: {m.net >= 0 ? '+' : '−'}₹{formatRupee(Math.abs(m.net))}
+                    Net: {m.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.net))}
                   </div>
                 </div>
               ))}
@@ -1842,12 +1849,12 @@ export const CashflowAnalyticsView: React.FC = () => {
             {peakSpendingDay && (
               <div>
                 <span className="text-slate-400">Peak: </span>
-                <span className="text-rose-400 font-bold">{peakSpendingDay.displayDate} (₹{formatRupee(peakSpendingDay.expenses)})</span>
+                <span className="text-rose-400 font-bold">{peakSpendingDay.displayDate} ({formatRupee(peakSpendingDay.expenses)})</span>
               </div>
             )}
             <div>
               <span className="text-slate-400">Daily Avg: </span>
-              <span className="text-cyan-300 font-bold">₹{formatRupee(dailyAverageExpense)}</span>
+              <span className="text-cyan-300 font-bold">{formatRupee(dailyAverageExpense)}</span>
             </div>
           </div>
         </div>
@@ -1863,18 +1870,25 @@ export const CashflowAnalyticsView: React.FC = () => {
             <div className="h-48 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dailySpendingTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="displayDate" stroke="#64748b" fontSize={10} tickLine={false} />
-                  <YAxis stroke="#64748b" fontSize={10} tickLine={false} tickFormatter={(v) => `₹${formatRupee(v, { compact: true })}`} />
+                  <XAxis dataKey="displayDate" stroke="var(--chart-axis)" fontSize={10} tickLine={false} />
+                  <YAxis stroke="var(--chart-axis)" fontSize={10} tickLine={false} tickFormatter={(v) => formatRupee(v, { compact: true })} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;
                       const data = payload[0].payload as DailySpendingItem;
                       return (
-                        <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 shadow-xl text-xs font-mono space-y-1">
-                          <div className="font-bold text-white">{data.date}</div>
-                          <div className="text-rose-400">Expenses: ₹{formatRupee(data.expenses)}</div>
-                          {data.refunds > 0 && <div className="text-teal-400">Refunds: ₹{formatRupee(data.refunds)}</div>}
-                          {data.cashback > 0 && <div className="text-purple-400">Cashback: ₹{formatRupee(data.cashback)}</div>}
+                        <div
+                          className="p-2.5 rounded-xl border shadow-xl text-xs font-mono space-y-1"
+                          style={{
+                            backgroundColor: 'var(--chart-tooltip-bg)',
+                            borderColor: 'var(--chart-tooltip-border)',
+                            color: 'var(--chart-tooltip-text)',
+                          }}
+                        >
+                          <div className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.date}</div>
+                          <div className="text-rose-400">Expenses: {formatRupee(data.expenses)}</div>
+                          {data.refunds > 0 && <div className="text-teal-400">Refunds: {formatRupee(data.refunds)}</div>}
+                          {data.cashback > 0 && <div className="text-purple-400">Cashback: {formatRupee(data.cashback)}</div>}
                         </div>
                       );
                     }}
@@ -1889,9 +1903,9 @@ export const CashflowAnalyticsView: React.FC = () => {
               {dailySpendingTrend.map((d) => (
                 <div key={d.date} className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 text-xs font-mono space-y-0.5">
                   <div className="text-[10px] text-slate-400">{d.displayDate}</div>
-                  <div className="font-bold text-white">₹{formatRupee(d.expenses)}</div>
-                  {d.refunds > 0 && <div className="text-[9.5px] text-teal-400">−₹{formatRupee(d.refunds)} ref</div>}
-                  {d.cashback > 0 && <div className="text-[9.5px] text-purple-400">−₹{formatRupee(d.cashback)} cb</div>}
+                  <div className="font-bold text-white">{formatRupee(d.expenses)}</div>
+                  {d.refunds > 0 && <div className="text-[9.5px] text-teal-400">−{formatRupee(d.refunds)} ref</div>}
+                  {d.cashback > 0 && <div className="text-[9.5px] text-purple-400">−{formatRupee(d.cashback)} cb</div>}
                 </div>
               ))}
             </div>
@@ -1938,7 +1952,7 @@ export const CashflowAnalyticsView: React.FC = () => {
 
                 <div className="flex items-baseline justify-between">
                   <div className="text-xl font-black font-mono text-white">
-                    ₹{formatRupee(src.amount)}
+                    {formatRupee(src.amount)}
                   </div>
                   <div className="text-[11px] text-slate-400 font-mono">
                     {src.count} expense{src.count === 1 ? '' : 's'}
@@ -1950,7 +1964,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                   {src.entities.map((e, idx) => (
                     <div key={idx} className="flex items-center justify-between text-xs font-mono">
                       <span className="text-slate-300 truncate max-w-[180px]">{e.name}</span>
-                      <span className="text-slate-400 font-semibold">₹{formatRupee(e.amount)}</span>
+                      <span className="text-slate-400 font-semibold">{formatRupee(e.amount)}</span>
                     </div>
                   ))}
                 </div>
@@ -1984,7 +1998,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Expenses
             </span>
             <div className="text-lg font-black font-mono text-rose-300">
-              ₹{formatRupee(activitySummary.expenses.amount)}
+              {formatRupee(activitySummary.expenses.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.expenses.count} transactions
@@ -1997,7 +2011,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Income
             </span>
             <div className="text-lg font-black font-mono text-emerald-300">
-              ₹{formatRupee(activitySummary.income.amount)}
+              {formatRupee(activitySummary.income.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.income.count} transactions
@@ -2010,7 +2024,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Internal Transfers
             </span>
             <div className="text-lg font-black font-mono text-cyan-300">
-              ₹{formatRupee(activitySummary.transfers.amount)}
+              {formatRupee(activitySummary.transfers.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.transfers.count} money movements
@@ -2023,7 +2037,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Card Payments
             </span>
             <div className="text-lg font-black font-mono text-purple-300">
-              ₹{formatRupee(activitySummary.cardPayments.amount)}
+              {formatRupee(activitySummary.cardPayments.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.cardPayments.count} debt settlements
@@ -2036,7 +2050,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Cashback Earned
             </span>
             <div className="text-lg font-black font-mono text-purple-300">
-              ₹{formatRupee(activitySummary.cashback.amount)}
+              {formatRupee(activitySummary.cashback.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.cashback.count} rewards credited
@@ -2049,7 +2063,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Refunds Received
             </span>
             <div className="text-lg font-black font-mono text-teal-300">
-              ₹{formatRupee(activitySummary.refunds.amount)}
+              {formatRupee(activitySummary.refunds.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.refunds.count} purchase refunds
@@ -2062,10 +2076,10 @@ export const CashflowAnalyticsView: React.FC = () => {
               Smart Split Bills
             </span>
             <div className="text-lg font-black font-mono text-amber-300">
-              ₹{formatRupee(activitySummary.smartSplit.totalBill)}
+              {formatRupee(activitySummary.smartSplit.totalBill)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
-              You: ₹{formatRupee(activitySummary.smartSplit.userShare)} • Friends: ₹{formatRupee(activitySummary.smartSplit.othersShare)}
+              You: {formatRupee(activitySummary.smartSplit.userShare)} • Friends: {formatRupee(activitySummary.smartSplit.othersShare)}
             </div>
           </div>
 
@@ -2075,7 +2089,7 @@ export const CashflowAnalyticsView: React.FC = () => {
               Settlements
             </span>
             <div className="text-lg font-black font-mono text-emerald-300">
-              ₹{formatRupee(activitySummary.settlements.amount)}
+              {formatRupee(activitySummary.settlements.amount)}
             </div>
             <div className="text-[10.5px] font-mono text-slate-400">
               {activitySummary.settlements.count} receivable payouts
@@ -2236,18 +2250,18 @@ export const CashflowAnalyticsView: React.FC = () => {
                       )}
                     >
                       {tx.type === 'INCOME'
-                        ? `+₹${formatRupee(tx.amount)}`
+                        ? `+${formatRupee(tx.amount)}`
                         : tx.type === 'TRANSFER'
-                        ? `↔ ₹${formatRupee(tx.amount)}`
+                        ? `↔ ${formatRupee(tx.amount)}`
                         : tx.type === 'CARD_PAYMENT'
-                        ? `₹${formatRupee(tx.amount)}`
+                        ? `${formatRupee(tx.amount)}`
                         : tx.type === 'INVESTMENT'
-                        ? `₹${formatRupee(tx.amount)}`
-                        : `−₹${formatRupee(tx.amount)}`}
+                        ? `${formatRupee(tx.amount)}`
+                        : `−${formatRupee(tx.amount)}`}
                     </div>
                     {tx.isSplit && tx.totalAmount && (
                       <div className="text-[10px] text-slate-500 font-mono">
-                        (₹{formatRupee(tx.totalAmount)} bill)
+                        ({formatRupee(tx.totalAmount)} bill)
                       </div>
                     )}
                   </div>

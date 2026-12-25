@@ -24,10 +24,17 @@ const InvestmentTrendTooltip: React.FC<any> = ({ active, payload }) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
-      <div className="rounded-2xl bg-[#0d172b]/95 p-3.5 border border-cyan-500/40 shadow-2xl backdrop-blur-md text-xs min-w-[190px]">
-        <p className="font-bold text-white mb-2 font-heading pb-1.5 border-b border-slate-800 flex items-center justify-between">
+      <div
+        className="rounded-2xl p-3.5 border shadow-xl text-xs min-w-[190px]"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <p className="font-bold mb-2 font-heading pb-1.5 border-b border-[var(--color-border-subtle)] flex items-center justify-between" style={{ color: 'var(--chart-tooltip-text)' }}>
           <span>{data.fullName}</span>
-          <span className="text-[10px] text-cyan-400 font-mono">Valuation</span>
+          <span className="text-[10px] font-mono" style={{ color: 'var(--color-accent-primary)' }}>Valuation</span>
         </p>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-cyan-300 font-bold">
@@ -215,20 +222,20 @@ export const InvestmentTrendChart: React.FC<InvestmentTrendChartProps> = ({
 
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke="#1e293b"
+              stroke="var(--chart-grid)"
               vertical={false}
             />
 
             <XAxis
               dataKey="name"
-              stroke="#64748b"
+              stroke="var(--chart-axis)"
               fontSize={11}
               tickLine={false}
-              axisLine={{ stroke: '#334155' }}
+              axisLine={{ stroke: 'var(--chart-grid)' }}
             />
 
             <YAxis
-              stroke="#64748b"
+              stroke="var(--chart-axis)"
               fontSize={11}
               tickLine={false}
               axisLine={false}

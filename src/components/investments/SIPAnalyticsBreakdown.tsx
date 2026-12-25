@@ -72,21 +72,28 @@ const SIPAnalyticsTooltip: React.FC<any> = ({ active, payload, calculationMode }
   if (active && payload && payload.length) {
     const data = payload[0].payload as FrequencyDataPoint & { percentage: string; value: number };
     return (
-      <div className="bg-slate-950/95 border border-slate-700/90 p-3 rounded-xl shadow-2xl text-xs space-y-1 backdrop-blur-md">
+      <div
+        className="border p-3 rounded-xl shadow-xl text-xs space-y-1"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
         <div className="flex items-center gap-2">
           <span
             className="w-2.5 h-2.5 rounded-full"
             style={{ backgroundColor: data.color }}
           />
-          <span className="font-bold text-white">{data.name} Outflow</span>
+          <span className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.name} Outflow</span>
         </div>
-        <div className="text-cyan-300 font-mono font-bold text-sm">
+        <div className="font-mono font-bold text-sm tabular-nums" style={{ color: 'var(--color-accent-primary)' }}>
           {formatRupee(data.value)}
-          <span className="text-[11px] text-slate-400 font-normal ml-1">
+          <span className="text-[11px] font-normal ml-1 text-[var(--color-text-muted)]">
             ({data.percentage}%)
           </span>
         </div>
-        <div className="text-[11px] text-slate-400">
+        <div className="text-[11px] text-[var(--color-text-muted)]">
           {data.count} Mandate{data.count > 1 ? 's' : ''} ({data.activeCount} Active)
         </div>
         {calculationMode !== 'monthly' && (

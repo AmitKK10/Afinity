@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -593,45 +594,40 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-10">
       {/* 1. Header & Period Selector */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-[#0d162b] via-[#091122] to-[#080d1a] border border-slate-800 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div className="af-hero p-5 sm:p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-800/60 text-cyan-300 font-mono uppercase tracking-wider flex items-center gap-1">
-              <ArrowLeftRight className="w-3 h-3" />
-              <span>Money Movement</span>
-            </span>
-            <span className="text-xs text-slate-500 font-mono">•</span>
-            <span className="text-xs text-slate-400">Cashflow Engine</span>
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-accent-primary)] mb-0.5">
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Money Movement</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white font-heading tracking-tight">
-            CASHFLOW
+          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
+            Cashflow
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 max-w-xl">
-            Track your income, expenses &amp; money movement
+          <p className="text-xs sm:text-sm text-[var(--color-text-muted)] max-w-xl">
+            Track your income, expenses, and transfers
           </p>
         </div>
 
         {/* Action Controls: Categories Access & Month Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 self-start md:self-center">
-          {/* Categories Access Button */}
+        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
           <button
             type="button"
             id="cashflow-categories-btn"
             onClick={() => navigate('/categories')}
-            className="py-2.5 px-4 rounded-2xl bg-slate-900/90 hover:bg-slate-850 border border-slate-700/80 hover:border-cyan-500/50 text-slate-200 hover:text-cyan-300 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md"
+            className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl font-semibold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <Tags className="w-4 h-4 text-cyan-400" />
-            <span className="font-heading">Cashflow Categories</span>
+            <Tags className="w-4 h-4 text-[var(--color-accent-primary)]" />
+            <span className="font-heading">Categories</span>
           </button>
 
-          {/* Month Navigation Pill */}
-          <div className="flex items-center p-1 rounded-2xl bg-slate-950/90 border border-slate-800 shadow-inner">
+          {/* Month Navigation Control */}
+          <div className="flex items-center p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
             <button
               type="button"
               onClick={handlePrevMonth}
               title="Previous Month"
               aria-label="Previous Month"
-              className="p-1.5 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="p-2 min-w-[34px] min-h-[34px] flex items-center justify-center rounded-lg hover:bg-[var(--color-bg-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -729,7 +725,9 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       </div>
 
       {activeTab === 'analytics' ? (
-        <CashflowAnalyticsView />
+        <ErrorBoundary compact fallbackTitle="Cashflow analytics unavailable">
+          <CashflowAnalyticsView />
+        </ErrorBoundary>
       ) : activeTab === 'upcoming' ? (
         <CashflowUpcomingView
           onRecordExpense={handleRecordExpenseFromUpcoming}
@@ -934,7 +932,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
               <Clock className="w-3 h-3 text-slate-500" />
               <span>
                 {expenseCount} transaction{expenseCount === 1 ? '' : 's'} for {monthNames[currentMonthIndex]}
-                {monthRefunds > 0 && <span className="text-teal-400 font-semibold ml-1">(₹{formatRupee(monthRefunds)} refunded)</span>}
+                {monthRefunds > 0 && <span className="text-teal-400 font-semibold ml-1">({formatRupee(monthRefunds)} refunded)</span>}
               </span>
             </p>
           </div>
@@ -1316,8 +1314,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             {/* Smart Split breakdown if split transaction */}
                             {isExpense && tx.isSplit && tx.splitDetails && (
                               <div className="text-[10.5px] text-amber-300/90 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
-                                <span className="text-slate-400">₹{formatRupee(tx.splitDetails.totalAmount)} paid:</span>
-                                <span className="text-rose-300 font-semibold">You ₹{formatRupee(tx.splitDetails.myShare)}</span>
+                                <span className="text-slate-400">{formatRupee(tx.splitDetails.totalAmount)} paid:</span>
+                                <span className="text-rose-300 font-semibold">You {formatRupee(tx.splitDetails.myShare)}</span>
                                 {tx.splitDetails.participants && tx.splitDetails.participants.length > 0 ? (
                                   tx.splitDetails.participants.map((p, pIdx) => {
                                     const linkedKb = (khatabookEntries || []).find(
@@ -1333,14 +1331,14 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                                       <React.Fragment key={pIdx}>
                                         <span className="text-slate-500">•</span>
                                         <span className="text-emerald-300 font-semibold flex items-center gap-1.5 flex-wrap">
-                                          <span>{p.personName} ₹{formatRupee(p.share)}</span>
+                                          <span>{p.personName} {formatRupee(p.share)}</span>
                                           {isSettled ? (
                                             <span className="text-[9.5px] font-sans font-bold px-1.5 py-0.2 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-400">
                                               ✓ Settled
                                             </span>
                                           ) : paid > 0 ? (
                                             <span className="text-[9.5px] font-sans text-amber-300">
-                                              (₹{formatRupee(remaining)} left)
+                                              ({formatRupee(remaining)} left)
                                             </span>
                                           ) : null}
                                           {!isSettled && linkedKb && (
@@ -1373,14 +1371,14 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                                       <>
                                         <span className="text-slate-500">•</span>
                                         <span className="text-emerald-300 font-semibold flex items-center gap-1.5 flex-wrap">
-                                          <span>{tx.splitDetails?.personName} ₹{formatRupee(tx.splitDetails?.theirShare || 0)}</span>
+                                          <span>{tx.splitDetails?.personName} {formatRupee(tx.splitDetails?.theirShare || 0)}</span>
                                           {isSettled ? (
                                             <span className="text-[9.5px] font-sans font-bold px-1.5 py-0.2 rounded bg-emerald-950/80 border border-emerald-800/60 text-emerald-400">
                                               ✓ Settled
                                             </span>
                                           ) : paid > 0 ? (
                                             <span className="text-[9.5px] font-sans text-amber-300">
-                                              (₹{formatRupee(remaining)} left)
+                                              ({formatRupee(remaining)} left)
                                             </span>
                                           ) : null}
                                           {!isSettled && linkedKb && (
@@ -1493,7 +1491,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-950/80 border border-purple-800/60 text-purple-300 font-semibold flex items-center gap-1">
                                   <Gift className="w-3 h-3 text-purple-400" />
-                                  <span>₹{formatRupee(tx.cashbackDetails.amount)} Cashback into {tx.cashbackDetails.destinationName}</span>
+                                  <span>{formatRupee(tx.cashbackDetails.amount)} Cashback into {tx.cashbackDetails.destinationName}</span>
                                 </span>
                               </div>
                             )}
@@ -1510,8 +1508,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                                   <RotateCcw className="w-2.5 h-2.5" />
                                   <span>
                                     {tx.refundDetails.remainingRefundable === 0
-                                      ? `✓ Fully Refunded (₹${formatRupee(tx.refundDetails.totalRefunded)})`
-                                      : `₹${formatRupee(tx.refundDetails.totalRefunded)} Refunded (₹${formatRupee(tx.refundDetails.remainingRefundable)} left)`}
+                                      ? `✓ Fully Refunded (${formatRupee(tx.refundDetails.totalRefunded)})`
+                                      : `${formatRupee(tx.refundDetails.totalRefunded)} Refunded (${formatRupee(tx.refundDetails.remainingRefundable)} left)`}
                                   </span>
                                 </span>
                               </div>
@@ -1535,14 +1533,14 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             )}
                           >
                             {isIncome
-                              ? `+₹${formatRupee(tx.amount)}`
+                              ? `+${formatRupee(tx.amount)}`
                               : isTransfer
-                              ? `↔ ₹${formatRupee(tx.amount)}`
+                              ? `↔ ${formatRupee(tx.amount)}`
                               : isCardPayment
-                              ? `₹${formatRupee(tx.amount)}`
+                              ? `${formatRupee(tx.amount)}`
                               : isInvestment
-                              ? `₹${formatRupee(tx.amount)}`
-                              : `−₹${formatRupee(tx.amount)}`}
+                              ? `${formatRupee(tx.amount)}`
+                              : `−${formatRupee(tx.amount)}`}
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span
@@ -1738,7 +1736,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                               isIncome ? 'text-emerald-400' : 'text-white'
                             )}
                           >
-                            {isIncome ? `+₹${formatRupee(occ.amount)}` : `₹${formatRupee(occ.amount)}`}
+                            {isIncome ? `+${formatRupee(occ.amount)}` : `${formatRupee(occ.amount)}`}
                           </div>
 
                           <div className="flex items-center gap-1.5">
@@ -1835,7 +1833,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                 <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
                   <span className="text-xs text-slate-400 font-medium font-heading">Total Outflow ({monthNames[currentMonthIndex]})</span>
                   <span className="text-sm font-mono font-black text-rose-400">
-                    ₹{formatRupee(monthExpenses)}
+                    {formatRupee(monthExpenses)}
                   </span>
                 </div>
 
@@ -1852,7 +1850,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                       </span>
                       <div className="flex items-center gap-2 font-mono">
                         <span className="font-bold text-slate-200">
-                          ₹{formatRupee(cat.amount)}
+                          {formatRupee(cat.amount)}
                         </span>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 font-semibold">
                           {cat.percentage}%
@@ -2074,7 +2072,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         }}
         initialValues={initialInvestmentValues}
         onSuccess={({ investmentName, amount, sourceName }) => {
-          onToast?.(`✓ Successfully recorded ₹${formatRupee(amount)} investment into ${investmentName} from ${sourceName}`);
+          onToast?.(`✓ Successfully recorded ${formatRupee(amount)} investment into ${investmentName} from ${sourceName}`);
         }}
       />
     </div>

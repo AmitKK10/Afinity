@@ -149,32 +149,27 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
       id="quick-financial-snapshot-panel"
       aria-label="Quick Financial Snapshot"
       className={cn(
-        'group relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900/95 via-[#0c1220]/95 to-[#080c16]/95 border border-cyan-500/25 hover:border-cyan-500/40 shadow-2xl shadow-black/80 transition-all p-4 sm:p-5 text-slate-100',
+        'af-hero group relative overflow-hidden rounded-2xl p-4 sm:p-5 transition-colors',
         className
       )}
     >
-      {/* Background ambient lighting */}
-      <div className="absolute top-0 right-0 w-80 h-40 bg-gradient-to-bl from-cyan-500/10 via-blue-500/5 to-transparent pointer-events-none rounded-tr-3xl" />
-      <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-cyan-600/5 blur-3xl pointer-events-none rounded-full" />
-
-      {/* Header bar: Widget Identity, Status Badge, Privacy & Sync */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+      {/* Header bar */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border-subtle)]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20 flex-shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-accent-primary)] flex-shrink-0">
             <Shield className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xs font-black uppercase tracking-wider text-slate-200 font-heading">
+              <h2 className="text-sm font-semibold text-[var(--color-text-primary)] font-heading">
                 Quick Financial Snapshot
               </h2>
-              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-cyan-950/80 border border-cyan-800/50 text-[10px] font-mono font-bold text-cyan-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                PWA Widget
+              <span className="px-1.5 py-0.5 rounded-md bg-[var(--color-bg-pill)] border border-[var(--color-border-subtle)] text-[10px] font-medium text-[var(--color-text-muted)]">
+                Summary
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">
-              Glanceable overview of your personal balance sheet &amp; commitments
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              Overview of your balance sheet &amp; upcoming commitments
             </p>
           </div>
         </div>

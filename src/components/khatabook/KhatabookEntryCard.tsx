@@ -69,15 +69,15 @@ export const KhatabookEntryCard: React.FC<KhatabookEntryCardProps> = ({
   return (
     <FinancialCard
       variant="default"
-      padding="md"
-      className={`relative overflow-hidden transition-all duration-200 hover:border-slate-700 ${
+      padding="p-4"
+      className={`relative overflow-hidden transition-colors ${
         isPaid
-          ? 'bg-slate-900/40 border-slate-800/60 opacity-75'
+          ? 'opacity-75'
           : isArchived
-          ? 'bg-slate-950/60 border-slate-800/40 opacity-60'
+          ? 'opacity-60'
           : isReceivable
-          ? 'bg-slate-900/90 border-slate-800 hover:border-cyan-500/30'
-          : 'bg-slate-900/90 border-slate-800 hover:border-rose-500/30'
+          ? 'hover:border-[var(--color-info-border)]'
+          : 'hover:border-[var(--color-negative-border)]'
       }`}
     >
       <div className="space-y-3">

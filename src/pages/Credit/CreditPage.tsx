@@ -10,6 +10,7 @@
  * - Billing Cycles & Settlement Schedule Sub-View
  * - Full CRUD, Payment Settlement, and Balance History modals
  */
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -371,12 +372,14 @@ export const CreditPage: React.FC<CreditPageProps> = ({
           <CreditBreakdownSection creditPosition={creditPosition} />
 
           {/* 3.3 Historical Utilization Trend Analytics */}
-          <CreditHistoricalUtilization
-            snapshots={snapshots}
-            creditCards={creditCards}
-            creditLimitGroups={creditLimitGroups}
-            currentUtilization={creditPosition.totalUtilization}
-          />
+          <ErrorBoundary compact fallbackTitle="Utilization trend chart unavailable">
+            <CreditHistoricalUtilization
+              snapshots={snapshots}
+              creditCards={creditCards}
+              creditLimitGroups={creditLimitGroups}
+              currentUtilization={creditPosition.totalUtilization}
+            />
+          </ErrorBoundary>
 
           {/* 3.4 Shared Pools Compact Snapshot (if any active groups) */}
           {creditLimitGroups.filter((g) => g.status !== 'archived').length > 0 && (

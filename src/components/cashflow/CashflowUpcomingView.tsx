@@ -436,13 +436,13 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-emerald-400">
-            +₹{formatRupee(metrics.expectedInflows)}
+            +{formatRupee(metrics.expectedInflows)}
           </div>
           <div className="mt-1 text-[11px] text-slate-400 flex items-center justify-between">
             <span>Upcoming Income</span>
             {metrics.recordedInflows > 0 && (
               <span className="text-emerald-500 font-medium">
-                (Recorded: ₹{formatRupee(metrics.recordedInflows)})
+                (Recorded: {formatRupee(metrics.recordedInflows)})
               </span>
             )}
           </div>
@@ -457,13 +457,13 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold font-mono text-white">
-            ₹{formatRupee(metrics.expectedOutflows)}
+            {formatRupee(metrics.expectedOutflows)}
           </div>
           <div className="mt-1 text-[11px] text-slate-400 flex items-center justify-between">
             <span>Expenses, SIPs & Dues</span>
             {metrics.recordedOutflows > 0 && (
               <span className="text-slate-400">
-                (Recorded: ₹{formatRupee(metrics.recordedOutflows)})
+                (Recorded: {formatRupee(metrics.recordedOutflows)})
               </span>
             )}
           </div>
@@ -483,7 +483,7 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
               metrics.netExpectedCashflow >= 0 ? 'text-cyan-400' : 'text-amber-400'
             )}
           >
-            {metrics.netExpectedCashflow >= 0 ? '+' : ''}₹{formatRupee(metrics.netExpectedCashflow)}
+            {metrics.netExpectedCashflow >= 0 ? '+' : ''}{formatRupee(metrics.netExpectedCashflow)}
           </div>
           <div className="mt-1 text-[11px] text-slate-400">
             {metrics.netExpectedCashflow >= 0 ? 'Projected Surplus' : 'Projected Deficit'}
@@ -748,7 +748,7 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
                         occ.type === 'INCOME' ? 'text-emerald-400' : 'text-white'
                       )}
                     >
-                      {occ.type === 'INCOME' ? '+' : ''}₹{formatRupee(occ.amount)}
+                      {occ.type === 'INCOME' ? '+' : ''}{formatRupee(occ.amount)}
                     </div>
                     <div className="text-[10px] text-slate-500 uppercase tracking-wider">
                       {isRecorded ? 'Recorded into Cashflow' : 'Expected Amount'}

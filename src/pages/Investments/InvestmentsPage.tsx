@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useSearchParams } from 'react-router-dom';
 import {
   TrendingUp,
@@ -174,13 +175,19 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
   const [recordInvestmentInitialValues, setRecordInvestmentInitialValues] = useState<InitialInvestmentContributionValues | null>(null);
 
   const handleOpenRecordSIPContribution = (sip: SIPRecord) => {
-    const linkedBank = bankAccounts.find((b) => b.id === sip.bankAccountId);
+    const linkedBank = bankAccounts.find(
+      (b) =>
+        b.id === sip.bankAccountId &&
+        (b.status || 'active').toLowerCase() !== 'archived' &&
+        (b.status || 'active').toLowerCase() !== 'closed'
+    );
     setRecordInvestmentInitialValues({
       sipId: sip.id,
       investmentName: sip.fundName,
       investmentType: 'mutual_fund',
       amount: sip.amount,
-      sourceAccountId: linkedBank ? linkedBank.id : undefined,
+      sourceType: linkedBank ? 'bank' : undefined,
+      sourceId: linkedBank ? linkedBank.id : undefined,
       notes: `SIP installment contribution for ${sip.fundName}`,
     });
     setIsRecordInvestmentOpen(true);
@@ -327,10 +334,8 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           i.name.toLowerCase().includes(q) ||
           (i.displayName && i.displayName.toLowerCase().includes(q)) ||
           (i.symbol && i.symbol.toLowerCase().includes(q)) ||
-          (i.ticker && i.ticker.toLowerCase().includes(q)) ||
           (i.broker && i.broker.toLowerCase().includes(q)) ||
           (i.platform && i.platform.toLowerCase().includes(q)) ||
-          (i.amfiSchemeCode && i.amfiSchemeCode.toLowerCase().includes(q)) ||
           (i.schemeCode && i.schemeCode.toLowerCase().includes(q)) ||
           (i.notes && i.notes.toLowerCase().includes(q))
       );
@@ -377,8 +382,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           (i.companyName || i.name || '').toLowerCase().includes(q) ||
           (i.symbol || '').toLowerCase().includes(q) ||
           (i.bankUsed || '').toLowerCase().includes(q) ||
-          (i.applicationNumber || (i as any).applicationNo || '').toLowerCase().includes(q) ||
-          (i.broker || '').toLowerCase().includes(q)
+          (i.applicationNumber || '').toLowerCase().includes(q)
       );
     }
     return list;
@@ -387,54 +391,52 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
   return (
     <div id="investments-page-root" className="space-y-6 pb-12 animate-in fade-in duration-300">
       {/* 1. HERO PORTFOLIO VALUE & QUICK ACTIONS */}
-      <div className="rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-[#0a1224] via-[#091630] to-[#060b18] border border-cyan-500/30 shadow-2xl space-y-6">
+      <div className="af-hero rounded-2xl p-5 sm:p-6 lg:p-7 space-y-5">
         {/* Header Title & Top Level Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-6 h-6 text-cyan-400" />
-              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight font-heading">
-                Investment Portfolio & SIPs
+              <TrendingUp className="w-5 h-5 text-[var(--color-accent-primary)]" />
+              <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] tracking-tight font-heading">
+                Investments &amp; SIPs
               </h1>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Live market valuations, SIP payment safety, and IPO allotment tracker
+            <p className="text-xs text-[var(--color-text-muted)] mt-1">
+              Portfolio valuations, SIP payment safety, and IPO allotment tracking
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Prominent + Add SIP Button */}
             <button
               type="button"
               id="btn-hero-add-sip"
               onClick={() => setIsAddSIPOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold shadow-lg shadow-cyan-950/50 transition-all hover:scale-102 active:scale-98 cursor-pointer font-heading min-h-[42px]"
+              className="af-btn-primary inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>+ Add SIP</span>
+              <Plus className="w-4 h-4" />
+              <span>Add SIP</span>
             </button>
 
             <button
               type="button"
               id="btn-hero-add-holding"
               onClick={() => setIsAddHoldingOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold transition-all active:scale-98 cursor-pointer min-h-[42px]"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>+ Add Holding</span>
+              <span>Add Holding</span>
             </button>
 
             <button
               type="button"
               id="btn-hero-track-ipo"
               onClick={() => setIsAddIpoOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold transition-all active:scale-98 cursor-pointer min-h-[42px]"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>+ Track IPO</span>
+              <FileText className="w-3.5 h-3.5 text-[var(--color-warning)]" />
+              <span>Track IPO</span>
             </button>
 
-            {/* Record Investment / SIP Button (Task 14) */}
             <button
               type="button"
               id="btn-hero-record-investment"
@@ -442,10 +444,10 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 setRecordInvestmentInitialValues(null);
                 setIsRecordInvestmentOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-indigo-950/90 hover:bg-indigo-900 text-indigo-300 hover:text-indigo-200 border border-indigo-700/60 text-xs font-semibold shadow-md transition-all active:scale-98 cursor-pointer min-h-[42px]"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
               title="Record an investment or SIP contribution with double-entry accounting"
             >
-              <Coins className="w-3.5 h-3.5 text-indigo-400" />
+              <Coins className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span>Record Contribution</span>
             </button>
           </div>
@@ -453,65 +455,62 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
 
         {/* Portfolio Stats Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
-          {/* Current Valuation */}
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
+            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
               Total Portfolio Value
             </span>
             <MoneyDisplay
               amount={portfolioTotals.totalCurrent}
               size="xl"
-              className="font-extrabold text-white"
+              className="font-bold text-[var(--color-text-primary)]"
             />
-            <div className="text-[11px] text-slate-500 font-mono">
+            <div className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
               Invested: {formatRupee(portfolioTotals.totalInvested)}
             </div>
           </div>
 
-          {/* Overall Profit / Loss */}
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              Total Returns (P&L)
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
+            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
+              Total Returns (P&amp;L)
             </span>
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <MoneyDisplay
                 amount={portfolioTotals.totalPL}
                 size="xl"
                 className={cn(
-                  'font-extrabold',
-                  portfolioTotals.totalPL >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  'font-bold',
+                  portfolioTotals.totalPL >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
                 )}
               />
               <span
                 className={cn(
-                  'text-xs font-mono font-bold px-1.5 py-0.5 rounded',
+                  'text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded-md border',
                   portfolioTotals.totalPL >= 0
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-rose-500/20 text-rose-300'
+                    ? 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
+                    : 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
                 )}
               >
                 {formatPercentage(portfolioTotals.returnPct)}
               </span>
             </div>
-            <div className="text-[11px] text-slate-500 font-mono">
-              {activeHoldings.length} Active Asset{activeHoldings.length === 1 ? '' : 's'}
+            <div className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
+              {activeHoldings.length} active asset{activeHoldings.length === 1 ? '' : 's'}
             </div>
           </div>
 
-          {/* Active SIPs & Monthly Commitment */}
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
+            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
               Active SIP Mandates
             </span>
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-extrabold text-cyan-300 font-mono">
+              <span className="text-2xl font-bold text-[var(--color-text-primary)] tabular-nums font-heading">
                 {activeSIPs.length}
               </span>
-              <span className="text-xs text-slate-400 font-mono">
+              <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
                 ({stoppedSIPs.length} paused)
               </span>
             </div>
-            <div className="text-[11px] text-cyan-400 font-mono truncate">
+            <div className="text-[11px] text-[var(--color-accent-primary)] tabular-nums truncate">
               {formatRupee(activeSIPs.reduce((sum, s) => sum + s.amount, 0))}/mo commitment
             </div>
           </div>
@@ -720,10 +719,12 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 onEditHolding={(h) => setEditingHolding(h)}
                 onUpdatePrice={(h) => setPriceUpdateHolding(h)}
               />
-              <InvestmentTrendChart
-                snapshots={snapshots}
-                currentPortfolioValue={portfolioTotals.totalCurrent}
-              />
+              <ErrorBoundary compact fallbackTitle="Portfolio trend chart unavailable">
+                <InvestmentTrendChart
+                  snapshots={snapshots}
+                  currentPortfolioValue={portfolioTotals.totalCurrent}
+                />
+              </ErrorBoundary>
             </div>
           )}
 
@@ -1133,7 +1134,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         }}
         initialValues={recordInvestmentInitialValues}
         onSuccess={(details) => {
-          showToast(`✓ Recorded ₹${formatRupee(details.amount)} contribution into ${details.investmentName}`);
+          showToast(`✓ Recorded ${formatRupee(details.amount)} contribution into ${details.investmentName}`);
         }}
       />
 

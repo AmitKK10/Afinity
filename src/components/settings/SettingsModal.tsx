@@ -42,6 +42,7 @@ import { InvestmentPriceRefreshFrequency, DashboardPresetKey } from '../../types
 import { formatPriceUpdatedTime } from '../../utils/formatters';
 import { DASHBOARD_PRESETS } from '../../services/dashboardConfig';
 import { THEME_STORAGE_KEY, THEME_CHANGE_EVENT, applyThemeToDocument } from '../../hooks/useSystemThemeSync';
+import { AppearanceStudio } from './AppearanceStudio';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -120,7 +121,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleManualPriceRefresh = async () => {
     try {
       const summary = await refreshInvestmentPrices({ force: true });
-      onSuccessToast(`✓ Refreshed ${summary.updatedCount} investment prices`);
+      if (summary.isCompleteSuccess) {
+        if (summary.totalUpdated > 0) {
+          onSuccessToast(
+            `✓ Updated ${summary.totalUpdated} investment price${summary.totalUpdated === 1 ? '' : 's'}${summary.totalUnchanged > 0 ? ` (${summary.totalUnchanged} unchanged)` : ''}`
+          );
+        } else if (summary.totalUnchanged > 0) {
+          onSuccessToast(
+            `✓ Checked ${summary.totalUnchanged} asset${summary.totalUnchanged === 1 ? '' : 's'} — prices unchanged`
+          );
+        } else {
+          onSuccessToast(summary.statusHeadline || '✓ All investment prices are already current');
+        }
+      } else if (summary.hasPartialFailures) {
+        onSuccessToast(
+          `Partial refresh: ${summary.totalUpdated} updated, ${summary.totalUnchanged} unchanged, ${summary.totalFailed} failed`
+        );
+      } else if (summary.totalFailed > 0) {
+        onSuccessToast(
+          summary.statusHeadline || `Price refresh failed for ${summary.totalFailed} asset(s)`
+        );
+      } else {
+        onSuccessToast(summary.statusHeadline || 'Price refresh completed');
+      }
     } catch {
       onSuccessToast('Price update failed or offline');
     }
@@ -242,188 +265,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             )}
           </div>
 
-          {/* 3. Theme & Aesthetics */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-purple-400" />
-                <span>Visual Theme &amp; Appearance</span>
-              </h4>
-              <span className="text-[11px] font-bold text-slate-400">
-                {((settings.theme || 'dark') === 'light' || settings.theme === 'light_contrast') ? 'Light Mode' : 'Dark Mode'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Option 1: Dark Titanium */}
-              {(() => {
-                const isSelected = (settings.theme || 'dark') !== 'light' && settings.theme !== 'light_contrast';
-                return (
-                  <button
-                    type="button"
-                    id="settings-theme-dark-btn"
-                    onClick={async () => {
-                      try {
-                        localStorage.setItem(THEME_STORAGE_KEY, 'dark');
-                        applyThemeToDocument('dark');
-                        window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: 'dark' } }));
-                        await updateUserSettings({ theme: 'dark' });
-                        onSuccessToast('✓ Dark Titanium theme activated');
-                      } catch {
-                        onSuccessToast('Failed to switch theme');
-                      }
-                    }}
-                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative flex flex-col justify-between gap-2.5 ${
-                      isSelected
-                        ? 'bg-slate-900 border-cyan-500/80 shadow-md shadow-cyan-950/30 ring-1 ring-cyan-500/40'
-                        : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/80'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-[#080c16] border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-inner flex-shrink-0">
-                          <Moon className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-slate-100 block font-heading">
-                            Dark Titanium
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-normal">
-                            Afinity OLED Default
-                          </span>
-                        </div>
-                      </div>
-                      {isSelected ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-cyan-300 bg-cyan-950/70 border border-cyan-800/60 px-2 py-0.5 rounded-full">
-                          <Check className="w-3 h-3" />
-                          <span>Active</span>
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-medium text-slate-400 hover:text-slate-300">
-                          Select
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-snug">
-                      Deep contrast palette optimized for low-light trading and battery efficiency.
-                    </p>
-                  </button>
-                );
-              })()}
-
-              {/* Option 2: High-Contrast Light */}
-              {(() => {
-                const isSelected = (settings.theme || 'dark') === 'light' || settings.theme === 'light_contrast';
-                return (
-                  <button
-                    type="button"
-                    id="settings-theme-light-btn"
-                    onClick={async () => {
-                      try {
-                        localStorage.setItem(THEME_STORAGE_KEY, 'light');
-                        applyThemeToDocument('light');
-                        window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: 'light' } }));
-                        await updateUserSettings({ theme: 'light' });
-                        onSuccessToast('✓ High-Contrast Light theme activated');
-                      } catch {
-                        onSuccessToast('Failed to switch theme');
-                      }
-                    }}
-                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative flex flex-col justify-between gap-2.5 ${
-                      isSelected
-                        ? 'bg-slate-900 border-sky-400 shadow-md shadow-sky-950/30 ring-1 ring-sky-400/40'
-                        : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-900/80'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-slate-100 border border-sky-400 flex items-center justify-center text-sky-600 shadow-sm flex-shrink-0">
-                          <Sun className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-slate-100 block font-heading">
-                            High-Contrast Light
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-normal">
-                            Crisp Daylight Surfaces
-                          </span>
-                        </div>
-                      </div>
-                      {isSelected ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-sky-300 bg-sky-950/70 border border-sky-800/60 px-2 py-0.5 rounded-full">
-                          <Check className="w-3 h-3" />
-                          <span>Active</span>
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-medium text-slate-400 hover:text-slate-300">
-                          Select
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-snug">
-                      High legibility paper-white surfaces with deep typography for daylight visibility.
-                    </p>
-                  </button>
-                );
-              })()}
-            </div>
-          </div>
-
-          {/* 3b. Dashboard Layout & Card Arrangement */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                <LayoutGrid className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Dashboard Cards &amp; Layout Preset</span>
-              </h4>
-              <button
-                type="button"
-                id="settings-open-dashboard-customizer-btn"
-                onClick={() => setIsDashboardModalOpen(true)}
-                className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3 h-3" />
-                <span>Customize Order</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {DASHBOARD_PRESETS.map((preset) => {
-                const isSelected = (settings.dashboardPreset || 'balanced') === preset.key;
-                return (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await updateUserSettings({
-                          dashboardPreset: preset.key,
-                          dashboardCardOrder: [...preset.cardOrder],
-                          hiddenDashboardCards: [...preset.hiddenCards],
-                        });
-                        onSuccessToast(`✓ Dashboard layout updated to "${preset.label}" preset`);
-                      } catch {
-                        onSuccessToast('Failed to update dashboard layout preset');
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                      isSelected
-                        ? 'bg-cyan-950/60 border-cyan-500/80 text-cyan-200 ring-1 ring-cyan-500/30'
-                        : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold font-heading">{preset.label}</span>
-                      {isSelected && <Check className="w-3 h-3 text-cyan-400" />}
-                    </div>
-                    <span className="text-[10px] text-slate-500 leading-tight">
-                      {preset.cardOrder.length - preset.hiddenCards.length} cards visible
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* 3. Appearance Studio (Themes, Accents, Typography, Density, Cards, Dashboard, Numbers, Privacy, Charts, Motion) */}
+          <AppearanceStudio
+            onOpenDashboardCustomizer={() => setIsDashboardModalOpen(true)}
+            onSuccessToast={onSuccessToast}
+          />
 
           {/* 4. Vault Security & Passcode Lock */}
           <div className="space-y-3">

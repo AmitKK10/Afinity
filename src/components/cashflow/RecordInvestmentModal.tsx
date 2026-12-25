@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Coins,
@@ -27,7 +27,6 @@ import { cn } from '../../utils/cn';
 export interface InitialInvestmentContributionValues {
   sourceType?: 'bank' | 'cash' | 'wallet';
   sourceId?: string;
-  sourceAccountId?: string; // alias for sourceId
   sipId?: string;
   investmentId?: string;
   investmentName?: string;
@@ -86,7 +85,30 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
 
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Active eligible payment source accounts
+  const activeBankAccounts = useMemo(() => {
+    return (bankAccounts || []).filter((b) => {
+      const s = (b.status || 'active').toLowerCase();
+      return s !== 'archived' && s !== 'closed';
+    });
+  }, [bankAccounts]);
+
+  const activeWallets = useMemo(() => {
+    return (wallets || []).filter((w) => {
+      const s = (w.status || 'active').toLowerCase();
+      return s !== 'archived' && s !== 'closed';
+    });
+  }, [wallets]);
+
+  const activeCashHoldings = useMemo(() => {
+    return (cashHoldings || []).filter((c) => {
+      const s = (c.status || 'active').toLowerCase();
+      return s !== 'archived' && s !== 'closed';
+    });
+  }, [cashHoldings]);
 
   // Active SIPs list
   const activeSIPs = useMemo(() => {
@@ -97,6 +119,15 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
   const activeHoldings = useMemo(() => {
     return (investmentHoldings || []).filter((h) => h.status !== 'archived' && h.status !== 'closed');
   }, [investmentHoldings]);
+
+  const isSourceAccountEligible = (
+    type: 'bank' | 'cash' | 'wallet',
+    id: string
+  ): boolean => {
+    if (type === 'bank') return activeBankAccounts.some((b) => b.id === id);
+    if (type === 'wallet') return activeWallets.some((w) => w.id === id);
+    return activeCashHoldings.some((c) => c.id === id);
+  };
 
   // Initialize or reset form values
   useEffect(() => {
@@ -115,9 +146,12 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
       const foundSIP = (sips || []).find((s) => s.id === initialValues.sipId);
       if (foundSIP) {
         setAmount(String(initialValues.amount || foundSIP.amount || ''));
-        if (foundSIP.bankAccountId) {
+        if (foundSIP.bankAccountId && isSourceAccountEligible('bank', foundSIP.bankAccountId)) {
           setSourceType('bank');
           setSourceId(foundSIP.bankAccountId);
+        } else {
+          setSourceType('bank');
+          setSourceId(activeBankAccounts[0]?.id || '');
         }
       } else {
         if (initialValues.amount) setAmount(String(initialValues.amount));
@@ -130,7 +164,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
       setMode('portfolio');
       setSelectedHoldingId('NEW');
       setCustomInvestmentName(initialValues.investmentName);
-      if (initialValues.investmentType) setCustomAssetType(initialValues.investmentType as any);
+      if (initialValues.investmentType) setCustomAssetType(initialValues.investmentType as InvestmentAssetType);
       if (initialValues.amount) setAmount(String(initialValues.amount));
     } else {
       // Default initial state
@@ -139,32 +173,36 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
         const firstSIP = activeSIPs[0];
         setSelectedSIPId(firstSIP.id);
         setAmount(String(firstSIP.amount));
-        if (firstSIP.bankAccountId) {
+        if (firstSIP.bankAccountId && isSourceAccountEligible('bank', firstSIP.bankAccountId)) {
           setSourceType('bank');
           setSourceId(firstSIP.bankAccountId);
-        } else if (bankAccounts.length > 0) {
+        } else if (activeBankAccounts.length > 0) {
           setSourceType('bank');
-          setSourceId(bankAccounts[0].id);
+          setSourceId(activeBankAccounts[0].id);
         }
       } else if (activeHoldings.length > 0) {
         setMode('portfolio');
         setSelectedHoldingId(activeHoldings[0].id);
         setAmount('');
-        if (bankAccounts.length > 0) {
+        if (activeBankAccounts.length > 0) {
           setSourceType('bank');
-          setSourceId(bankAccounts[0].id);
+          setSourceId(activeBankAccounts[0].id);
         }
       } else {
         setMode('portfolio');
         setSelectedHoldingId('NEW');
-        if (bankAccounts.length > 0) {
+        if (activeBankAccounts.length > 0) {
           setSourceType('bank');
-          setSourceId(bankAccounts[0].id);
+          setSourceId(activeBankAccounts[0].id);
         }
       }
     }
 
-    if (initialValues?.sourceType && initialValues?.sourceId) {
+    if (
+      initialValues?.sourceType &&
+      initialValues?.sourceId &&
+      isSourceAccountEligible(initialValues.sourceType, initialValues.sourceId)
+    ) {
       setSourceType(initialValues.sourceType);
       setSourceId(initialValues.sourceId);
     }
@@ -172,7 +210,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
     if (initialValues?.notes) {
       setNotes(initialValues.notes);
     }
-  }, [isOpen, initialValues, activeSIPs, activeHoldings, bankAccounts, sips]);
+  }, [isOpen, initialValues, activeSIPs, activeHoldings, activeBankAccounts, activeWallets, activeCashHoldings, sips]);
 
   // When SIP changes in 'sip' mode, auto-fill amount & linked bank
   const handleSIPSelection = (sipIdVal: string) => {
@@ -181,7 +219,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
     if (sip) {
       setAmount(String(sip.amount));
       if (sip.bankAccountId) {
-        const linked = bankAccounts.find((b) => b.id === sip.bankAccountId);
+        const linked = activeBankAccounts.find((b) => b.id === sip.bankAccountId);
         if (linked) {
           setSourceType('bank');
           setSourceId(linked.id);
@@ -255,7 +293,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (!numAmount || numAmount <= 0) {
@@ -270,7 +308,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
 
     if (isInsufficient) {
       setErrorMessage(
-        `Insufficient funds in ${sourceAccountInfo.name}. Available balance: ₹${formatRupee(sourceAccountInfo.maxAllowed)}`
+        `Insufficient funds in ${sourceAccountInfo.name}. Available balance: ${formatRupee(sourceAccountInfo.maxAllowed)}`
       );
       return;
     }
@@ -285,6 +323,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
 
     try {
@@ -343,6 +382,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
       console.error('Failed to record investment contribution:', err);
       setErrorMessage(err?.message || 'Failed to record investment contribution. Please verify input balances.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -446,7 +486,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                   >
                     {activeSIPs.map((sip) => (
                       <option key={sip.id} value={sip.id}>
-                        {sip.fundName} — ₹{formatRupee(sip.amount)}/mo (Day {sip.deductionDay})
+                        {sip.fundName} — {formatRupee(sip.amount)}/mo (Day {sip.deductionDay})
                       </option>
                     ))}
                   </select>
@@ -479,7 +519,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                   <option value="NEW">+ Create / Specify New Holding</option>
                   {activeHoldings.map((h) => (
                     <option key={h.id} value={h.id}>
-                      {h.name} ({h.assetType || 'HOLDING'}) — Current Val: ₹{formatRupee(h.currentValue)}
+                      {h.name} ({h.assetType || 'HOLDING'}) — Current Val: {formatRupee(h.currentValue)}
                     </option>
                   ))}
                 </select>
@@ -593,9 +633,9 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                   onChange={(e) => setSourceId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:border-cyan-500 focus:outline-none cursor-pointer"
                 >
-                  {bankAccounts.map((b) => (
+                  {activeBankAccounts.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.displayName || b.name} ({b.accountNumberMasked || `••••${b.last4 || '0000'}`}) — Available: ₹{formatRupee(Number(b.balance || 0) + Number(b.overdraftLimit || 0))}
+                      {b.displayName || b.name} ({b.accountNumberMasked || `••••${b.last4 || '0000'}`}) — Available: {formatRupee(Number(b.balance || 0) + Number(b.overdraftLimit || 0))}
                     </option>
                   ))}
                 </select>
@@ -608,9 +648,9 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                   onChange={(e) => setSourceId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:border-purple-500 focus:outline-none cursor-pointer"
                 >
-                  {wallets.map((w) => (
+                  {activeWallets.map((w) => (
                     <option key={w.id} value={w.id}>
-                      {w.displayName || w.name} ({w.provider || 'Wallet'}) — Balance: ₹{formatRupee(w.balance || 0)}
+                      {w.displayName || w.name} ({w.provider || 'Wallet'}) — Balance: {formatRupee(w.balance || 0)}
                     </option>
                   ))}
                 </select>
@@ -623,9 +663,9 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                   onChange={(e) => setSourceId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:border-emerald-500 focus:outline-none cursor-pointer"
                 >
-                  {cashHoldings.map((c) => (
+                  {activeCashHoldings.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} — Balance: ₹{formatRupee(c.balance || 0)}
+                      {c.name} — Balance: {formatRupee(c.balance || 0)}
                     </option>
                   ))}
                 </select>
@@ -636,10 +676,10 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
             <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-900/60 border border-slate-800">
               <span className="text-slate-400">Available to Deduct:</span>
               <span className={cn('font-mono font-bold', isInsufficient ? 'text-rose-400' : 'text-emerald-400')}>
-                ₹{formatRupee(sourceAccountInfo.maxAllowed)}
+                {formatRupee(sourceAccountInfo.maxAllowed)}
                 {sourceAccountInfo.overdraft > 0 && (
                   <span className="text-[10px] text-slate-500 ml-1 font-normal">
-                    (incl. ₹{formatRupee(sourceAccountInfo.overdraft)} OD)
+                    (incl. {formatRupee(sourceAccountInfo.overdraft)} OD)
                   </span>
                 )}
               </span>
@@ -679,7 +719,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
                     onClick={() => setAmount(String(preset))}
                     className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10.5px] font-mono font-semibold transition-colors cursor-pointer"
                   >
-                    +₹{formatRupee(preset)}
+                    +{formatRupee(preset)}
                   </button>
                 ))}
               </div>
@@ -782,11 +822,11 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
               </div>
               <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Source Account:</span>
-                <span className="text-rose-400 font-bold">−₹{formatRupee(numAmount)}</span>
+                <span className="text-rose-400 font-bold">−{formatRupee(numAmount)}</span>
               </div>
               <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-400">Investment Asset:</span>
-                <span className="text-indigo-400 font-bold">+₹{formatRupee(numAmount)}</span>
+                <span className="text-indigo-400 font-bold">+{formatRupee(numAmount)}</span>
               </div>
             </div>
             <p className="text-[10.5px] text-slate-400 leading-relaxed pt-1">
@@ -825,7 +865,7 @@ export const RecordInvestmentModal: React.FC<RecordInvestmentModalProps> = ({
             ) : (
               <>
                 <Coins className="w-4 h-4" />
-                <span>Record Investment Contribution (₹{formatRupee(numAmount)})</span>
+                <span>Record Investment Contribution ({formatRupee(numAmount)})</span>
               </>
             )}
           </button>

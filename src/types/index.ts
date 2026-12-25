@@ -653,7 +653,6 @@ export interface CreditCardSafetyReport {
   insufficientCardsCount: number;
   totalShortfall: number;
   evaluations: CreditCardSafetyEvaluation[];
-  overallStatus?: 'safe' | 'warning' | 'deficit' | string;
 }
 
 export type PaymentRiskSource = 'NONE' | 'CREDIT_CARD' | 'SIP' | 'COMBINED';
@@ -841,7 +840,6 @@ export interface PortfolioPriceRefreshSummary {
   isCompleteSuccess: boolean;
   hasPartialFailures?: boolean;
   statusHeadline?: string;
-  updatedCount?: number;
 }
 
 export type InvestmentBroker =
@@ -890,7 +888,6 @@ export interface InvestmentHolding extends BaseEntity {
   type?: InvestmentType | string; // backwards compatibility alias
   category?: string; // backwards compatibility alias
   symbol?: string; // Ticker / Symbol (e.g. TATAMOTORS, INFY, PPFAS)
-  ticker?: string; // backwards compatibility alias for symbol
   isin?: string; // ISIN Code
 
   // Platform / Broker
@@ -915,7 +912,6 @@ export interface InvestmentHolding extends BaseEntity {
   priceFetchedAt?: string; // Timestamp when price fetch was performed
   lastUpdated?: string; // backwards compatibility alias
   schemeCode?: string; // AMFI Scheme Code for Indian Mutual Funds
-  amfiSchemeCode?: string; // backwards compatibility alias for schemeCode
   priceStatus?: InvestmentPriceStatus;
   priceFailureReason?: string;
   lastPriceAttemptAt?: string;
@@ -1107,15 +1103,11 @@ export interface IPOApplication extends BaseEntity {
   applicationNumber?: string;
   includeInNetWorth?: boolean; // Default false to avoid double counting bank balance
   isDeductedFromBank?: boolean; // Indicates if bank balance was already adjusted
-  amountBlocked?: number; // alias for blockedAmount
-  bidAmount?: number; // alias
-  broker?: string; // alias
 }
 
 /** Khatabook Receivables and Payables */
 export interface KhatabookEntry extends BaseEntity {
   personName: string;
-  partyName?: string; // alias for personName
   phone?: string;
   contactNumber?: string;
   entryType?: KhatabookType; // 'RECEIVABLE' | 'PAYABLE'
@@ -1129,7 +1121,6 @@ export interface KhatabookEntry extends BaseEntity {
   status: KhatabookStatus; // 'OPEN' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'ARCHIVED' | 'active'
   notes?: string;
   reason?: string; // alias
-  description?: string; // alias
   includeInNetWorth?: boolean; // Default true
   isSettled?: boolean; // backwards-compatible flag
   settledDate?: string;
@@ -1149,9 +1140,6 @@ export interface BalanceHistoryRecord {
   changeAmount: number;
   timestamp: string; // ISO 8601
   notes?: string;
-  delta?: number; // alias for changeAmount
-  reason?: string; // alias for notes
-  accountName?: string; // alias for entityName
 }
 
 /** Audit Event for full traceability */
@@ -1234,8 +1222,6 @@ export interface AuditEvent {
   entityName?: string;
   timestamp: string; // ISO 8601
   metadata?: Record<string, unknown>;
-  details?: any; // alias for metadata
-  action?: string; // alias for type
 }
 
 /** Historical Financial Snapshot Breakdown */
@@ -1285,7 +1271,6 @@ export interface FinancialSnapshot {
   totalIPOBlocked: number;
   growwCash?: number;
   note?: string;
-  notes?: string; // alias for note
   createdAt?: string;
   categoryBreakdown?: CategoryBreakdown;
 
@@ -1468,6 +1453,8 @@ export interface UserSettings {
   budgetAlertThresholdDefault?: number;
   // Financial Goals & Goal Contributions (Task 13)
   financialGoals?: FinancialGoal[];
+  // Portable Appearance Preferences (Task 20.6 — device-local privacyMode excluded)
+  appearance?: import('../services/themeEngine').PortableAppearancePreferences;
 }
 
 /** Aggregated Portfolio Summary */
@@ -1489,7 +1476,7 @@ export interface PortfolioSummary {
   lastValuationTimestamp: string;
 }
 
-/** Backup Metadata (Task 19) */
+/** Backup Metadata (Task 19 / 20.2) */
 export interface BackupMetadata {
   backupVersion: string; // e.g. "2.1"
   appVersion: string; // e.g. "1.0.0"
@@ -1497,8 +1484,10 @@ export interface BackupMetadata {
   createdAt: string; // ISO 8601
   totalRecords: number;
   recordCounts: Record<string, number>;
-  checksum: string; // SHA-256 hash of the serialized data payload
+  checksum: string; // SHA-256 hash of the serialized data payload (or explicit fallback)
+  checksumAlgorithm?: 'sha256' | 'fnv-fallback' | 'none';
   schemaVersion: number;
+  excludedSecurityKeys?: string[];
 }
 
 /** Complete Backup JSON schema (Hardened for Disaster Recovery) */
@@ -1568,8 +1557,12 @@ export interface BackupValidationReport {
   conflicts: string[];
   checksum: string;
   checksumValid?: boolean;
+  checksumAlgorithm?: 'sha256' | 'fnv-fallback' | 'none';
   isForwardIncompatible?: boolean;
   isLegacyFormat?: boolean;
+  isPartialBackup?: boolean;
+  missingStores?: string[];
+  hasSecurityFieldsInFile?: boolean;
 }
 
 export interface RestoreExecutionResult {
@@ -1578,10 +1571,13 @@ export interface RestoreExecutionResult {
   storeCounts: Record<string, number>;
   restoredAt: string;
   errors: string[];
+  warnings?: string[];
   integrityReport?: any;
   netWorthReconciled: boolean;
   restoredNetWorth: number;
   calculatedNetWorth: number;
+  preCommitNetWorth?: number;
+  postCommitNetWorth?: number;
 }
 
 /** Cashflow Transaction Engine (Task 3, 5, 9 & 14) */
@@ -1944,7 +1940,6 @@ export interface BudgetVsActualResult {
   refunds: number;
   cashback: number;
   netActual: number;
-  netActualAmount?: number; // alias for netActual
   remainingAmount: number; // limitAmount - netActual (can be negative if over)
   utilizationPercentage: number; // (netActual / limitAmount) * 100
   status: BudgetStatus;

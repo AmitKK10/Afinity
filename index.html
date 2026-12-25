@@ -2,19 +2,20 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Afinity — Financial Command Center</title>
     <meta name="description" content="Afinity: Premium personal financial management and net-worth tracking PWA." />
     
     <!-- PWA & Mobile Web App settings -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0a0f1d" />
+    <meta name="theme-color" content="#080c16" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Afinity" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
     <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,22 +28,71 @@
     <script>
       (function() {
         try {
-          var savedTheme = localStorage.getItem('afinity_theme');
-          if (savedTheme === 'light' || savedTheme === 'light_contrast') {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light', 'theme-light');
-            document.documentElement.setAttribute('data-theme', 'light');
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#f1f5f9');
-          } else {
-            document.documentElement.classList.add('dark');
-            document.documentElement.setAttribute('data-theme', 'dark');
+          var metaColors = {
+            titanium_dark: ['#070b14', 'dark'],
+            midnight_amoled: ['#000000', 'dark'],
+            royal_sapphire: ['#060c1f', 'dark'],
+            emerald_wealth: ['#05110d', 'dark'],
+            luxury_gold: ['#0e0c0a', 'dark'],
+            graphite_silver: ['#111214', 'dark'],
+            aurora_violet: ['#0e091a', 'dark'],
+            pearl_light: ['#f5f7fb', 'light'],
+            high_contrast_light: ['#f1f5f9', 'light']
+          };
+          var rawApp = localStorage.getItem('afinity_appearance');
+          var rawTheme = localStorage.getItem('afinity_theme');
+          var themeId = rawTheme || 'titanium_dark';
+          var density = 'comfortable';
+          var fontScale = 'standard';
+          var cardStyle = 'elevated';
+          var cardRadius = 'rounded';
+          var animations = 'standard';
+          if (rawApp) {
+            var parsed = JSON.parse(rawApp);
+            if (parsed && typeof parsed === 'object') {
+              if (typeof parsed.themeId === 'string') themeId = parsed.themeId;
+              if (typeof parsed.density === 'string') density = parsed.density;
+              if (typeof parsed.fontScale === 'string') fontScale = parsed.fontScale;
+              if (typeof parsed.cardStyle === 'string') cardStyle = parsed.cardStyle;
+              if (typeof parsed.cardRadius === 'string') cardRadius = parsed.cardRadius;
+              if (typeof parsed.animations === 'string') animations = parsed.animations;
+            }
           }
+          var t = String(themeId).toLowerCase();
+          if (t === 'dark' || t === 'titanium' || t === 'midnight' || t === 'midnight_dark') t = 'titanium_dark';
+          else if (t === 'light' || t === 'pearl') t = 'pearl_light';
+          else if (t === 'light_contrast' || t === 'high_contrast') t = 'high_contrast_light';
+          else if (t === 'system') {
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            t = prefersDark ? 'titanium_dark' : 'pearl_light';
+          }
+          if (!metaColors[t]) t = 'titanium_dark';
+          var pair = metaColors[t];
+          var bg = pair[0];
+          var mode = pair[1];
+          var root = document.documentElement;
+          root.classList.toggle('dark', mode === 'dark');
+          root.classList.toggle('light', mode === 'light');
+          root.classList.toggle('theme-light', mode === 'light');
+          root.setAttribute('data-theme', t);
+          root.setAttribute('data-theme-mode', mode);
+          root.setAttribute('data-density', density);
+          root.setAttribute('data-font-scale', fontScale);
+          root.setAttribute('data-card-style', cardStyle);
+          root.setAttribute('data-card-radius', cardRadius);
+          root.setAttribute('data-animations', animations);
+          root.style.colorScheme = mode;
+          root.style.setProperty('--color-bg-base', bg);
+          if (localStorage.getItem('afinity_privacy_mode') === '1') {
+            root.classList.add('af-privacy');
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', bg);
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[#080c16] text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden min-h-screen">
+  <body class="bg-[var(--color-bg-base)] text-[var(--color-text-primary)] antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

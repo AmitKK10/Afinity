@@ -85,9 +85,21 @@ import {
   compareNetWorthWithPeriod,
   compareMonthOverMonth,
 } from '../services/calculations';
+import {
+  applyAppearanceToDocument,
+  persistAppearanceToStorage,
+  readStoredAppearance,
+  sanitizeAppearancePreferences,
+  THEME_CHANGE_EVENT,
+  APPEARANCE_CHANGE_EVENT,
+  getLegacyThemeMode,
+} from '../services/themeEngine';
+import { setGlobalDisplayPreferences } from '../utils/formatters';
 
 interface FinancialDataContextType {
   isLoading: boolean;
+  loadError: string | null;
+  retryInitialLoad: () => Promise<void>;
   isOffline: boolean;
   lastSyncedAt: Date | null;
   isSyncing: boolean;
@@ -319,7 +331,7 @@ interface FinancialDataContextType {
   clearAllData: () => Promise<void>;
   resetToDemoData: () => Promise<void>;
   resetAndSeedSmartSplitTestData: () => Promise<void>;
-  exportBackup: () => Promise<ExportedBackupData>;
+  exportBackup: (options?: { recordAudit?: boolean }) => Promise<ExportedBackupData>;
   importBackup: (backup: ExportedBackupData) => Promise<boolean>;
 }
 
@@ -327,6 +339,7 @@ const FinancialDataContext = createContext<FinancialDataContextType | null>(null
 
 export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(!navigator.onLine);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(() => new Date());
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -380,25 +393,44 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     dataVersion: 1,
   });
 
-  // Synchronize active visual theme with DOM root and localStorage
+  // Synchronize active visual theme & appearance preferences via the single authoritative theme engine
   useEffect(() => {
-    const isLight = settings.theme === 'light' || settings.theme === 'light_contrast';
-    if (isLight) {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light', 'theme-light');
-      document.documentElement.setAttribute('data-theme', 'light');
-      localStorage.setItem('afinity_theme', 'light');
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#f1f5f9');
-    } else {
-      document.documentElement.classList.remove('light', 'theme-light');
-      document.documentElement.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-      localStorage.setItem('afinity_theme', 'dark');
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#080c16');
+    const sysPref: 'dark' | 'light' =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      !window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'light'
+        : 'dark';
+    const currentLocal = readStoredAppearance(settings.theme);
+    const merged = settings.appearance
+      ? {
+          ...sanitizeAppearancePreferences(settings.appearance, {
+            fallbackTheme: settings.theme,
+            fallbackNumberingSystem: settings.numberingSystem,
+            preservePrivacy: false,
+          }),
+          privacyMode: currentLocal.privacyMode,
+        }
+      : {
+          ...currentLocal,
+          themeId: settings.theme ? readStoredAppearance(settings.theme).themeId : currentLocal.themeId,
+          numberingSystem: settings.numberingSystem || currentLocal.numberingSystem,
+        };
+    persistAppearanceToStorage(merged);
+    applyAppearanceToDocument(merged, sysPref);
+    setGlobalDisplayPreferences({
+      numberingSystem: merged.numberingSystem,
+      numberDisplayMode: merged.numberDisplayMode,
+      decimals: merged.numberDecimals,
+      privacyMode: merged.privacyMode,
+    });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGE_EVENT, { detail: { appearance: merged } }));
+      window.dispatchEvent(
+        new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: getLegacyThemeMode(merged.themeId, sysPref) } })
+      );
     }
-  }, [settings.theme]);
+  }, [settings.theme, settings.appearance, settings.numberingSystem]);
 
   // Track online/offline status
   useEffect(() => {
@@ -485,28 +517,33 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setTransactionCategories(catList);
       setCashflowTransactions(cfList);
       setLastSyncedAt(new Date());
+      setLoadError(null);
     } catch (err) {
       console.error('Error fetching financial data from repository:', err);
+      setLoadError('Could not read your local financial database. Please retry or check browser storage availability.');
     } finally {
       setIsSyncing(false);
     }
   }, []);
 
+  const retryInitialLoad = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      await repository.initDatabase();
+      await refreshAllData();
+    } catch (err) {
+      console.error('Failed to init local database:', err);
+      setLoadError('Local database initialization failed. Your browser may be blocking IndexedDB storage or running out of space.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [refreshAllData]);
+
   // Initialize DB on mount
   useEffect(() => {
-    const init = async () => {
-      setIsLoading(true);
-      try {
-        await repository.initDatabase();
-        await refreshAllData();
-      } catch (err) {
-        console.error('Failed to init local database:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    init();
-  }, [refreshAllData]);
+    retryInitialLoad();
+  }, [retryInitialLoad]);
 
   // Derived financial calculations
   const calculationInput = useMemo(
@@ -1507,13 +1544,15 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     await refreshAllData();
   };
 
-  const exportBackup = async () => {
-    return await repository.exportAllData();
+  const exportBackup = async (options?: { recordAudit?: boolean }) => {
+    return await repository.exportAllData(options);
   };
 
   const importBackup = async (backup: ExportedBackupData) => {
     const success = await repository.importAllData(backup);
-    await refreshAllData();
+    if (success) {
+      await refreshAllData();
+    }
     return success;
   };
 
@@ -1521,6 +1560,8 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     <FinancialDataContext.Provider
       value={{
         isLoading,
+        loadError,
+        retryInitialLoad,
         isOffline,
         banks,
         bankAccounts,

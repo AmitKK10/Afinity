@@ -290,7 +290,7 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
               <span>
-                {avgStatus.period === 'quarterly' ? 'QAB' : 'MAB'}: ₹{formatRupee(avgStatus.requiredAmount)} | ₹{formatRupee(avgStatus.actualAmount)} (Maintained)
+                {avgStatus.period === 'quarterly' ? 'QAB' : 'MAB'}: {formatRupee(avgStatus.requiredAmount)} | {formatRupee(avgStatus.actualAmount)} (Maintained)
               </span>
             </div>
           ) : avgStatus.status === 'deficit' ? (
@@ -301,10 +301,10 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
               <div className="flex items-center justify-between font-bold">
                 <span className="flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  {avgStatus.period === 'quarterly' ? 'QAB' : 'MAB'}: Req. ₹{formatRupee(avgStatus.requiredAmount)} | Actual ₹{formatRupee(avgStatus.actualAmount)}
+                  {avgStatus.period === 'quarterly' ? 'QAB' : 'MAB'}: Req. {formatRupee(avgStatus.requiredAmount)} | Actual {formatRupee(avgStatus.actualAmount)}
                 </span>
                 <span className="text-[10px] text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
-                  Below Req. by ₹{formatRupee(avgStatus.deficit)}
+                  Below Req. by {formatRupee(avgStatus.deficit)}
                 </span>
               </div>
               <p className="text-[11px] text-amber-200/90 font-normal">
@@ -383,10 +383,10 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
         <div className="mt-2.5 p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5 text-cyan-300 font-semibold">
             <Lock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span>IPO BLOCKED / ASBA: ₹{formatRupee(ipoBlockedAmount)}</span>
+            <span>IPO BLOCKED / ASBA: {formatRupee(ipoBlockedAmount)}</span>
           </div>
           <span className="text-[11px] text-slate-400 font-medium">
-            Total: ₹{formatRupee(Number(account.balance || 0) + ipoBlockedAmount)}
+            Total: {formatRupee(Number(account.balance || 0) + ipoBlockedAmount)}
           </span>
         </div>
       )}

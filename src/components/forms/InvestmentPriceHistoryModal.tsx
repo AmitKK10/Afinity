@@ -23,12 +23,14 @@ export const InvestmentPriceHistoryModal: React.FC<InvestmentPriceHistoryModalPr
 
   // Filter audit events related to this holding
   const holdingEvents = auditEvents
-    .filter(
-      (e) =>
+    .filter((e) => {
+      const meta = e.metadata;
+      return (
         e.entityId === holding.id ||
-        (e.details as any)?.holdingId === holding.id ||
-        (e.details as any)?.name === holding.name
-    )
+        meta?.holdingId === holding.id ||
+        meta?.investmentId === holding.id
+      );
+    })
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
   // Filter balance history records
@@ -90,57 +92,109 @@ export const InvestmentPriceHistoryModal: React.FC<InvestmentPriceHistoryModalPr
             </div>
           ) : (
             <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {holdingEvents.map((evt) => {
-                const details = evt.details || {};
-                const prev = details.previousPrice || details.previousBalance;
-                const next = details.newPrice || details.newBalance;
-                const change = next !== undefined && prev !== undefined ? next - prev : null;
-                const changePct = prev && prev > 0 && change !== null ? (change / prev) * 100 : null;
+              {holdingEvents.length > 0
+                ? holdingEvents.map((evt) => {
+                    const meta = evt.metadata || {};
+                    const hasPricePair =
+                      typeof meta.newPrice === 'number' || typeof meta.previousPrice === 'number';
+                    const prevRaw = hasPricePair ? meta.previousPrice : meta.from ?? meta.previousValue;
+                    const nextRaw = hasPricePair ? meta.newPrice : meta.to ?? meta.newValue ?? meta.currentValue;
+                    const prev = typeof prevRaw === 'number' ? prevRaw : undefined;
+                    const next = typeof nextRaw === 'number' ? nextRaw : undefined;
+                    const change = next !== undefined && prev !== undefined ? next - prev : null;
+                    const changePct = prev && prev > 0 && change !== null ? (change / prev) * 100 : null;
+                    const sourceLabel =
+                      typeof meta.priceSource === 'string'
+                        ? meta.priceSource
+                        : typeof meta.source === 'string'
+                        ? meta.source
+                        : 'MANUAL';
 
-                return (
-                  <div
-                    key={evt.id}
-                    className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-200">
-                          {evt.action === 'price_update'
-                            ? 'Price Revaluation'
-                            : evt.action === 'create'
-                            ? 'Holding Created'
-                            : evt.action}
-                        </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                          {details.source || 'MANUAL'}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">
-                        {formatPriceUpdatedTime(evt.timestamp)} • {formatFinancialDate(evt.timestamp)}
-                      </span>
-                    </div>
+                    const eventTitle =
+                      evt.type === 'ACCOUNT_UPDATED' && hasPricePair
+                        ? 'Price Revaluation'
+                        : evt.type === 'ACCOUNT_CREATED'
+                        ? 'Holding Created'
+                        : evt.type === 'BALANCE_UPDATED'
+                        ? 'Valuation Updated'
+                        : evt.type === 'INVESTMENT_CONTRIBUTION'
+                        ? 'Contribution Recorded'
+                        : evt.type.replace(/_/g, ' ');
 
-                    <div className="text-right">
-                      {next !== undefined && (
-                        <span className="text-sm font-bold font-mono text-cyan-300 block">
-                          ₹{Number(next).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                        </span>
-                      )}
-                      {change !== null && change !== undefined && (
-                        <span
-                          className={cn(
-                            'text-[10px] font-bold font-mono block',
-                            change >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    return (
+                      <div
+                        key={evt.id}
+                        className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-200">{eventTitle}</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                              {sourceLabel}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">
+                            {formatPriceUpdatedTime(evt.timestamp)} • {formatFinancialDate(evt.timestamp)}
+                          </span>
+                        </div>
+
+                        <div className="text-right">
+                          {next !== undefined && (
+                            <span className="text-sm font-bold font-mono text-cyan-300 block">
+                              ₹{next.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                            </span>
                           )}
-                        >
-                          {change >= 0 ? '+' : ''}
-                          ₹{change.toFixed(2)} ({formatPercentage(changePct, true)})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                          {change !== null && (
+                            <span
+                              className={cn(
+                                'text-[10px] font-bold font-mono block',
+                                change >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                              )}
+                            >
+                              {change >= 0 ? '+' : ''}
+                              ₹{change.toFixed(2)} ({formatPercentage(changePct, true)})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                : holdingHistories.map((hist) => {
+                    const change = hist.changeAmount;
+                    const changePct =
+                      hist.previousBalance > 0 ? (change / hist.previousBalance) * 100 : null;
+                    return (
+                      <div
+                        key={hist.id}
+                        className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-200">
+                              {hist.notes || 'Valuation Updated'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 block mt-0.5">
+                            {formatPriceUpdatedTime(hist.timestamp)} • {formatFinancialDate(hist.timestamp)}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm font-bold font-mono text-cyan-300 block">
+                            ₹{hist.newBalance.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                          </span>
+                          <span
+                            className={cn(
+                              'text-[10px] font-bold font-mono block',
+                              change >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                            )}
+                          >
+                            {change >= 0 ? '+' : ''}
+                            ₹{change.toFixed(2)} ({formatPercentage(changePct, true)})
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
             </div>
           )}
         </div>

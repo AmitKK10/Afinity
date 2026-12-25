@@ -1,6 +1,7 @@
 import React from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { DigitalWallet } from '../../types';
+import { formatRupee } from '../../utils/formatters';
 import { Layers, EyeOff, Gift } from 'lucide-react';
 
 interface WalletDistributionChartProps {
@@ -19,9 +20,18 @@ const WalletTooltip: React.FC<any> = ({ active, payload }) => {
     };
 
     return (
-      <div className="bg-neutral-900 border border-neutral-700 p-2.5 rounded-xl shadow-xl text-xs">
-        <p className="font-semibold text-white">{item.name}</p>
-        <p className="font-mono text-indigo-400 mt-0.5">{formatCurrency(item.balance)} ({item.percentage}%)</p>
+      <div
+        className="border p-2.5 rounded-xl shadow-xl text-xs"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <p className="font-semibold" style={{ color: 'var(--chart-tooltip-text)' }}>{item.name}</p>
+        <p className="font-mono mt-0.5 tabular-nums" style={{ color: 'var(--color-accent-primary)' }}>
+          {formatRupee(item.balance)} ({item.percentage}%)
+        </p>
       </div>
     );
   }

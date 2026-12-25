@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { setUnsavedFormState } from '../../utils/appSafety';
 import {
   Minus,
   Calendar,
@@ -148,7 +149,14 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [cashbackNotes, setCashbackNotes] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dirty = Boolean(isOpen && (amount.trim() !== '' || merchant.trim() !== '' || notes.trim() !== ''));
+    setUnsavedFormState('add-expense-modal', dirty);
+    return () => setUnsavedFormState('add-expense-modal', false);
+  }, [isOpen, amount, merchant, notes]);
 
   // Derive selected category object
   const selectedCategory = useMemo<TransactionCategory | null>(() => {
@@ -487,7 +495,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     const numericAmount = parseFloat(amount);
@@ -557,7 +565,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         return;
       }
       if (parsedCashback > numericAmount) {
-        setErrorMessage(`Cashback amount cannot exceed total purchase amount of ₹${formatRupee(numericAmount)}`);
+        setErrorMessage(`Cashback amount cannot exceed total purchase amount of ${formatRupee(numericAmount)}`);
         return;
       }
       if (!cashbackDestinationKey || !selectedCashbackDestination) {
@@ -568,6 +576,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
     const [sourceType, sourceId] = paymentSourceKey.split(':') as [CashflowPaymentSourceType, string];
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const cleanParticipants = parsedParticipants.map((p) => ({
@@ -618,16 +627,17 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
           .map((p) => `${p.personName} ₹${formatRupee(p.share, { includeSymbol: false })}`)
           .join(', ');
         onSuccess?.(
-          `Recorded ₹${formatRupee(numericAmount)} expense (Split: You ₹${formatRupee(parsedMyShare, { includeSymbol: false })} • ${partsSummary})`
+          `Recorded ${formatRupee(numericAmount)} expense (Split: You ₹${formatRupee(parsedMyShare, { includeSymbol: false })} • ${partsSummary})`
         );
       } else {
-        onSuccess?.(`Recorded ₹${formatRupee(numericAmount)} expense in ${selectedCategory?.name || 'Cashflow'}`);
+        onSuccess?.(`Recorded ${formatRupee(numericAmount)} expense in ${selectedCategory?.name || 'Cashflow'}`);
       }
       onClose();
     } catch (err: any) {
       console.error('Failed to save expense transaction:', err);
       setErrorMessage(err.message || 'Failed to save expense transaction. Please try again.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -824,7 +834,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <optgroup label="── Bank Accounts ──">
                   {activeBanks.map((b) => (
                     <option key={`bank:${b.id}`} value={`bank:${b.id}`}>
-                      {b.displayName || b.name} {b.last4 ? `(•••• ${b.last4})` : ''} — Bal: ₹{formatRupee(b.balance)}
+                      {b.displayName || b.name} {b.last4 ? `(•••• ${b.last4})` : ''} — Bal: {formatRupee(b.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -835,7 +845,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <optgroup label="── Physical Cash ──">
                   {activeCashVaults.map((c) => (
                     <option key={`cash:${c.id}`} value={`cash:${c.id}`}>
-                      {c.displayName || c.name} {c.location ? `(${c.location})` : ''} — Bal: ₹{formatRupee(c.balance)}
+                      {c.displayName || c.name} {c.location ? `(${c.location})` : ''} — Bal: {formatRupee(c.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -846,7 +856,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <optgroup label="── Digital Wallets ──">
                   {activeWallets.map((w) => (
                     <option key={`wallet:${w.id}`} value={`wallet:${w.id}`}>
-                      {w.displayName || w.name} — Bal: ₹{formatRupee(w.balance)}
+                      {w.displayName || w.name} — Bal: {formatRupee(w.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -859,7 +869,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                     const out = Number(card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0);
                     return (
                       <option key={`credit_card:${card.id}`} value={`credit_card:${card.id}`}>
-                        {card.cardNickname || card.cardName} {card.lastFourDigits ? `(•••• ${card.lastFourDigits})` : ''} — Due: ₹{formatRupee(out)}
+                        {card.cardNickname || card.cardName} {card.lastFourDigits ? `(•••• ${card.lastFourDigits})` : ''} — Due: {formatRupee(out)}
                       </option>
                     );
                   })}
@@ -1277,7 +1287,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                     </span>
                     {parsedCashback > 0 && (
                       <span className="text-[11px] font-mono text-purple-400 font-semibold">
-                        +₹{formatRupee(parsedCashback)}
+                        +{formatRupee(parsedCashback)}
                       </span>
                     )}
                   </label>
@@ -1323,7 +1333,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         <optgroup label="Bank Accounts">
                           {activeBanks.map((b) => (
                             <option key={`bank:${b.id}`} value={`bank:${b.id}`}>
-                              {b.displayName || b.name} (Bal: ₹{formatRupee(b.balance)})
+                              {b.displayName || b.name} (Bal: {formatRupee(b.balance)})
                             </option>
                           ))}
                         </optgroup>
@@ -1332,7 +1342,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         <optgroup label="Digital Wallets">
                           {activeWallets.map((w) => (
                             <option key={`wallet:${w.id}`} value={`wallet:${w.id}`}>
-                              {w.displayName || w.name} (Bal: ₹{formatRupee(w.balance)})
+                              {w.displayName || w.name} (Bal: {formatRupee(w.balance)})
                             </option>
                           ))}
                         </optgroup>
@@ -1341,7 +1351,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         <optgroup label="Physical Cash">
                           {activeCashVaults.map((c) => (
                             <option key={`cash:${c.id}`} value={`cash:${c.id}`}>
-                              {c.displayName || c.name} (Bal: ₹{formatRupee(c.balance)})
+                              {c.displayName || c.name} (Bal: {formatRupee(c.balance)})
                             </option>
                           ))}
                         </optgroup>
@@ -1369,7 +1379,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
               {isCashbackEnabled && parsedCashback > parsedAmount && parsedAmount > 0 && (
                 <div className="text-[11px] text-rose-400 flex items-center gap-1 font-mono">
                   <AlertCircle className="w-3.5 h-3.5" />
-                  <span>Cashback cannot exceed total purchase amount (₹{formatRupee(parsedAmount)})</span>
+                  <span>Cashback cannot exceed total purchase amount ({formatRupee(parsedAmount)})</span>
                 </div>
               )}
             </div>
@@ -1393,13 +1403,13 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">{selectedPaymentSource.name} Outstanding:</span>
                     <span className="text-rose-400 font-bold">
-                      ₹{formatRupee(selectedPaymentSource.currentOutstanding || 0)} → ₹{formatRupee((selectedPaymentSource.currentOutstanding || 0) + parsedAmount)} (+₹{formatRupee(parsedAmount)})
+                      {formatRupee(selectedPaymentSource.currentOutstanding || 0)} → {formatRupee((selectedPaymentSource.currentOutstanding || 0) + parsedAmount)} (+{formatRupee(parsedAmount)})
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Available Credit:</span>
                     <span className="text-amber-400">
-                      −₹{formatRupee(parsedAmount)}
+                      −{formatRupee(parsedAmount)}
                     </span>
                   </div>
                 </>
@@ -1407,7 +1417,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <div className="flex justify-between items-center">
                   <span className="text-slate-400">{selectedPaymentSource.name} Balance:</span>
                   <span className="text-rose-400 font-bold">
-                    ₹{formatRupee(selectedPaymentSource.currentBalance || 0)} → ₹{formatRupee((selectedPaymentSource.currentBalance || 0) - parsedAmount)} (−₹{formatRupee(parsedAmount)})
+                    {formatRupee(selectedPaymentSource.currentBalance || 0)} → {formatRupee((selectedPaymentSource.currentBalance || 0) - parsedAmount)} (−{formatRupee(parsedAmount)})
                   </span>
                 </div>
               )}
@@ -1417,7 +1427,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                 <>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-800/80">
                     <span className="text-slate-400">Your Personal Expense:</span>
-                    <span className="text-rose-400 font-bold">₹{formatRupee(parsedMyShare)}</span>
+                    <span className="text-rose-400 font-bold">{formatRupee(parsedMyShare)}</span>
                   </div>
 
                   {parsedParticipants.map((p, idx) => (
@@ -1426,7 +1436,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                         {p.trimmedName || `Participant ${idx + 1}`} Receivable:
                       </span>
                       <span className="text-emerald-400 font-bold">
-                        +₹{formatRupee(p.numericShare)}
+                        +{formatRupee(p.numericShare)}
                       </span>
                     </div>
                   ))}
@@ -1441,7 +1451,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                     <span>{selectedCashbackDestination.name}:</span>
                   </span>
                   <span className="text-purple-400 font-bold">
-                    +₹{formatRupee(parsedCashback)}
+                    +{formatRupee(parsedCashback)}
                   </span>
                 </div>
               )}
@@ -1465,9 +1475,9 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
                       )}
                     >
                       {netWorthImpact < 0
-                        ? `−₹${formatRupee(Math.abs(netWorthImpact))}`
+                        ? `−${formatRupee(Math.abs(netWorthImpact))}`
                         : netWorthImpact > 0
-                        ? `+₹${formatRupee(netWorthImpact)}`
+                        ? `+${formatRupee(netWorthImpact)}`
                         : '₹0'}
                     </span>
                   </div>

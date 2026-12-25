@@ -28,37 +28,33 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   return (
     <div
       id="afinity-splash-screen"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-8 bg-[#080c16] transition-opacity duration-400 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-8 bg-[var(--color-bg-base)] transition-opacity duration-400 ${
         fadeState === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Background Ambient Glows */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none animate-pulse" />
-      <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-
       {/* Top spacer */}
       <div className="h-10" />
 
       {/* Center Branded Logo & Tagline */}
       <div className="relative z-10 flex flex-col items-center text-center">
-        <div className="transform transition-transform duration-700 hover:scale-105">
+        <div>
           <AfinityLogo size="xl" showWordmark={true} showTagline={true} />
         </div>
 
         {/* Loading Progress Bar */}
-        <div className="w-48 h-1 bg-slate-800 rounded-full mt-10 overflow-hidden relative">
-          <div className="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 rounded-full animate-pulse w-full" />
+        <div className="w-44 h-1 bg-[var(--color-bg-pill)] rounded-full mt-10 overflow-hidden relative">
+          <div className="h-full bg-[var(--color-accent-primary)] rounded-full w-full opacity-80" />
         </div>
 
-        <p className="text-xs text-slate-400 mt-3 font-medium tracking-wider">
-          Initializing Personal Financial Vault...
+        <p className="text-xs text-[var(--color-text-muted)] mt-3 font-medium">
+          Initializing personal financial vault...
         </p>
       </div>
 
       {/* Footer Info */}
-      <div className="relative z-10 flex items-center gap-2 text-xs text-slate-400 pb-safe">
-        <ShieldCheck className="w-4 h-4 text-emerald-400" />
-        <span>Single User Secure PWA</span>
+      <div className="relative z-10 flex items-center gap-2 text-xs text-[var(--color-text-muted)] pb-safe">
+        <ShieldCheck className="w-4 h-4 text-[var(--color-positive)]" />
+        <span>Single-user local vault</span>
       </div>
     </div>
   );

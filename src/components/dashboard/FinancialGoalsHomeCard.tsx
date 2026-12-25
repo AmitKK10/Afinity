@@ -137,10 +137,10 @@ export const FinancialGoalsHomeCard: React.FC<FinancialGoalsHomeCardProps> = ({
                 {/* Amount breakdown: Progress / Target */}
                 <div className="flex items-center justify-between text-xs font-mono">
                   <span className="text-white font-bold">
-                    ₹{formatRupee(goal.totalProgress)}
+                    {formatRupee(goal.totalProgress)}
                   </span>
                   <span className="text-slate-500 text-[11px]">
-                    / ₹{formatRupee(goal.targetAmount)}
+                    / {formatRupee(goal.targetAmount)}
                   </span>
                 </div>
               </div>

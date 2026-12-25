@@ -275,7 +275,7 @@ export const PortfolioStatisticsCard: React.FC<PortfolioStatisticsCardProps> = (
                 {cashToInvFormatted}
               </span>
               <span className="text-xs text-slate-400 font-sans">
-                ₹{formatRupee(totalCashAndTerm)} vs ₹{formatRupee(investmentTotal)}
+                {formatRupee(totalCashAndTerm)} vs {formatRupee(investmentTotal)}
               </span>
             </div>
             {/* Visual dual bar */}

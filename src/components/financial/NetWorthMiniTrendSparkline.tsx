@@ -36,18 +36,25 @@ const SparklineTooltip: React.FC<any> = ({ active, payload }) => {
   if (active && payload && payload.length) {
     const data: TrajectoryPoint = payload[0].payload;
     return (
-      <div className="rounded-xl bg-slate-950/95 dark:bg-[#070d19]/95 p-2.5 border border-slate-700/80 shadow-2xl backdrop-blur-md text-xs min-w-[150px] pointer-events-none z-50">
-        <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-800 text-[10px] text-slate-400 font-medium">
+      <div
+        className="rounded-xl p-2.5 border shadow-xl text-xs min-w-[150px] pointer-events-none z-50"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--color-border-subtle)] text-[10px] text-[var(--color-text-muted)] font-medium">
           <span className="flex items-center gap-1">
-            <Calendar className="w-3 h-3 text-cyan-400" />
+            <Calendar className="w-3 h-3" style={{ color: 'var(--color-accent-primary)' }} />
             {data.displayDate}
           </span>
-          <span className="font-mono text-slate-500">Day {data.dayIndex + 1}/30</span>
+          <span className="font-mono text-[var(--color-text-dim)]">Day {data.dayIndex + 1}/30</span>
         </div>
         <div className="pt-1.5 space-y-1">
           <div className="flex items-center justify-between gap-2 font-mono">
-            <span className="text-[11px] text-slate-300">Net Worth:</span>
-            <span className="text-xs font-bold text-white tabular-nums">
+            <span className="text-[11px] text-[var(--color-text-secondary)]">Net Worth:</span>
+            <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--chart-tooltip-text)' }}>
               {formatRupee(data.netWorth)}
             </span>
           </div>

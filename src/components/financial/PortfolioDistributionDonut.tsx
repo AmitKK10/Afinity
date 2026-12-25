@@ -9,6 +9,7 @@ import {
   Tooltip,
   Sector,
 } from 'recharts';
+import type { PieSectorShapeProps } from 'recharts/types/polar/Pie';
 import {
   PieChart as PieChartIcon,
   Banknote,
@@ -50,21 +51,25 @@ interface PortfolioDistributionDonutProps {
   className?: string;
 }
 
-const renderPortfolioActiveShape = (props: any) => {
-  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
+const renderPortfolioSectorShape = (props: PieSectorShapeProps, selectedIndex: number | null) => {
+  const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, index, isActive } = props;
+  const expanded = isActive || (selectedIndex !== null && index === selectedIndex);
   return (
-    <g>
-      <Sector
-        cx={cx}
-        cy={cy}
-        innerRadius={innerRadius - 2}
-        outerRadius={outerRadius + 6}
-        startAngle={startAngle}
-        endAngle={endAngle}
-        fill={fill}
-        style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' }}
-      />
-    </g>
+    <Sector
+      cx={cx}
+      cy={cy}
+      innerRadius={expanded ? Math.max(0, innerRadius - 2) : innerRadius}
+      outerRadius={expanded ? outerRadius + 6 : outerRadius}
+      startAngle={startAngle}
+      endAngle={endAngle}
+      fill={fill}
+      opacity={selectedIndex === null || expanded ? 1 : 0.45}
+      style={{
+        filter: expanded ? 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' : undefined,
+        transition: 'opacity 200ms ease',
+        cursor: 'pointer',
+      }}
+    />
   );
 };
 
@@ -72,18 +77,25 @@ const PortfolioDistributionTooltip: React.FC<any> = ({ active, payload, viewMode
   if (active && payload && payload.length) {
     const item = payload[0].payload;
     return (
-      <div className="bg-white dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 p-3 rounded-2xl shadow-xl dark:shadow-2xl text-xs space-y-1 min-w-[150px]">
-        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+      <div
+        className="border p-3 rounded-2xl shadow-xl text-xs space-y-1 min-w-[150px]"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <div className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>
           <span
             className="w-2.5 h-2.5 rounded-full"
             style={{ backgroundColor: item.color }}
           />
           <span>{item.name}</span>
         </div>
-        <div className="text-slate-800 dark:text-slate-300 font-mono text-sm font-extrabold">
+        <div className="font-mono text-sm font-extrabold tabular-nums" style={{ color: 'var(--chart-tooltip-text)' }}>
           {formatRupee(item.value)}
         </div>
-        <div className="text-[11px] font-mono text-cyan-600 dark:text-cyan-400 font-semibold">
+        <div className="text-[11px] font-mono font-semibold" style={{ color: 'var(--color-accent-primary)' }}>
           {item.formattedPct}% of {viewMode === 'assets' ? 'Total Assets' : 'Portfolio'}
         </div>
       </div>
@@ -270,8 +282,6 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
     return null;
   }
 
-  const PieAny = Pie as any;
-
   return (
     <motion.div
       id="portfolio-distribution-donut-section"
@@ -344,9 +354,8 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
           <div className="w-full h-56 sm:h-64 relative flex items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <PieAny
-                  activeIndex={activeIndex !== null ? activeIndex : undefined}
-                  activeShape={renderPortfolioActiveShape}
+                <Pie
+                  shape={(props: PieSectorShapeProps) => renderPortfolioSectorShape(props, activeIndex)}
                   data={pieData}
                   cx="50%"
                   cy="50%"
@@ -355,25 +364,22 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
                   paddingAngle={3}
                   dataKey="value"
                   stroke="none"
-                  onMouseEnter={(_: any, index: number) => setActiveIndex(index)}
+                  onMouseEnter={(_data, index) => setActiveIndex(index)}
                   onMouseLeave={() => setActiveIndex(null)}
-                  onClick={(entry: any) => {
-                    const route = entry?.payload?.route || entry?.route;
+                  onClick={(entry) => {
+                    const route = (entry?.payload as AssetClassItem | undefined)?.route;
                     if (route) {
                       navigate(route);
                     }
                   }}
-                  cursor="pointer"
                 >
                   {pieData.map((entry, index) => (
                     <Cell
                       key={`donut-cell-${entry.id}-${index}`}
                       fill={entry.color}
-                      opacity={activeIndex === null || activeIndex === index ? 1 : 0.45}
-                      className="transition-opacity duration-200"
                     />
                   ))}
-                </PieAny>
+                </Pie>
                 <Tooltip content={<PortfolioDistributionTooltip viewMode={viewMode} />} />
               </PieChart>
             </ResponsiveContainer>

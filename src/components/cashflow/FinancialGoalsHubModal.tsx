@@ -129,7 +129,7 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
               Total Target
             </span>
             <div className="text-base sm:text-lg font-black text-white font-mono">
-              ₹{formatRupee(totalTarget)}
+              {formatRupee(totalTarget)}
             </div>
             <span className="text-[10px] text-slate-500 font-mono">
               {goalsWithProgress.length} Defined Goals
@@ -142,7 +142,7 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
               Total Funded
             </span>
             <div className="text-base sm:text-lg font-black text-emerald-400 font-mono">
-              ₹{formatRupee(totalProgress)}
+              {formatRupee(totalProgress)}
             </div>
             <span className="text-[10px] text-emerald-400/80 font-mono">
               {overallPercentage}% Completed
@@ -156,7 +156,7 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
               <span>From Cashflow</span>
             </span>
             <div className="text-base sm:text-lg font-black text-emerald-300 font-mono">
-              +₹{formatRupee(totalCashflow)}
+              +{formatRupee(totalCashflow)}
             </div>
             <span className="text-[10px] text-emerald-400/80 font-mono">
               Real Inflows Linked
@@ -169,7 +169,7 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
               Remaining
             </span>
             <div className="text-base sm:text-lg font-black text-slate-200 font-mono">
-              ₹{formatRupee(Math.max(0, totalTarget - totalProgress))}
+              {formatRupee(Math.max(0, totalTarget - totalProgress))}
             </div>
             <span className="text-[10px] text-slate-500 font-mono">
               To 100% Achievement
@@ -312,8 +312,8 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
                     <div className="flex items-center justify-between text-xs font-mono">
                       <div className="flex items-center gap-2">
                         <span className="text-slate-400">Total Funded:</span>
-                        <strong className="text-white">₹{formatRupee(goal.totalProgress)}</strong>
-                        <span className="text-slate-500">/ ₹{formatRupee(goal.targetAmount)}</span>
+                        <strong className="text-white">{formatRupee(goal.totalProgress)}</strong>
+                        <span className="text-slate-500">/ {formatRupee(goal.targetAmount)}</span>
                       </div>
                       <div className="font-bold text-emerald-400">
                         {goal.percentage}%
@@ -335,11 +335,11 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
                     <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-400 pt-0.5">
                       <div className="flex items-center gap-3">
                         <span>
-                          Baseline: <strong className="text-slate-300 font-mono">₹{formatRupee(goal.baselineAmount || 0)}</strong>
+                          Baseline: <strong className="text-slate-300 font-mono">{formatRupee(goal.baselineAmount || 0)}</strong>
                         </span>
                         <span>•</span>
                         <span className="text-emerald-400 font-semibold font-mono">
-                          Cashflow Contributions: +₹{formatRupee(goal.cashflowContributionsTotal)}
+                          Cashflow Contributions: +{formatRupee(goal.cashflowContributionsTotal)}
                         </span>
                       </div>
                       {goal.targetDate && (
@@ -389,7 +389,7 @@ export const FinancialGoalsHubModal: React.FC<FinancialGoalsHubModalProps> = ({
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span className="text-emerald-400 font-bold">
-                                  +₹{formatRupee(contrib.amount)}
+                                  +{formatRupee(contrib.amount)}
                                 </span>
                                 <ArrowUpRight className="w-3 h-3 text-slate-500 group-hover:text-emerald-300" />
                               </div>

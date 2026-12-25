@@ -7,15 +7,11 @@
 import React from 'react';
 import {
   CreditCard as CreditCardIcon,
-  ShieldCheck,
-  AlertTriangle,
-  Users,
   Plus,
   Layers,
-  ArrowUpRight,
   TrendingDown,
-  Sparkles,
   FileText,
+  ArrowDownLeft,
 } from 'lucide-react';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { ProgressBar } from '../ui/ProgressBar';
@@ -39,7 +35,6 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
 }) => {
   const {
     totalCreditLimit,
-    totalOutstanding,
     totalAvailableCredit,
     totalUtilization,
     totalCreditLiability,
@@ -55,39 +50,35 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
   return (
     <div
       id="credit-dashboard-hero"
-      className="rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-[#260f1b] via-[#161226] to-[#0a0d18] border border-rose-500/30 shadow-2xl relative overflow-hidden text-white"
+      className="af-hero rounded-2xl p-5 sm:p-6 relative overflow-hidden"
     >
-      {/* Background ambient glows */}
-      <div className="absolute top-0 right-0 w-80 h-80 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-
       <div className="relative z-10 space-y-5">
-        {/* Header Strip: Title, Active Cards Badge, and Action Buttons */}
+        {/* Header Strip */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-inner">
-              <CreditCardIcon className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)]">
+              <CreditCardIcon className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-rose-300 font-heading block">
-                Credit Command Center
+              <span className="text-sm font-semibold text-[var(--color-text-primary)] font-heading block">
+                Credit Cards
               </span>
-              <span className="text-[11px] text-slate-400 block">
-                {activeCardsCount} Active Cards {sharedGroupsCount > 0 && `• ${sharedGroupsCount} Shared Limit Pools`}
+              <span className="text-[11px] text-[var(--color-text-muted)] block">
+                {activeCardsCount} active cards{sharedGroupsCount > 0 ? ` · ${sharedGroupsCount} shared pools` : ''}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {onExportPdfClick && (
               <button
                 type="button"
                 id="btn-credit-export-pdf"
                 onClick={onExportPdfClick}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-cyan-300 hover:text-white border border-cyan-500/30 text-xs font-bold shadow-sm cursor-pointer font-heading transition-all"
+                className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
                 title="Export Credit Statement PDF"
               >
-                <FileText className="w-3.5 h-3.5 text-cyan-400" />
+                <FileText className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                 <span className="hidden sm:inline">Export PDF</span>
                 <span className="sm:hidden">PDF</span>
               </button>
@@ -97,9 +88,9 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
               <button
                 type="button"
                 onClick={onPayCardClick}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-bold shadow-lg shadow-rose-950/40 cursor-pointer font-heading transition-all"
+                className="af-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
               >
-                <TrendingDown className="w-4 h-4" />
+                <TrendingDown className="w-3.5 h-3.5" />
                 <span>Pay Dues</span>
               </button>
             )}
@@ -107,9 +98,9 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
             <button
               type="button"
               onClick={onManageGroupsClick}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 text-xs font-bold border border-slate-700 shadow-sm cursor-pointer font-heading transition-all"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <Layers className="w-3.5 h-3.5 text-cyan-400" />
+              <Layers className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span className="hidden sm:inline">Shared Pools</span>
               <span className="sm:hidden">Pools</span>
             </button>
@@ -117,53 +108,52 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
             <button
               type="button"
               onClick={onAddCardClick}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 shadow-sm cursor-pointer font-heading transition-all"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Add Card</span>
             </button>
           </div>
         </div>
 
-        {/* Primary Metrics Row: Total Outstanding Dues */}
+        {/* Primary Metrics Row */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center pt-1">
           <div>
-            <span className="text-[11px] font-semibold text-slate-400 block mb-1">
-              Net Outstanding Liabilities
+            <span className="text-xs font-medium text-[var(--color-text-muted)] block mb-1">
+              Net outstanding liabilities
             </span>
-            <div className="flex items-baseline gap-3">
-              <MoneyDisplay amount={totalCreditLiability} size="2xl" colorOverride="coral" />
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${utilInfo.badgeClass}`}>
-                {totalUtilization}% • {utilInfo.label}
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <MoneyDisplay amount={totalCreditLiability} size="2xl" className="text-[var(--color-negative)]" />
+              <span className={`text-xs px-2 py-0.5 rounded-md font-semibold border tabular-nums ${utilInfo.badgeClass}`}>
+                {totalUtilization}% · {utilInfo.label}
               </span>
             </div>
 
             {totalCreditBalanceRefund > 0 && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-400 font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>+ ₹{formatRupee(totalCreditBalanceRefund, { includeSymbol: false })} Refund / Credit Balance</span>
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--color-positive)] font-medium tabular-nums">
+                <ArrowDownLeft className="w-3.5 h-3.5" />
+                <span>+{formatRupee(totalCreditBalanceRefund)} refund / credit balance</span>
               </div>
             )}
           </div>
 
-          {/* Quick Portfolio Stats */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800">
-              <span className="text-[11px] text-slate-400 block">Total Credit Pool</span>
-              <span className="text-sm sm:text-base font-bold text-slate-100 tabular-nums">
+            <div className="af-card-subtle p-3 rounded-xl">
+              <span className="text-[11px] text-[var(--color-text-muted)] block">Total Credit Pool</span>
+              <span className="text-sm sm:text-base font-bold text-[var(--color-text-primary)] tabular-nums">
                 {formatRupee(totalCreditLimit)}
               </span>
-              <span className="text-[10px] text-slate-500 block truncate">
+              <span className="text-[11px] text-[var(--color-text-dim)] block truncate">
                 Deduplicated limits
               </span>
             </div>
 
-            <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-800">
-              <span className="text-[11px] text-slate-400 block">Available Limit</span>
-              <span className="text-sm sm:text-base font-bold text-emerald-400 tabular-nums">
+            <div className="af-card-subtle p-3 rounded-xl">
+              <span className="text-[11px] text-[var(--color-text-muted)] block">Available Limit</span>
+              <span className="text-sm sm:text-base font-bold text-[var(--color-positive)] tabular-nums">
                 {formatRupee(totalAvailableCredit)}
               </span>
-              <span className="text-[10px] text-emerald-500/80 block truncate">
+              <span className="text-[11px] text-[var(--color-text-dim)] block truncate">
                 Ready to spend
               </span>
             </div>
@@ -171,12 +161,12 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
         </div>
 
         {/* Portfolio Utilization Progress Bar */}
-        <div className="pt-2 border-t border-slate-800/80 space-y-2">
+        <div className="pt-3 border-t border-[var(--color-border-subtle)]">
           <ProgressBar
             value={Math.max(0, totalCreditLiability)}
             max={totalCreditLimit}
             label="Overall Utilization"
-            sublabel={`₹${formatRupee(totalAvailableCredit, { includeSymbol: false })} available`}
+            sublabel={`${formatRupee(totalAvailableCredit)} available`}
             showPercentage
             variant="dynamic"
             size="md"
@@ -185,36 +175,36 @@ export const CreditDashboardHero: React.FC<CreditDashboardHeroProps> = ({
 
         {/* Owner and Responsibility Quick Chips */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-          <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-xs">
-            <span className="text-[10px] text-slate-400 block">My Cards (Self)</span>
-            <div className="font-bold text-slate-200 mt-0.5 tabular-nums">
+          <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">My Cards (Self)</span>
+            <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 tabular-nums">
               {formatRupee(ownerSummary.self.totalOutstanding)}
             </div>
-            <span className="text-[10px] text-cyan-400 block">{ownerSummary.self.cardCount} cards</span>
+            <span className="text-[11px] text-[var(--color-accent-primary)] block">{ownerSummary.self.cardCount} cards</span>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-xs">
-            <span className="text-[10px] text-slate-400 block">Parent Cards</span>
-            <div className="font-bold text-slate-200 mt-0.5 tabular-nums">
+          <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Parent Cards</span>
+            <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 tabular-nums">
               {formatRupee(ownerSummary.parent.totalOutstanding)}
             </div>
-            <span className="text-[10px] text-amber-400 block">{ownerSummary.parent.cardCount} cards</span>
+            <span className="text-[11px] text-[var(--color-warning)] block">{ownerSummary.parent.cardCount} cards</span>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-xs">
-            <span className="text-[10px] text-slate-400 block">Cards I Pay</span>
-            <div className="font-bold text-slate-200 mt-0.5 tabular-nums">
+          <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Cards I Pay</span>
+            <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 tabular-nums">
               {formatRupee(managedSummary.iPay.totalOutstanding)}
             </div>
-            <span className="text-[10px] text-rose-300 block">{managedSummary.iPay.cardCount} cards</span>
+            <span className="text-[11px] text-[var(--color-negative)] block">{managedSummary.iPay.cardCount} cards</span>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-slate-900/50 border border-slate-800 text-xs">
-            <span className="text-[10px] text-slate-400 block">Parent Pays</span>
-            <div className="font-bold text-slate-200 mt-0.5 tabular-nums">
+          <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Parent Pays</span>
+            <div className="font-semibold text-[var(--color-text-primary)] mt-0.5 tabular-nums">
               {formatRupee(managedSummary.iDontPay.totalOutstanding)}
             </div>
-            <span className="text-[10px] text-slate-400 block">{managedSummary.iDontPay.cardCount} cards</span>
+            <span className="text-[11px] text-[var(--color-text-dim)] block">{managedSummary.iDontPay.cardCount} cards</span>
           </div>
         </div>
       </div>

@@ -144,30 +144,24 @@ export const PasscodeLockScreen: React.FC = () => {
   return (
     <div
       id="afinity-passcode-lock-screen"
-      className="fixed inset-0 z-[9999] bg-[#050811] text-slate-100 flex flex-col justify-between items-center px-4 py-8 sm:py-12 select-none overflow-y-auto antialiased"
+      className="fixed inset-0 z-[9999] bg-[var(--color-bg-base)] text-[var(--color-text-primary)] flex flex-col justify-between items-center px-4 py-8 sm:py-12 select-none overflow-y-auto antialiased"
     >
-      {/* Background Ambient Glow */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-cyan-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl" />
-      </div>
-
       {/* Top Header / Branding */}
       <div className="relative z-10 flex flex-col items-center text-center space-y-3 pt-2">
         <AfinityLogo size="md" showWordmark={true} />
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs font-semibold text-cyan-300 shadow-inner">
-          <Lock className="w-3.5 h-3.5 text-cyan-400" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs font-medium text-[var(--color-accent-primary)]">
+          <Lock className="w-3.5 h-3.5" />
           <span>Vault Locked</span>
         </div>
       </div>
 
       {/* Center PIN Display and Feedback */}
       <div className="relative z-10 flex flex-col items-center text-center my-auto py-4 max-w-sm w-full">
-        <h2 className="text-xl sm:text-2xl font-black text-white font-heading tracking-tight mb-1">
+        <h2 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] font-heading tracking-tight mb-1">
           Enter Passcode
         </h2>
-        <p className="text-xs text-slate-400 font-normal mb-6">
+        <p className="text-xs text-[var(--color-text-muted)] font-normal mb-6">
           Unlock your personal financial command center
         </p>
 
@@ -175,7 +169,7 @@ export const PasscodeLockScreen: React.FC = () => {
         <div
           className={cn(
             'flex items-center justify-center gap-4 sm:gap-5 mb-5 transition-transform duration-200',
-            isShaking && 'animate-bounce text-rose-500'
+            isShaking && 'animate-bounce text-[var(--color-negative)]'
           )}
         >
           {Array.from({ length: passcodeLength }).map((_, index) => {
@@ -186,16 +180,16 @@ export const PasscodeLockScreen: React.FC = () => {
               <div
                 key={index}
                 className={cn(
-                  'w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 transition-all duration-200 flex items-center justify-center',
+                  'w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 transition-all duration-150 flex items-center justify-center',
                   isFilled
-                    ? 'bg-gradient-to-tr from-cyan-400 to-blue-500 border-cyan-400 shadow-md shadow-cyan-500/40 scale-110'
+                    ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)] scale-105'
                     : isCurrent
-                    ? 'border-cyan-500/80 bg-slate-900/60 scale-105'
-                    : 'border-slate-700 bg-slate-900/40'
+                    ? 'border-[var(--color-accent-primary)] bg-[var(--color-bg-subtle)]'
+                    : 'border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)]'
                 )}
               >
                 {isFilled && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[var(--color-text-inverse)]" />
                 )}
               </div>
             );
@@ -205,23 +199,23 @@ export const PasscodeLockScreen: React.FC = () => {
         {/* Error / Rate Limit Feedback */}
         <div className="min-h-6 h-auto flex items-center justify-center mb-3 px-2 text-center">
           {isRateLimited ? (
-            <span className="text-xs font-bold text-amber-400 font-mono flex items-center gap-1.5 animate-pulse">
+            <span className="text-xs font-semibold text-[var(--color-warning)] tabular-nums flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>Lockout active: {lockoutRemainingSeconds}s remaining</span>
             </span>
           ) : errorMsg ? (
-            <span className="text-xs font-medium text-rose-300 flex items-center justify-center gap-1.5 leading-snug">
-              <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-rose-400" />
+            <span className="text-xs font-medium text-[var(--color-negative)] flex items-center justify-center gap-1.5 leading-snug">
+              <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{errorMsg}</span>
             </span>
           ) : (
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-[var(--color-text-muted)]">
               {passcodeLength}-digit security code
             </span>
           )}
         </div>
 
-        {/* Prominent Biometric Indicator & Action Button when Biometrics are Detected */}
+        {/* Prominent Biometric Action Button */}
         {biometricAvailable && (
           <button
             type="button"
@@ -229,60 +223,37 @@ export const PasscodeLockScreen: React.FC = () => {
             onClick={handleBiometricClick}
             disabled={isRateLimited || isSubmitting || isBiometricVerifying}
             className={cn(
-              'w-full max-w-[280px] mb-4 py-2.5 px-3 rounded-2xl border transition-all duration-300 cursor-pointer flex items-center justify-between group select-none shadow-lg relative overflow-hidden',
+              'w-full max-w-[280px] mb-4 py-2.5 px-3.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between group select-none',
               isBiometricVerifying
-                ? 'bg-cyan-950/80 border-cyan-400 text-cyan-300 ring-2 ring-cyan-500/40 animate-pulse'
-                : 'bg-slate-900/90 hover:bg-slate-800/95 border-cyan-500/50 hover:border-cyan-400 text-cyan-300 shadow-cyan-950/50 hover:shadow-cyan-500/25 active:scale-[0.98] ring-1 ring-cyan-500/20 hover:ring-cyan-400/40 animate-[pulse_2.5s_cubic-bezier(0.4,0,0.6,1)_infinite]'
+                ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)] text-[var(--color-accent-primary)]'
+                : 'bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border-[var(--color-border-default)] hover:border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
             )}
             title="Authenticate using platform biometric hardware"
           >
-            {/* Ambient subtle background glow */}
-            <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/5 via-cyan-400/10 to-transparent pointer-events-none" />
-
-            <div className="flex items-center gap-2.5 text-left relative z-10">
-              <div className="relative">
-                {/* Soft ambient glowing pulse halo */}
-                <span className="absolute -inset-1 rounded-2xl bg-cyan-400/25 blur-md animate-pulse pointer-events-none" />
-
-                <div
-                  className={cn(
-                    'relative p-2 rounded-xl border transition-all duration-300 shadow-[0_0_14px_rgba(6,182,212,0.35)]',
-                    isBiometricVerifying
-                      ? 'bg-cyan-500/25 border-cyan-300 text-cyan-200 animate-bounce shadow-[0_0_20px_rgba(6,182,212,0.6)]'
-                      : 'bg-cyan-950/90 border-cyan-600/70 text-cyan-300 group-hover:border-cyan-400 group-hover:text-cyan-100 group-hover:scale-105 group-hover:shadow-[0_0_18px_rgba(6,182,212,0.5)]'
-                  )}
-                >
-                  <Fingerprint className="w-5 h-5 animate-[pulse_2s_ease-in-out_infinite] drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]" />
-                </div>
+            <div className="flex items-center gap-2.5 text-left">
+              <div className="p-2 rounded-lg bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] text-[var(--color-accent-primary)]">
+                <Fingerprint className="w-5 h-5" />
               </div>
               <div>
-                <div className="text-xs font-bold text-white font-heading flex items-center gap-1.5">
-                  <span>
-                    {isBiometricVerifying ? 'Scanning Biometrics...' : 'Use Biometrics'}
-                  </span>
+                <div className="text-xs font-semibold text-[var(--color-text-primary)] font-heading">
+                  {isBiometricVerifying ? 'Scanning Biometrics...' : 'Use Biometrics'}
                 </div>
-                <p className="text-[10px] text-slate-400">
-                  Touch ID • Face ID • Windows Hello
+                <p className="text-[11px] text-[var(--color-text-muted)]">
+                  Touch ID · Face ID · Windows Hello
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center relative z-10">
-              <span
-                className={cn(
-                  'text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border tracking-wide flex items-center gap-1.5 transition-colors',
-                  isBiometricVerifying
-                    ? 'bg-cyan-950 text-cyan-300 border-cyan-500 animate-pulse'
-                    : 'bg-emerald-950/90 text-emerald-300 border-emerald-700/70 shadow-xs'
-                )}
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                </span>
-                {isBiometricVerifying ? 'Scanning' : 'Detected'}
-              </span>
-            </div>
+            <span
+              className={cn(
+                'text-[10px] font-semibold px-2 py-0.5 rounded-md border',
+                isBiometricVerifying
+                  ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border-[var(--color-info-border)]'
+                  : 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
+              )}
+            >
+              {isBiometricVerifying ? 'Scanning' : 'Ready'}
+            </span>
           </button>
         )}
 

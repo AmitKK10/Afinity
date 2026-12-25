@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import {
   PieChart as PieChartIcon,
   TrendingUp,
@@ -142,14 +143,16 @@ export const AnalysisPage: React.FC = () => {
       />
 
       {/* 4. Valuation Trajectory & Historical Net-Worth Trend Chart */}
-      <NetWorthComparisonChart
-        snapshots={snapshots}
-        currentNetWorth={netWorth}
-        currentAssets={totalAssets}
-        currentLiabilities={totalLiabilities}
-        selectedPeriod={selectedPeriod}
-        onSelectPeriod={setSelectedPeriod}
-      />
+      <ErrorBoundary compact fallbackTitle="Net worth comparison chart unavailable">
+        <NetWorthComparisonChart
+          snapshots={snapshots}
+          currentNetWorth={netWorth}
+          currentAssets={totalAssets}
+          currentLiabilities={totalLiabilities}
+          selectedPeriod={selectedPeriod}
+          onSelectPeriod={setSelectedPeriod}
+        />
+      </ErrorBoundary>
 
       {/* 4. Why Did Net Worth Change? Granular Contribution Breakdown */}
       <ChangeBreakdownCard comparison={activeComparison} />

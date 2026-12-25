@@ -5,9 +5,12 @@
 
 import { ExportedBackupData } from '../types';
 
+const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
 /**
  * Escapes a field for safe CSV output.
- * Handles strings containing commas, quotes, line breaks, null/undefined, and objects.
+ * Handles strings containing commas, quotes, line breaks, formula prefixes, null/undefined, and objects.
+ * Numeric and boolean values are preserved verbatim so spreadsheet calculations remain intact.
  */
 export function escapeCsvField(val: unknown): string {
   if (val === null || val === undefined) {
@@ -21,15 +24,17 @@ export function escapeCsvField(val: unknown): string {
   if (typeof val === 'object') {
     try {
       const json = JSON.stringify(val);
-      return `"${json.replace(/"/g, '""')}"`;
+      const safeJson = CSV_FORMULA_PREFIX_RE.test(json) ? `'${json}` : json;
+      return `"${safeJson.replace(/"/g, '""')}"`;
     } catch {
       return '""';
     }
   }
 
   const str = String(val);
+  const safeStr = CSV_FORMULA_PREFIX_RE.test(str) ? `'${str}` : str;
   // Always wrap strings in double quotes, escaping internal double quotes
-  return `"${str.replace(/"/g, '""')}"`;
+  return `"${safeStr.replace(/"/g, '""')}"`;
 }
 
 /**

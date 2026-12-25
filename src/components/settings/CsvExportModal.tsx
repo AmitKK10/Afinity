@@ -46,7 +46,7 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
     let isMounted = true;
     setIsPreparing(true);
 
-    exportBackup()
+    exportBackup({ recordAudit: false })
       .then((data) => {
         if (!isMounted) return;
         const { datasets } = generateRepositoryCsvs(data);

@@ -8,7 +8,7 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui", "window-controls-overlay"],
   "background_color": "#080c16",
-  "theme_color": "#0a0f1e",
+  "theme_color": "#080c16",
   "orientation": "portrait-primary",
   "categories": ["finance", "productivity", "utilities"],
   "lang": "en-US",
@@ -16,16 +16,34 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "192x192 256x256 384x384 512x512 any",
-      "type": "image/svg+xml",
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon.svg",
-      "sizes": "192x192 256x256 384x384 512x512 any",
-      "type": "image/svg+xml",
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -33,12 +51,25 @@
       "name": "Quick Financial Update",
       "short_name": "Quick Update",
       "description": "Record cash flow, update account balance, or log transfer",
-      "url": "/?action=quick_update",
+      "url": "/#/?action=quick_update",
       "icons": [
         {
-          "src": "/icon.svg",
+          "src": "/pwa-192x192.png",
           "sizes": "192x192",
-          "type": "image/svg+xml"
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Cashflow Ledger",
+      "short_name": "Cashflow",
+      "description": "Track income, expenses, budgets, and money movement",
+      "url": "/#/cashflow",
+      "icons": [
+        {
+          "src": "/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
@@ -46,12 +77,12 @@
       "name": "Accounts & Cash",
       "short_name": "Accounts",
       "description": "View bank accounts, fixed deposits & physical cash vaults",
-      "url": "/accounts",
+      "url": "/#/accounts",
       "icons": [
         {
-          "src": "/icon.svg",
+          "src": "/pwa-192x192.png",
           "sizes": "192x192",
-          "type": "image/svg+xml"
+          "type": "image/png"
         }
       ]
     },
@@ -59,12 +90,12 @@
       "name": "Investment Portfolio",
       "short_name": "Investments",
       "description": "Track stocks, mutual funds, gold & IPO bids",
-      "url": "/investments",
+      "url": "/#/investments",
       "icons": [
         {
-          "src": "/icon.svg",
+          "src": "/pwa-192x192.png",
           "sizes": "192x192",
-          "type": "image/svg+xml"
+          "type": "image/png"
         }
       ]
     },
@@ -72,12 +103,12 @@
       "name": "Credit Cards & Limits",
       "short_name": "Credit Cards",
       "description": "Monitor credit card dues, billing dates & shared limits",
-      "url": "/credit",
+      "url": "/#/credit",
       "icons": [
         {
-          "src": "/icon.svg",
+          "src": "/pwa-192x192.png",
           "sizes": "192x192",
-          "type": "image/svg+xml"
+          "type": "image/png"
         }
       ]
     }

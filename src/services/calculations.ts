@@ -989,7 +989,6 @@ export interface CardBillingCycleInfo {
   currentCycleStart?: string; // YYYY-MM-DD
   currentCycleEnd?: string; // YYYY-MM-DD
   currentDueDate?: string; // YYYY-MM-DD
-  nextDueDate?: string; // backwards compatibility alias for currentDueDate
   daysUntilStatement: number;
   daysUntilDue: number;
   isOverdue: boolean;

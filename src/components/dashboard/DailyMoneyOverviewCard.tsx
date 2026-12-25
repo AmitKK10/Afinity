@@ -88,11 +88,11 @@ export const DailyMoneyOverviewCard: React.FC<DailyMoneyOverviewCardProps> = ({
           This month you have a{' '}
           <strong className={isSurplus ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
             {isSurplus ? 'positive net cashflow of ' : 'net cashflow deficit of '}
-            ₹{formatRupee(Math.abs(currentMonthNetCashflow))}
+            {formatRupee(Math.abs(currentMonthNetCashflow))}
           </strong>
           {currentMonthInvestments > 0 && (
             <>
-              , deployed <strong className="text-indigo-300 font-bold">₹{formatRupee(currentMonthInvestments)}</strong> into investments
+              , deployed <strong className="text-indigo-300 font-bold">{formatRupee(currentMonthInvestments)}</strong> into investments
             </>
           )}
           {overBudgetCount > 0 ? (
@@ -103,7 +103,7 @@ export const DailyMoneyOverviewCard: React.FC<DailyMoneyOverviewCardProps> = ({
             <>, all active budgets are on track</>
           )}
           {upcoming7DaysAmount > 0 ? (
-            <>, and <strong className="text-cyan-300 font-bold">₹{formatRupee(upcoming7DaysAmount)}</strong> in dues/commitments are coming up in the next 7 days.</>
+            <>, and <strong className="text-cyan-300 font-bold">{formatRupee(upcoming7DaysAmount)}</strong> in dues/commitments are coming up in the next 7 days.</>
           ) : (
             <>, and no dues are coming up in the next 7 days.</>
           )}
@@ -127,7 +127,7 @@ export const DailyMoneyOverviewCard: React.FC<DailyMoneyOverviewCardProps> = ({
                 isSurplus ? 'text-emerald-400' : 'text-rose-400'
               )}
             >
-              {isSurplus ? '+' : '−'}₹{formatRupee(Math.abs(currentMonthNetCashflow))}
+              {isSurplus ? '+' : '−'}{formatRupee(Math.abs(currentMonthNetCashflow))}
             </div>
             <span className="text-[9.5px] text-slate-500 mt-0.5">
               {isSurplus ? 'Operating surplus' : 'Operating deficit'}
@@ -141,7 +141,7 @@ export const DailyMoneyOverviewCard: React.FC<DailyMoneyOverviewCardProps> = ({
               <span>Capital Invested</span>
             </span>
             <div className="text-sm sm:text-base font-extrabold text-indigo-300 mt-1 truncate">
-              ₹{formatRupee(currentMonthInvestments)}
+              {formatRupee(currentMonthInvestments)}
             </div>
             <span className="text-[9.5px] text-slate-500 mt-0.5">
               Deployed this month
@@ -182,7 +182,7 @@ export const DailyMoneyOverviewCard: React.FC<DailyMoneyOverviewCardProps> = ({
               <span>Upcoming Due</span>
             </span>
             <div className="text-sm sm:text-base font-extrabold text-cyan-300 mt-1 truncate">
-              ₹{formatRupee(upcomingObligationsAmount)}
+              {formatRupee(upcomingObligationsAmount)}
             </div>
             <span className="text-[9.5px] text-slate-500 mt-0.5">
               Next 30 days commitments

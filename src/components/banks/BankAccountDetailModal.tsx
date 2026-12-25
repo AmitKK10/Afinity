@@ -166,7 +166,7 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
         notes: logNotes.trim() || undefined,
       });
 
-      setLogSuccessMessage(`Average balance record of ₹${formatRupee(amountNum)} logged successfully.`);
+      setLogSuccessMessage(`Average balance record of ${formatRupee(amountNum)} logged successfully.`);
       setTimeout(() => {
         setLogSuccessMessage(null);
         setActiveTab('overview');
@@ -381,11 +381,11 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
 
                     <div className="mt-1 flex items-baseline gap-2">
                       <span className="text-xl font-bold font-mono text-white">
-                        ₹{formatRupee(avgStatus.actualAmount)}
+                        {formatRupee(avgStatus.actualAmount)}
                       </span>
                       {avgStatus.monitoringEnabled && avgStatus.requiredAmount > 0 && (
                         <span className="text-xs text-slate-400">
-                          / Req. ₹{formatRupee(avgStatus.requiredAmount)}
+                          / Req. {formatRupee(avgStatus.requiredAmount)}
                         </span>
                       )}
                     </div>
@@ -421,8 +421,8 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
                         Average balance appears below your configured requirement
                       </h4>
                       <p className="text-xs text-amber-200/90 mt-1 leading-relaxed">
-                        Your recorded average balance of <strong className="text-white">₹{formatRupee(avgStatus.actualAmount)}</strong> is{' '}
-                        <strong className="text-amber-300">₹{formatRupee(avgStatus.deficit)}</strong> below your configured {avgStatus.period.toUpperCase()} requirement of <strong className="text-white">₹{formatRupee(avgStatus.requiredAmount)}</strong>.
+                        Your recorded average balance of <strong className="text-white">{formatRupee(avgStatus.actualAmount)}</strong> is{' '}
+                        <strong className="text-amber-300">{formatRupee(avgStatus.deficit)}</strong> below your configured {avgStatus.period.toUpperCase()} requirement of <strong className="text-white">{formatRupee(avgStatus.requiredAmount)}</strong>.
                       </p>
                       <div className="mt-2.5 p-2 rounded-xl bg-amber-950/60 border border-amber-800/50 text-[11px] text-amber-300/80 flex items-start gap-1.5">
                         <Info className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
@@ -589,7 +589,7 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
                           Auto-Calculated Time-Weighted Average
                         </span>
                         <span className="font-mono text-white font-bold">
-                          ₹{formatRupee(calculationPreview.averageBalance)}
+                          {formatRupee(calculationPreview.averageBalance)}
                         </span>
                       </div>
                       <p className="text-[11px] text-blue-300/80">
@@ -729,11 +729,11 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
 
                         <div className="text-right">
                           <span className="text-sm font-mono font-bold text-white block">
-                            ₹{formatRupee(rec.amount)}
+                            {formatRupee(rec.amount)}
                           </span>
                           {reqAmt > 0 && (
                             <span className="text-[10px] text-slate-500 block">
-                              Req: ₹{formatRupee(reqAmt)}
+                              Req: {formatRupee(reqAmt)}
                             </span>
                           )}
                         </div>

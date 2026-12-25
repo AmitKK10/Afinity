@@ -354,7 +354,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                 <PieChart className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="text-xl sm:text-2xl font-black font-mono text-white">
-                ₹{formatRupee(aggregateMetrics.totalBudget)}
+                {formatRupee(aggregateMetrics.totalBudget)}
               </div>
               <div className="text-[11px] text-slate-400 mt-1 font-mono">
                 {budgetResults.length} active category budgets
@@ -368,12 +368,12 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                 <TrendingDown className="w-4 h-4 text-rose-400" />
               </div>
               <div className="text-xl sm:text-2xl font-black font-mono text-rose-400">
-                ₹{formatRupee(aggregateMetrics.totalNetActual)}
+                {formatRupee(aggregateMetrics.totalNetActual)}
               </div>
               <div className="text-[11px] text-slate-400 mt-1 font-mono">
                 {aggregateMetrics.totalRefunds > 0 && (
                   <span className="text-teal-400 mr-1.5">
-                    (₹{formatRupee(aggregateMetrics.totalRefunds)} refunds)
+                    ({formatRupee(aggregateMetrics.totalRefunds)} refunds)
                   </span>
                 )}
                 <span>Utilization: {aggregateMetrics.overallUtilization}%</span>
@@ -397,8 +397,8 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                 )}
               >
                 {aggregateMetrics.totalRemaining >= 0
-                  ? `₹${formatRupee(aggregateMetrics.totalRemaining)}`
-                  : `−₹${formatRupee(Math.abs(aggregateMetrics.totalRemaining))}`}
+                  ? `${formatRupee(aggregateMetrics.totalRemaining)}`
+                  : `−${formatRupee(Math.abs(aggregateMetrics.totalRemaining))}`}
               </div>
               <div className="text-[11px] text-slate-400 mt-1 font-mono flex items-center gap-1.5">
                 {aggregateMetrics.overBudgetCount > 0 ? (
@@ -582,16 +582,16 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
-                              <span>Limit: ₹{formatRupee(res.limitAmount)}</span>
+                              <span>Limit: {formatRupee(res.limitAmount)}</span>
                               <span>•</span>
                               <span>
                                 {res.remainingAmount >= 0 ? (
                                   <span className="text-emerald-400">
-                                    ₹{formatRupee(res.remainingAmount)} remaining
+                                    {formatRupee(res.remainingAmount)} remaining
                                   </span>
                                 ) : (
                                   <span className="text-rose-400 font-bold">
-                                    ₹{formatRupee(Math.abs(res.remainingAmount))} over
+                                    {formatRupee(Math.abs(res.remainingAmount))} over
                                   </span>
                                 )}
                               </span>
@@ -608,7 +608,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                 res.isOverBudget ? "text-rose-400" : "text-white"
                               )}
                             >
-                              ₹{formatRupee(res.netActual)}
+                              {formatRupee(res.netActual)}
                             </div>
                             <div className="text-[10.5px] text-slate-400 font-mono">
                               {res.utilizationPercentage}% spent
@@ -684,22 +684,22 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                         {sub.subcategoryName}
                                       </span>
                                       <span className="text-white font-bold">
-                                        ₹{formatRupee(sub.actualAmount)}
+                                        {formatRupee(sub.actualAmount)}
                                       </span>
                                     </div>
                                     {sub.limitAmount !== undefined && sub.limitAmount > 0 && (
                                       <div className="flex items-center justify-between text-[10px] text-slate-400">
                                         <span>
-                                          Limit: ₹{formatRupee(sub.limitAmount)} ({sub.utilizationPercentage}%)
+                                          Limit: {formatRupee(sub.limitAmount)} ({sub.utilizationPercentage}%)
                                         </span>
                                         <span>
                                           {sub.remainingAmount !== undefined && sub.remainingAmount >= 0 ? (
                                             <span className="text-emerald-400">
-                                              ₹{formatRupee(sub.remainingAmount)} left
+                                              {formatRupee(sub.remainingAmount)} left
                                             </span>
                                           ) : (
                                             <span className="text-rose-400">
-                                              ₹{formatRupee(Math.abs(sub.remainingAmount || 0))} over
+                                              {formatRupee(Math.abs(sub.remainingAmount || 0))} over
                                             </span>
                                           )}
                                         </span>
@@ -724,7 +724,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                   <span>Credit Cards</span>
                                 </div>
                                 <div className="text-white font-bold mt-0.5">
-                                  ₹{formatRupee(res.paymentSourceBreakdown.creditCard)}
+                                  {formatRupee(res.paymentSourceBreakdown.creditCard)}
                                 </div>
                               </div>
                               <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
@@ -733,7 +733,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                   <span>Bank Accounts</span>
                                 </div>
                                 <div className="text-white font-bold mt-0.5">
-                                  ₹{formatRupee(res.paymentSourceBreakdown.bank)}
+                                  {formatRupee(res.paymentSourceBreakdown.bank)}
                                 </div>
                               </div>
                               <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
@@ -742,7 +742,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                   <span>Cash Vaults</span>
                                 </div>
                                 <div className="text-white font-bold mt-0.5">
-                                  ₹{formatRupee(res.paymentSourceBreakdown.cash)}
+                                  {formatRupee(res.paymentSourceBreakdown.cash)}
                                 </div>
                               </div>
                               <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
@@ -751,7 +751,7 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                   <span>Wallets</span>
                                 </div>
                                 <div className="text-white font-bold mt-0.5">
-                                  ₹{formatRupee(res.paymentSourceBreakdown.wallet)}
+                                  {formatRupee(res.paymentSourceBreakdown.wallet)}
                                 </div>
                               </div>
                             </div>
@@ -767,14 +767,14 @@ export const BudgetCommandCenterModal: React.FC<BudgetCommandCenterModalProps> =
                                     Upcoming Scheduled Expenses:
                                   </span>{' '}
                                   <span className="text-amber-300 font-bold">
-                                    ₹{formatRupee(res.upcomingScheduled)}
+                                    {formatRupee(res.upcomingScheduled)}
                                   </span>
                                 </div>
                               </div>
                               <div className="text-slate-400 text-[11px]">
                                 Projected Total (Actual + Upcoming):{' '}
                                 <strong className="text-white font-bold">
-                                  ₹{formatRupee(res.projectedSpending)}
+                                  {formatRupee(res.projectedSpending)}
                                 </strong>
                               </div>
                             </div>

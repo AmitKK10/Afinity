@@ -46,28 +46,28 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   const sizeClasses = {
     sm: 'h-1.5',
-    md: 'h-2.5',
-    lg: 'h-3.5',
+    md: 'h-2',
+    lg: 'h-3',
   };
 
   return (
     <div id={id} className={cn('w-full flex flex-col gap-1.5', className)}>
       {(label || sublabel || showPercentage) && (
         <div className="flex items-center justify-between text-xs font-medium">
-          <span className="text-slate-300">{label}</span>
+          <span className="text-[var(--color-text-secondary)]">{label}</span>
           <div className="flex items-center gap-2">
-            {sublabel && <span className="text-slate-400">{sublabel}</span>}
+            {sublabel && <span className="text-[var(--color-text-muted)]">{sublabel}</span>}
             {showPercentage && (
-              <span className="text-slate-200 font-semibold tabular-nums">
+              <span className="text-[var(--color-text-primary)] font-semibold tabular-nums">
                 {percentage.toFixed(1)}%
               </span>
             )}
           </div>
         </div>
       )}
-      <div className={cn('w-full bg-slate-800/80 rounded-full overflow-hidden p-0.5 border border-slate-700/40', sizeClasses[size])}>
+      <div className={cn('w-full bg-[var(--color-bg-pill)] rounded-full overflow-hidden', sizeClasses[size])}>
         <div
-          className={cn('h-full rounded-full bg-gradient-to-r transition-all duration-700 ease-out', getTrackColor())}
+          className={cn('h-full rounded-full bg-gradient-to-r transition-all duration-500 ease-out', getTrackColor())}
           style={{ width: `${percentage}%` }}
         />
       </div>

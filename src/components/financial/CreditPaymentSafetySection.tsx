@@ -208,9 +208,9 @@ export const CreditPaymentSafetySection: React.FC<CreditPaymentSafetySectionProp
                     <div className="flex items-center gap-2">
                       {isShort ? (
                         <div className="flex flex-col items-end gap-1">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                            <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                            🔴 Insufficient Balance
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[var(--color-negative-soft)] text-[var(--color-negative)] border border-[var(--color-negative-border)]">
+                            <span className="w-2 h-2 rounded-full bg-[var(--color-negative)]" aria-hidden="true" />
+                            Insufficient Balance
                           </span>
                           <span className="text-[10px] text-rose-400 font-mono font-semibold">
                             Shortfall: {formatRupee(item.shortfall)}

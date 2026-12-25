@@ -294,7 +294,14 @@ export const CreditHistoricalUtilization: React.FC<CreditHistoricalUtilizationPr
       const data: TrendPoint = payload[0].payload;
       const pointInfo = getCreditUtilizationInfo(data.utilization);
       return (
-        <div className="p-2.5 rounded-xl bg-slate-900/95 border border-slate-700/90 shadow-2xl backdrop-blur-md text-xs space-y-1 z-30">
+        <div
+          className="p-2.5 rounded-xl border shadow-xl text-xs space-y-1 z-30"
+          style={{
+            backgroundColor: 'var(--chart-tooltip-bg)',
+            borderColor: 'var(--chart-tooltip-border)',
+            color: 'var(--chart-tooltip-text)',
+          }}
+        >
           <div className="font-bold text-slate-200 font-heading text-[11px]">
             {data.fullLabel}
           </div>
@@ -466,13 +473,13 @@ export const CreditHistoricalUtilization: React.FC<CreditHistoricalUtilizationPr
 
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="#1e293b"
+                  stroke="var(--chart-grid)"
                   vertical={false}
                 />
 
                 <XAxis
                   dataKey="shortLabel"
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={{ stroke: '#334155' }}
@@ -481,7 +488,7 @@ export const CreditHistoricalUtilization: React.FC<CreditHistoricalUtilizationPr
                 />
 
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={false}
@@ -538,13 +545,13 @@ export const CreditHistoricalUtilization: React.FC<CreditHistoricalUtilizationPr
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="#1e293b"
+                  stroke="var(--chart-grid)"
                   vertical={false}
                 />
 
                 <XAxis
                   dataKey="shortLabel"
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={{ stroke: '#334155' }}
@@ -553,7 +560,7 @@ export const CreditHistoricalUtilization: React.FC<CreditHistoricalUtilizationPr
                 />
 
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={10}
                   tickLine={false}
                   axisLine={false}

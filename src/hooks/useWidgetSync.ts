@@ -26,7 +26,6 @@ export function useWidgetSync() {
     bankPosition,
     sipSafetyReport,
   } = useFinancialData();
-  const isSampleDataActive = (useFinancialData() as any).isSampleDataActive ?? false;
 
   const [settings, setSettings] = useState<WidgetSyncSettings>(() =>
     capacitorWidgetBridge.getSettings()
@@ -56,7 +55,7 @@ export function useWidgetSync() {
         creditPosition,
         bankPosition,
         sipSafetyReport,
-        isDemoData: isSampleDataActive ?? false,
+        isDemoData: false,
         settings: customSettings || settings,
       });
     },
@@ -71,7 +70,6 @@ export function useWidgetSync() {
       creditPosition,
       bankPosition,
       sipSafetyReport,
-      isSampleDataActive,
       settings,
     ]
   );

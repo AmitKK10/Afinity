@@ -440,7 +440,7 @@ export const AnalysisDrillDownExplorer: React.FC<AnalysisDrillDownExplorerProps>
           amount: amt,
           outstanding: amt,
           dueDate: payable.dueDate,
-          notes: payable.notes || payable.description,
+          notes: payable.notes || payable.reason,
           categoryPct,
           netWorthPct,
         };
@@ -480,7 +480,7 @@ export const AnalysisDrillDownExplorer: React.FC<AnalysisDrillDownExplorerProps>
           partyName: rec.personName || 'Contact',
           amount: amt,
           dueDate: rec.dueDate,
-          notes: rec.notes || rec.description,
+          notes: rec.notes || rec.reason,
           categoryPct,
           netWorthPct,
         };

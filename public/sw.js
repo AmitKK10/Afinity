@@ -1,99 +1,162 @@
 /**
  * Afinity PWA Service Worker
- * Provides offline caching, lightning-fast asset loading, and full PWA installability.
+ * Provides safe offline shell caching, message-driven updates, and strict cache scoping.
+ * Never touches IndexedDB or localStorage, and never caches API/backup/attachment responses.
  */
 
-const CACHE_NAME = 'afinity-vault-v2';
+const CACHE_PREFIX = 'afinity-vault-';
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icon.svg',
   '/logo.svg',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/pwa-maskable-192x192.png',
+  '/pwa-maskable-512x512.png',
+  '/apple-touch-icon.png',
 ];
 
-// Install event - precache core app shell
+function isCacheableResponse(request, response) {
+  if (!response || response.status !== 200 || response.type !== 'basic') {
+    return false;
+  }
+
+  const cacheControl = (response.headers.get('cache-control') || '').toLowerCase();
+  if (cacheControl.includes('no-store') || cacheControl.includes('private')) {
+    return false;
+  }
+
+  const contentDisposition = (response.headers.get('content-disposition') || '').toLowerCase();
+  if (contentDisposition.includes('attachment')) {
+    return false;
+  }
+
+  // Never cache backup, export, or API endpoints
+  const urlPath = new URL(request.url).pathname.toLowerCase();
+  if (
+    urlPath.startsWith('/api/') ||
+    urlPath.includes('backup') ||
+    urlPath.includes('export')
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+// Install event - precache core app shell without interrupting active sessions
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn('[SW] Pre-cache warning:', err);
-      });
-    }).then(() => self.skipWaiting())
+      return Promise.allSettled(
+        PRECACHE_ASSETS.map((url) =>
+          cache.add(url).catch((err) => {
+            console.warn('[SW] Pre-cache skipped:', url, err);
+          })
+        )
+      );
+    })
   );
 });
 
-// Activate event - clean old caches and claim clients
+// Message-driven activation so active edits/restores are never interrupted
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+// Activate event - clean only older Afinity caches and claim clients
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name !== CACHE_NAME)
+          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     }).then(() => self.clients.claim())
   );
 });
 
-// Fetch event - network-first with cache fallback for HTML, cache-first with network revalidation for static assets
+// Fetch event - network-first with cache fallback for HTML, safe stale-while-revalidate for static assets
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Skip non-GET requests, API routes, and browser-extension / non-http URLs
-  if (
-    request.method !== 'GET' ||
-    !request.url.startsWith('http') ||
-    new URL(request.url).pathname.startsWith('/api/')
-  ) {
+  // Skip non-GET requests, API routes, cross-origin, and non-http URLs
+  if (request.method !== 'GET' || !request.url.startsWith('http')) {
+    return;
+  }
+
+  const requestUrl = new URL(request.url);
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/api/')) {
     return;
   }
 
   // Handle SPA navigation requests
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(CACHE_NAME);
-        const cachedResponse = await cache.match('/index.html') || await cache.match('/');
-        return cachedResponse || new Response('Offline', { status: 503, statusText: 'Offline' });
-      })
+      fetch(request)
+        .then((networkResponse) => {
+          if (isCacheableResponse(request, networkResponse)) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          const cachedResponse = (await cache.match('/index.html')) || (await cache.match('/'));
+          return (
+            cachedResponse ||
+            new Response('Offline — please reconnect to load Afinity.', {
+              status: 503,
+              statusText: 'Offline',
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            })
+          );
+        })
     );
     return;
   }
 
-  // Static assets (fonts, icons, stylesheets, scripts)
+  // Static same-origin assets
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
-        // Return cached immediately and refresh in background (stale-while-revalidate)
-        fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-          }
-        }).catch(() => {/* Ignore offline background fetch failure */});
+        // Refresh cache safely in the background
+        fetch(request)
+          .then((networkResponse) => {
+            if (isCacheableResponse(request, networkResponse)) {
+              const responseToCache = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache)).catch(() => {});
+            }
+          })
+          .catch(() => {
+            /* Ignore offline background fetch failure */
+          });
 
         return cachedResponse;
       }
 
-      // If not in cache, fetch from network and cache
-      return fetch(request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+      // If not cached, fetch from network and cache only if safe
+      return fetch(request)
+        .then((networkResponse) => {
+          if (isCacheableResponse(request, networkResponse)) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache)).catch(() => {});
+          }
           return networkResponse;
-        }
-
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(request, responseToCache);
+        })
+        .catch(() => {
+          if (request.destination === 'image') {
+            return caches.match('/icon.svg');
+          }
+          return new Response(null, { status: 503, statusText: 'Offline' });
         });
-
-        return networkResponse;
-      }).catch(() => {
-        // Fallback for images / icons
-        if (request.destination === 'image') {
-          return caches.match('/icon.svg');
-        }
-        return new Response(null, { status: 404, statusText: 'Not Found' });
-      });
     })
   );
 });

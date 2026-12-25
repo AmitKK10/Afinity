@@ -6,9 +6,7 @@ import {
   XCircle,
   RefreshCw,
   Download,
-  Clock,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 import { IntegrityReportSummary } from '../../types';
 import { cn } from '../../utils/cn';
@@ -35,28 +33,24 @@ export const IntegrityHero: React.FC<IntegrityHeroProps> = ({
     <div
       id="afinity-integrity-hero"
       className={cn(
-        'relative rounded-3xl p-5 sm:p-6 lg:p-7 bg-gradient-to-br from-[#0c1322] via-[#09101d] to-[#060a14] border border-cyan-500/25 shadow-2xl overflow-hidden',
+        'af-hero relative rounded-2xl p-5 sm:p-6 lg:p-7 overflow-hidden',
         className
       )}
     >
-      {/* Background glow effects */}
-      <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-64 h-64 rounded-full bg-emerald-500/5 blur-3xl pointer-events-none" />
-
       {/* Top Header Row */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800/80">
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-border-subtle)]">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
-            <span className="uppercase tracking-wider">Financial Reconciliation Center</span>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span className="text-slate-400">Read-Only Diagnostic</span>
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-accent-primary)] mb-1">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Reconciliation Center</span>
+            <span aria-hidden="true" className="text-[var(--color-text-dim)]">·</span>
+            <span className="text-[var(--color-text-muted)]">Read-only diagnostic</span>
           </div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white font-heading tracking-tight">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
             Financial Data Integrity
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Internal parity, source references &amp; mathematical reconciliation across all 13 subsystems
+          <p className="text-xs sm:text-sm text-[var(--color-text-muted)] mt-0.5">
+            Parity, source references, and reconciliation checks across all 13 subsystems
           </p>
         </div>
 
@@ -66,20 +60,18 @@ export const IntegrityHero: React.FC<IntegrityHeroProps> = ({
             type="button"
             onClick={onRunReconciliation}
             disabled={isScanning}
-            className={cn(
-              'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-mono font-bold text-cyan-300 hover:text-white transition-all cursor-pointer active:scale-95 disabled:opacity-50'
-            )}
+            className="af-btn-primary inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap disabled:opacity-50"
           >
-            <RefreshCw className={cn('w-3.5 h-3.5', isScanning && 'animate-spin text-cyan-400')} />
-            <span>{isScanning ? 'Auditing Subsystems...' : 'Run Full Reconciliation'}</span>
+            <RefreshCw className={cn('w-3.5 h-3.5', isScanning && 'animate-spin')} />
+            <span>{isScanning ? 'Auditing...' : 'Run Full Reconciliation'}</span>
           </button>
 
           <button
             type="button"
             onClick={onExportReport}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer active:scale-95"
+            className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-cyan-400" />
+            <Download className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
             <span>Export Report</span>
           </button>
         </div>
@@ -87,95 +79,91 @@ export const IntegrityHero: React.FC<IntegrityHeroProps> = ({
 
       {/* 4 Status Counters Grid */}
       <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 my-5">
-        {/* Counter 1: Passed */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/50 border border-slate-800/80 hover:border-emerald-500/30 transition-all">
-          <div className="text-[11px] font-mono text-emerald-400 flex items-center justify-between">
+        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
+          <div className="text-[11px] font-medium text-[var(--color-positive)] flex items-center justify-between">
             <span>Passed Checks</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <CheckCircle2 className="w-3.5 h-3.5" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-emerald-400 font-heading mt-1">
+          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-positive)] font-heading tabular-nums mt-1">
             {report.passedCount}
           </div>
-          <div className="text-[10px] sm:text-xs text-slate-400 mt-1 font-mono">
+          <div className="text-[11px] text-[var(--color-text-dim)] mt-1 tabular-nums">
             {Math.round((report.passedCount / Math.max(1, report.totalChecks)) * 100)}% verified consistent
           </div>
         </div>
 
-        {/* Counter 2: Warnings */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/50 border border-slate-800/80 hover:border-amber-500/30 transition-all">
-          <div className="text-[11px] font-mono text-amber-400 flex items-center justify-between">
+        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
+          <div className="text-[11px] font-medium text-[var(--color-warning)] flex items-center justify-between">
             <span>Warnings</span>
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+            <AlertTriangle className="w-3.5 h-3.5" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-amber-400 font-heading mt-1">
+          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-warning)] font-heading tabular-nums mt-1">
             {report.warningCount}
           </div>
-          <div className="text-[10px] sm:text-xs text-slate-400 mt-1 font-mono">
-            Minor deviations / orphaned keys
+          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
+            Minor deviations / orphan keys
           </div>
         </div>
 
-        {/* Counter 3: Errors */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/50 border border-slate-800/80 hover:border-rose-500/30 transition-all">
-          <div className="text-[11px] font-mono text-rose-400 flex items-center justify-between">
+        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
+          <div className="text-[11px] font-medium text-[var(--color-negative)] flex items-center justify-between">
             <span>Errors</span>
-            <XCircle className="w-3.5 h-3.5 text-rose-400" />
+            <XCircle className="w-3.5 h-3.5" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-rose-400 font-heading mt-1">
+          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-negative)] font-heading tabular-nums mt-1">
             {report.errorCount}
           </div>
-          <div className="text-[10px] sm:text-xs text-slate-400 mt-1 font-mono">
+          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
             Math / reference mismatches
           </div>
         </div>
 
-        {/* Counter 4: Critical */}
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/50 border border-slate-800/80 hover:border-cyan-500/30 transition-all">
-          <div className="text-[11px] font-mono text-slate-300 flex items-center justify-between">
-            <span>Critical Severity</span>
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
+          <div className="text-[11px] font-medium text-[var(--color-text-secondary)] flex items-center justify-between">
+            <span>Critical</span>
+            <Layers className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-white font-heading mt-1">
+          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {report.criticalCount}
           </div>
-          <div className="text-[10px] sm:text-xs text-slate-400 mt-1 font-mono">
+          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
             {report.criticalCount === 0 ? 'Zero critical issues' : 'High priority audit items'}
           </div>
         </div>
       </div>
 
       {/* Execution Diagnostics Strip */}
-      <div className="relative z-10 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs font-mono text-slate-400">
+      <div className="relative z-10 pt-4 border-t border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs text-[var(--color-text-muted)]">
         <div className="flex items-center gap-2">
-          <span className="text-slate-500">Overall Status:</span>
+          <span>Overall status:</span>
           <span
             className={cn(
               'font-semibold flex items-center gap-1.5',
-              isClean ? 'text-emerald-400' : hasWarnings ? 'text-amber-400' : 'text-rose-400'
+              isClean ? 'text-[var(--color-positive)]' : hasWarnings ? 'text-[var(--color-warning)]' : 'text-[var(--color-negative)]'
             )}
           >
             <span
               className={cn(
-                'w-2 h-2 rounded-full',
-                isClean ? 'bg-emerald-400' : hasWarnings ? 'bg-amber-400' : 'bg-rose-400'
+                'w-1.5 h-1.5 rounded-full',
+                isClean ? 'bg-[var(--color-positive)]' : hasWarnings ? 'bg-[var(--color-warning)]' : 'bg-[var(--color-negative)]'
               )}
             />
             {isClean
-              ? 'All 13 Subsystems Consistent'
+              ? 'All 13 subsystems consistent'
               : hasWarnings
-              ? 'Warnings Detected'
-              : 'Reconciliation Errors Detected'}
+              ? 'Warnings detected'
+              : 'Reconciliation errors detected'}
           </span>
         </div>
-        <span aria-hidden="true" className="hidden sm:inline text-slate-700">·</span>
-        <div className="flex items-center gap-2">
-          <span className="text-slate-500">Records Audited:</span>
-          <span className="font-semibold text-white">{report.recordsChecked} items</span>
+        <span aria-hidden="true" className="hidden sm:inline text-[var(--color-border-strong)]">·</span>
+        <div className="flex items-center gap-1.5">
+          <span>Records audited:</span>
+          <span className="font-semibold text-[var(--color-text-primary)] tabular-nums">{report.recordsChecked} items</span>
         </div>
-        <span aria-hidden="true" className="hidden sm:inline text-slate-700">·</span>
-        <div className="flex items-center gap-2">
-          <span className="text-slate-500">Audit Duration:</span>
-          <span className="font-semibold text-cyan-300">{report.durationMs} ms</span>
+        <span aria-hidden="true" className="hidden sm:inline text-[var(--color-border-strong)]">·</span>
+        <div className="flex items-center gap-1.5">
+          <span>Duration:</span>
+          <span className="font-semibold text-[var(--color-accent-primary)] tabular-nums">{report.durationMs} ms</span>
         </div>
       </div>
     </div>

@@ -21,24 +21,20 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
   return (
     <div
       id="afinity-bank-dashboard-hero"
-      className="relative overflow-hidden rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-[#0c1427] via-[#09101f] to-[#050913] border border-blue-900/40 shadow-2xl"
+      className="af-hero relative overflow-hidden rounded-2xl p-5 sm:p-6 lg:p-7"
     >
-      {/* Subtle Background Glow Elements */}
-      <div className="absolute top-0 right-0 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-      <div className="absolute bottom-0 left-0 w-72 h-72 bg-emerald-600/10 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
-
       <div className="relative z-10 space-y-5">
         {/* Top bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-semibold uppercase tracking-wider font-heading">
-              <Landmark className="w-3.5 h-3.5 text-blue-400" />
-              Banking & Term Deposits
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-accent-primary)]">
+              <Landmark className="w-4 h-4" />
+              <span>Banking &amp; Term Deposits</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              Bank Position & Liquidity
+            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-text-primary)] tracking-tight font-heading">
+              Bank Position &amp; Liquidity
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
+            <p className="text-xs sm:text-sm text-[var(--color-text-muted)]">
               Aggregated savings, salary, overdrafts, and fixed deposits across all institutions
             </p>
           </div>
@@ -48,113 +44,105 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
             {onExportPdfClick && (
               <button
                 id="btn-bank-export-pdf"
+                type="button"
                 onClick={onExportPdfClick}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-cyan-300 hover:text-white border border-cyan-500/30 text-xs sm:text-sm font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]"
+                className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
                 title="Export Bank Statements PDF"
               >
-                <FileText className="w-4 h-4 text-cyan-400" />
+                <FileText className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                 <span>Export PDF</span>
               </button>
             )}
             <button
               id="btn-bank-transfer"
+              type="button"
               onClick={onNewTransferClick}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-blue-600/20 hover:scale-[1.02] active:scale-[0.98]"
+              className="af-btn-primary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
               <ArrowUpRight className="w-4 h-4" />
-              Transfer Funds
+              <span>Transfer Funds</span>
             </button>
             <button
               id="btn-add-fd"
+              type="button"
               onClick={onNewFDClick}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs sm:text-sm font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <PiggyBank className="w-4 h-4" />
-              + Add / Track FD
+              <PiggyBank className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+              <span>Add FD</span>
             </button>
             <button
               id="btn-add-account"
+              type="button"
               onClick={onNewAccountClick}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs sm:text-sm font-semibold transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
             >
-              <Landmark className="w-4 h-4" />
-              + Add Account
+              <Landmark className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Add Account</span>
             </button>
           </div>
         </div>
 
         {/* Primary Metrics Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
-          {/* Net Liquid Bank Balance */}
-          <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-sm space-y-1">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Net Bank Balance</span>
-              <div className="w-6 h-6 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                <Landmark className="w-3.5 h-3.5 text-blue-400" />
-              </div>
+              <span className="text-xs font-medium text-[var(--color-text-muted)]">Net Bank Balance</span>
+              <Landmark className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
             </div>
             <MoneyDisplay
               amount={bankPosition?.netBankBalance ?? 0}
               size="lg"
-              className={(bankPosition?.netBankBalance ?? 0) < 0 ? 'text-rose-400' : 'text-white'}
+              className={(bankPosition?.netBankBalance ?? 0) < 0 ? 'text-[var(--color-negative)]' : 'text-[var(--color-text-primary)]'}
             />
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
               {bankPosition?.activeAccountCount ?? 0} active account{(bankPosition?.activeAccountCount ?? 0) === 1 ? '' : 's'}
             </div>
           </div>
 
-          {/* Fixed Deposits */}
-          <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-sm space-y-1">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Fixed Deposits</span>
-              <div className="w-6 h-6 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-                <PiggyBank className="w-3.5 h-3.5 text-emerald-400" />
-              </div>
+              <span className="text-xs font-medium text-[var(--color-text-muted)]">Fixed Deposits</span>
+              <PiggyBank className="w-3.5 h-3.5 text-[var(--color-positive)]" />
             </div>
             <MoneyDisplay
               amount={bankPosition?.totalFDBalance ?? 0}
               size="lg"
-              className="text-emerald-400"
+              className="text-[var(--color-positive)]"
             />
-            <div className="text-[11px] text-emerald-300/80 flex items-center gap-1">
+            <div className="text-[11px] text-[var(--color-text-dim)] flex items-center gap-1 tabular-nums">
               <span>{bankPosition?.activeFDCount ?? 0} deposit{(bankPosition?.activeFDCount ?? 0) === 1 ? '' : 's'}</span>
-              <span>• Avg {(bankPosition?.weightedAvgFDRate ?? 0).toFixed(2)}% p.a.</span>
+              <span>· Avg {(bankPosition?.weightedAvgFDRate ?? 0).toFixed(2)}% p.a.</span>
             </div>
           </div>
 
-          {/* Overdraft Liability */}
-          <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-sm space-y-1">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Overdrafts (Dues)</span>
-              <div className="w-6 h-6 rounded-lg bg-rose-500/10 flex items-center justify-center">
-                <ArrowDownRight className="w-3.5 h-3.5 text-rose-400" />
-              </div>
+              <span className="text-xs font-medium text-[var(--color-text-muted)]">Overdrafts</span>
+              <ArrowDownRight className="w-3.5 h-3.5 text-[var(--color-negative)]" />
             </div>
             <MoneyDisplay
               amount={bankPosition?.totalOverdraftLiabilities ?? 0}
               size="lg"
-              className={(bankPosition?.totalOverdraftLiabilities ?? 0) > 0 ? 'text-rose-400' : 'text-slate-400'}
+              className={(bankPosition?.totalOverdraftLiabilities ?? 0) > 0 ? 'text-[var(--color-negative)]' : 'text-[var(--color-text-muted)]'}
             />
-            <div className="text-[11px] text-slate-400">
-              {(bankPosition?.totalOverdraftLiabilities ?? 0) > 0 ? 'Treated as Liability' : 'No active overdraft'}
+            <div className="text-[11px] text-[var(--color-text-dim)]">
+              {(bankPosition?.totalOverdraftLiabilities ?? 0) > 0 ? 'Treated as liability' : 'No active overdraft'}
             </div>
           </div>
 
-          {/* Total Bank Net Position */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-950/40 to-indigo-950/40 border border-blue-800/40 backdrop-blur-sm space-y-1">
+          <div className="af-card-subtle p-4 rounded-xl space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-blue-300 uppercase tracking-wide">Total Bank Position</span>
-              <div className="w-6 h-6 rounded-lg bg-blue-400/20 flex items-center justify-center">
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-300" />
-              </div>
+              <span className="text-xs font-medium text-[var(--color-accent-primary)]">Total Bank Position</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
             </div>
             <MoneyDisplay
               amount={bankPosition?.totalBankNetPosition ?? 0}
               size="lg"
-              className="text-blue-300 font-bold"
+              className="text-[var(--color-text-primary)] font-bold"
             />
-            <div className="text-[11px] text-blue-400/80">
-              Contributes to Net Worth
+            <div className="text-[11px] text-[var(--color-text-dim)]">
+              Included in Net Worth
             </div>
           </div>
         </div>

@@ -4,10 +4,44 @@
  * e.g., ₹1,28,023 / ₹4,82,875 / -₹5,000 / ₹4.82 L
  */
 
+export const PRIVACY_MASK = '•••••';
+
+export interface DisplayFormattingPreferences {
+  numberingSystem: 'indian' | 'international';
+  numberDisplayMode: 'exact' | 'compact';
+  decimals: 0 | 2;
+  privacyMode: boolean;
+}
+
+const globalDisplayPrefs: DisplayFormattingPreferences = {
+  numberingSystem: 'indian',
+  numberDisplayMode: 'exact',
+  decimals: 0,
+  privacyMode: false,
+};
+
+export function setGlobalDisplayPreferences(patch: Partial<DisplayFormattingPreferences>): void {
+  if (patch.numberingSystem === 'indian' || patch.numberingSystem === 'international') {
+    globalDisplayPrefs.numberingSystem = patch.numberingSystem;
+  }
+  if (patch.numberDisplayMode === 'exact' || patch.numberDisplayMode === 'compact') {
+    globalDisplayPrefs.numberDisplayMode = patch.numberDisplayMode;
+  }
+  if (patch.decimals === 0 || patch.decimals === 2) {
+    globalDisplayPrefs.decimals = patch.decimals;
+  }
+  if (typeof patch.privacyMode === 'boolean') {
+    globalDisplayPrefs.privacyMode = patch.privacyMode;
+  }
+}
+
+export function getGlobalDisplayPreferences(): Readonly<DisplayFormattingPreferences> {
+  return { ...globalDisplayPrefs };
+}
+
 /**
- * Format a number using the Indian currency system
- * @param amount Number to format
- * @param options Configuration options
+ * Format a number using the Indian (or configured international) currency system.
+ * Preserves exact internal precision and guards against NaN / Infinity / undefined.
  */
 export function formatRupee(
   amount: number | null | undefined,
@@ -16,50 +50,78 @@ export function formatRupee(
     includeSymbol?: boolean;
     decimals?: number;
     compact?: boolean;
+    numberingSystem?: 'indian' | 'international';
+    /** When true, bypasses privacy mode masking (use for inputs, confirmations, exports). */
+    exact?: boolean;
+    /** Explicit privacy override. */
+    maskIfPrivate?: boolean;
   }
 ): string {
-  if (amount === null || amount === undefined || isNaN(amount)) {
-    return options?.includeSymbol !== false ? '₹0' : '0';
+  const includeSymbol = options?.includeSymbol !== false;
+  const symbol = includeSymbol ? '₹' : '';
+
+  const shouldMask =
+    !options?.exact &&
+    options?.maskIfPrivate !== false &&
+    globalDisplayPrefs.privacyMode;
+
+  if (shouldMask) {
+    return `${symbol}${PRIVACY_MASK}`;
+  }
+
+  if (amount === null || amount === undefined || typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return includeSymbol ? '₹0' : '0';
   }
 
   const {
     showSign = false,
-    includeSymbol = true,
-    decimals = 0,
-    compact = false,
+    decimals = options?.exact ? 0 : globalDisplayPrefs.decimals,
+    compact = options?.exact ? false : globalDisplayPrefs.numberDisplayMode === 'compact',
+    numberingSystem = globalDisplayPrefs.numberingSystem,
   } = options || {};
 
   const isNegative = amount < 0;
   const absVal = Math.abs(amount);
-  const symbol = includeSymbol ? '₹' : '';
 
-  // Compact Indian notation for large numbers
+  // Compact notation respecting numbering system
   if (compact) {
-    if (absVal >= 10000000) {
-      const cr = (absVal / 10000000).toFixed(2).replace(/\.?0+$/, '');
-      const signStr = isNegative ? '-' : showSign && amount > 0 ? '+' : '';
-      return `${signStr}${symbol}${cr} Cr`;
-    }
-    if (absVal >= 100000) {
-      const lakh = (absVal / 100000).toFixed(2).replace(/\.?0+$/, '');
-      const signStr = isNegative ? '-' : showSign && amount > 0 ? '+' : '';
-      return `${signStr}${symbol}${lakh} L`;
-    }
-    if (absVal >= 1000) {
-      const k = (absVal / 1000).toFixed(1).replace(/\.?0+$/, '');
-      const signStr = isNegative ? '-' : showSign && amount > 0 ? '+' : '';
-      return `${signStr}${symbol}${k} K`;
+    const signStr = isNegative ? '-' : showSign && amount > 0 ? '+' : '';
+    if (numberingSystem === 'international') {
+      if (absVal >= 1_000_000_000) {
+        return `${signStr}${symbol}${(absVal / 1_000_000_000).toFixed(2).replace(/\.?0+$/, '')} B`;
+      }
+      if (absVal >= 1_000_000) {
+        return `${signStr}${symbol}${(absVal / 1_000_000).toFixed(2).replace(/\.?0+$/, '')} M`;
+      }
+      if (absVal >= 1_000) {
+        return `${signStr}${symbol}${(absVal / 1_000).toFixed(1).replace(/\.?0+$/, '')} K`;
+      }
+    } else {
+      if (absVal >= 10000000) {
+        const cr = (absVal / 10000000).toFixed(2).replace(/\.?0+$/, '');
+        return `${signStr}${symbol}${cr} Cr`;
+      }
+      if (absVal >= 100000) {
+        const lakh = (absVal / 100000).toFixed(2).replace(/\.?0+$/, '');
+        return `${signStr}${symbol}${lakh} L`;
+      }
+      if (absVal >= 1000) {
+        const k = (absVal / 1000).toFixed(1).replace(/\.?0+$/, '');
+        return `${signStr}${symbol}${k} K`;
+      }
     }
   }
 
-  // Format integer with Indian numbering system (2,2,3 grouping)
-  const fixed = absVal.toFixed(decimals);
+  const safeDecimals = Number.isFinite(decimals) && decimals >= 0 ? Math.min(4, Math.floor(decimals)) : 0;
+  const fixed = absVal.toFixed(safeDecimals);
   const parts = fixed.split('.');
   let intPart = parts[0];
-  const decPart = parts.length > 1 && decimals > 0 ? `.${parts[1]}` : '';
+  const decPart = parts.length > 1 && safeDecimals > 0 ? `.${parts[1]}` : '';
 
-  // Indian format: last 3 digits, then groups of 2 digits
-  if (intPart.length > 3) {
+  if (numberingSystem === 'international') {
+    intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  } else if (intPart.length > 3) {
+    // Indian format: last 3 digits, then groups of 2 digits
     const lastThree = intPart.substring(intPart.length - 3);
     const otherNumbers = intPart.substring(0, intPart.length - 3);
     intPart = otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + lastThree;

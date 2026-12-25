@@ -59,7 +59,7 @@ export const BudgetHealthHomeCard: React.FC<BudgetHealthHomeCardProps> = ({
 
     for (const r of results) {
       totalBudget += Number(r.limitAmount || 0);
-      totalSpent += Number(r.netActualAmount || 0);
+      totalSpent += Number(r.netActual || 0);
 
       if (r.status === 'OVER_BUDGET') {
         over += 1;
@@ -204,7 +204,7 @@ export const BudgetHealthHomeCard: React.FC<BudgetHealthHomeCardProps> = ({
               Overall Budget Utilization: <strong className="text-white font-bold">{healthStats.overallUtilization}%</strong>
             </span>
             <span className="text-slate-400">
-              ₹{formatRupee(healthStats.totalSpent)} / ₹{formatRupee(healthStats.totalBudget)}
+              {formatRupee(healthStats.totalSpent)} / {formatRupee(healthStats.totalBudget)}
             </span>
           </div>
 

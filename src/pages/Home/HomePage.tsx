@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -811,28 +812,32 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
 
       case 'asset_distribution':
         return (
-          <PortfolioDistributionDonut
-            cashTotal={cashTotal}
-            bankTotal={bankTotal}
-            walletTotal={walletTotal}
-            investmentTotal={investmentTotal}
-            receivablesTotal={receivablesTotal}
-            creditCardTotal={creditCardTotal}
-            payablesTotal={payablesTotal}
-            totalAssets={totalAssets}
-            totalLiabilities={totalLiabilities}
-            netWorth={netWorth}
-          />
+          <ErrorBoundary compact fallbackTitle="Distribution chart unavailable">
+            <PortfolioDistributionDonut
+              cashTotal={cashTotal}
+              bankTotal={bankTotal}
+              walletTotal={walletTotal}
+              investmentTotal={investmentTotal}
+              receivablesTotal={receivablesTotal}
+              creditCardTotal={creditCardTotal}
+              payablesTotal={payablesTotal}
+              totalAssets={totalAssets}
+              totalLiabilities={totalLiabilities}
+              netWorth={netWorth}
+            />
+          </ErrorBoundary>
         );
 
       case 'net_worth_trend':
         return (
-          <NetWorthTrendChart
-            snapshots={snapshots}
-            currentNetWorth={netWorth}
-            totalAssets={totalAssets}
-            totalLiabilities={totalLiabilities}
-          />
+          <ErrorBoundary compact fallbackTitle="Net worth trend chart unavailable">
+            <NetWorthTrendChart
+              snapshots={snapshots}
+              currentNetWorth={netWorth}
+              totalAssets={totalAssets}
+              totalLiabilities={totalLiabilities}
+            />
+          </ErrorBoundary>
         );
 
       case 'investments_summary':
@@ -963,18 +968,66 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
         }
 
         const availableCreditLimit = Math.max(0, creditPosition.totalCreditLimit - creditPosition.totalCreditLiability);
-        const safetyStatusLabel =
-          creditSafetyReport.overallStatus === 'safe'
-            ? 'Safe Coverage'
-            : creditSafetyReport.overallStatus === 'warning'
-            ? 'At Risk'
-            : 'Payment Deficit';
-        const safetyStatusClass =
-          creditSafetyReport.overallStatus === 'safe'
-            ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
-            : creditSafetyReport.overallStatus === 'warning'
-            ? 'bg-amber-950/70 text-amber-300 border-amber-800/60'
-            : 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+        const hasSafetyReport =
+          Boolean(creditSafetyReport) && Array.isArray(creditSafetyReport.evaluations);
+        const autoPayEvaluations = hasSafetyReport ? creditSafetyReport.evaluations : [];
+        const insufficientBankCount = autoPayEvaluations.filter(
+          (e) => e.status === 'INSUFFICIENT'
+        ).length;
+        const noBankLinkedCount = autoPayEvaluations.filter(
+          (e) => e.status === 'NO_BANK_LINKED'
+        ).length;
+
+        let safetyStatusLabel = 'Unavailable';
+        let safetyStatusClass = 'bg-slate-800/80 text-slate-300 border-slate-700';
+        let safetyDetailText = 'Safety data unavailable';
+        let safetyDetailClass = 'text-slate-400';
+
+        if (hasSafetyReport) {
+          if (creditSafetyReport.totalCardsWithAutoPay === 0) {
+            if (creditPosition.totalCreditLiability <= 0) {
+              safetyStatusLabel = 'All Dues Settled';
+              safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
+              safetyDetailText = 'No Outstanding Dues';
+              safetyDetailClass = 'text-emerald-400';
+            } else {
+              safetyStatusLabel = 'Manual Pay';
+              safetyStatusClass = 'bg-cyan-950/70 text-cyan-300 border-cyan-800/60';
+              safetyDetailText = 'Auto-Pay Not Enabled';
+              safetyDetailClass = 'text-cyan-300';
+            }
+          } else if (
+            creditSafetyReport.totalAutoPayCommitment <= 0 &&
+            !creditSafetyReport.hasInsufficientBalance
+          ) {
+            safetyStatusLabel = 'All Dues Settled';
+            safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
+            safetyDetailText = 'No Upcoming Auto-Pay Due';
+            safetyDetailClass = 'text-emerald-400';
+          } else if (creditSafetyReport.hasInsufficientBalance) {
+            if (insufficientBankCount > 0) {
+              safetyStatusLabel = 'Payment Deficit';
+              safetyStatusClass = 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+              safetyDetailText = `Shortfall ${formatRupee(creditSafetyReport.totalShortfall)}`;
+              safetyDetailClass = 'text-rose-400';
+            } else if (noBankLinkedCount > 0) {
+              safetyStatusLabel = 'Bank Unlinked';
+              safetyStatusClass = 'bg-amber-950/70 text-amber-300 border-amber-800/60';
+              safetyDetailText = `${noBankLinkedCount} Auto-Pay Card${noBankLinkedCount === 1 ? '' : 's'} Missing Bank`;
+              safetyDetailClass = 'text-amber-400';
+            } else {
+              safetyStatusLabel = 'Payment Deficit';
+              safetyStatusClass = 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+              safetyDetailText = `Shortfall ${formatRupee(creditSafetyReport.totalShortfall)}`;
+              safetyDetailClass = 'text-rose-400';
+            }
+          } else {
+            safetyStatusLabel = 'Safe Coverage';
+            safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
+            safetyDetailText = '✓ Fully Covered by Bank';
+            safetyDetailClass = 'text-emerald-400';
+          }
+        }
 
         return (
           <div className="space-y-3">
@@ -1020,7 +1073,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                     {nearestDueInfo ? (
                       <div className="text-xs font-bold text-slate-200 mt-0.5">
                         <span className={nearestDueInfo.cycle.daysUntilDue <= 3 ? 'text-amber-300 font-extrabold' : 'text-slate-200'}>
-                          ₹{formatRupee(nearestDueInfo.out)} due {nearestDueInfo.cycle.currentDueDate ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate) : 'Soon'}
+                          {formatRupee(nearestDueInfo.out)} due {nearestDueInfo.cycle.currentDueDate ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate) : 'Soon'}
                         </span>
                         <span className="text-slate-400 font-normal"> • {nearestDueInfo.card.displayName || nearestDueInfo.card.cardName}</span>
                       </div>
@@ -1042,16 +1095,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
               <div className="pt-2.5 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
                 <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
                   <span className="text-[10px] text-slate-400 font-sans block">Available Limit</span>
-                  <span className="font-bold text-cyan-300">₹{formatRupee(availableCreditLimit)}</span>
+                  <span className="font-bold text-cyan-300">{formatRupee(availableCreditLimit)}</span>
                 </div>
                 <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
                   <span className="text-[10px] text-slate-400 font-sans block">Total Limit Pool</span>
-                  <span className="font-bold text-slate-200">₹{formatRupee(creditPosition.totalCreditLimit)}</span>
+                  <span className="font-bold text-slate-200">{formatRupee(creditPosition.totalCreditLimit)}</span>
                 </div>
                 <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
                   <span className="text-[10px] text-slate-400 font-sans block">Payment Safety</span>
-                  <span className={cn('font-bold text-[11px]', creditSafetyReport.overallStatus === 'safe' ? 'text-emerald-400' : 'text-amber-400')}>
-                    {creditSafetyReport.overallStatus === 'safe' ? '✓ Fully Covered by Bank' : `Shortfall ₹${formatRupee(creditSafetyReport.totalShortfall)}`}
+                  <span className={cn('font-bold text-[11px]', safetyDetailClass)}>
+                    {safetyDetailText}
                   </span>
                 </div>
               </div>
@@ -1427,7 +1480,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
         }}
         initialValues={initialInvestmentValues}
         onSuccess={({ investmentName, amount }) => {
-          showToast(`✓ Recorded ${investmentName} contribution: ₹${formatRupee(amount)}`);
+          showToast(`✓ Recorded ${investmentName} contribution: ${formatRupee(amount)}`);
         }}
       />
 

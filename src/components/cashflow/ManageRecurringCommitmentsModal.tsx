@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Calendar,
   Clock,
@@ -71,6 +71,7 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
   const [status, setStatus] = useState<'ACTIVE' | 'PAUSED'>('ACTIVE');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
@@ -188,6 +189,7 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (!name.trim()) {
@@ -214,6 +216,7 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
 
     const selSub = availableSubcategories.find((s) => s.id === subcategoryId);
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const commitmentData: RecurringCommitment = {
@@ -249,6 +252,7 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
       console.error('Failed to save recurring commitment:', err);
       setErrorMessage(err.message || 'Failed to save recurring commitment');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -419,7 +423,7 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
                               item.type === 'INCOME' ? 'text-emerald-400' : 'text-white'
                             )}
                           >
-                            {item.type === 'INCOME' ? '+' : ''}₹{formatRupee(item.amount)}
+                            {item.type === 'INCOME' ? '+' : ''}{formatRupee(item.amount)}
                           </div>
                           <div className="text-[10px] text-slate-500 uppercase">{item.frequency || 'Monthly'}</div>
                         </div>

@@ -10,6 +10,16 @@
 import { db } from './db';
 import { repository, generateId } from './repository';
 import {
+  MAX_BACKUP_FILE_SIZE_BYTES,
+  hasDangerousObjectKeys,
+  stripDangerousKeys,
+  stripDeviceSecuritySettings,
+  mergePortableWithDeviceSecuritySettings,
+  validateBackupPayload,
+  executeAtomicRestore,
+  runWithVaultMutationLock,
+} from './backupRestoreService';
+import {
   Bank,
   BankAccount,
   FixedDepositAccount,
@@ -73,8 +83,19 @@ export interface ParsedImportData {
   fileSize: number;
   exportedAt?: string;
   version?: number;
+  backupVersion?: string;
+  databaseVersion?: number;
   isValid: boolean;
   validationErrors: string[];
+  warnings?: string[];
+  checksumValid?: boolean;
+  checksumAlgorithm?: 'sha256' | 'fnv-fallback' | 'none';
+  isLegacyFormat?: boolean;
+  isPartialBackup?: boolean;
+  missingStores?: string[];
+  canFullReplace?: boolean;
+  hasSecurityFieldsInFile?: boolean;
+  rawBackupPayload?: any;
   totalRecordsCount: number;
   categoriesPresent: ImportCategory[];
 
@@ -122,6 +143,7 @@ export interface ImportExecutionResult {
   updatedCount: number;
   skippedCount: number;
   errors: string[];
+  warnings?: string[];
   categoryBreakdown: {
     category: string;
     added: number;
@@ -242,10 +264,10 @@ function findColIndex(headers: string[], candidates: string[]): number {
  */
 function parseNumeric(val: unknown, fallback: number = 0): number {
   if (val === null || val === undefined) return fallback;
-  if (typeof val === 'number') return isNaN(val) ? fallback : val;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
   const str = String(val).replace(/[^0-9.-]/g, '');
   const num = parseFloat(str);
-  return isNaN(num) ? fallback : num;
+  return Number.isFinite(num) ? num : fallback;
 }
 
 // =========================================================================
@@ -472,6 +494,7 @@ function sanitizeInvestmentHolding(raw: any, index: number): InvestmentHolding {
     id: raw.id || generateId('inv'),
     name,
     symbol,
+    schemeCode: raw.schemeCode || raw.amfiSchemeCode || undefined,
     assetType: assetType as any,
     type: assetType as any,
     quantity,
@@ -595,6 +618,12 @@ export async function parseAndValidateImportFile(
   fileName: string,
   fileSize: number
 ): Promise<ParsedImportData> {
+  if (fileSize > MAX_BACKUP_FILE_SIZE_BYTES || fileContent.length > MAX_BACKUP_FILE_SIZE_BYTES) {
+    return createEmptyParsedData('unknown', fileName, fileSize, false, [
+      `Import file exceeds maximum allowed size (${Math.round(MAX_BACKUP_FILE_SIZE_BYTES / (1024 * 1024))} MB).`,
+    ]);
+  }
+
   const isJson = fileName.toLowerCase().endsWith('.json') || fileContent.trim().startsWith('{') || fileContent.trim().startsWith('[');
 
   if (isJson) {
@@ -626,6 +655,7 @@ async function parseJsonBackup(
   fileSize: number
 ): Promise<ParsedImportData> {
   const errors: string[] = [];
+  const warnings: string[] = [];
   let parsedObj: any = null;
 
   try {
@@ -642,20 +672,50 @@ async function parseJsonBackup(
     ]);
   }
 
-  // Handle case where root is a direct array of objects
-  if (Array.isArray(parsedObj)) {
-    const rawData = buildDataFromDirectArray(parsedObj);
-    return await buildParsedDataAndDiffs(rawData, 'json', fileName, fileSize, errors);
+  // Reject prototype-pollution keys across all JSON imports
+  if (hasDangerousObjectKeys(parsedObj)) {
+    return createEmptyParsedData('json', fileName, fileSize, false, [
+      'Security validation failed: Import file contains prohibited object keys.',
+    ]);
   }
 
-  // Unpack nested root if wrapped under "data", "payload", "afinityBackup", etc.
+  // Handle case where root is a direct array of objects (always partial, never eligible for full replace)
+  if (Array.isArray(parsedObj)) {
+    const rawData = buildDataFromDirectArray(stripDangerousKeys(parsedObj));
+    const parsed = await buildParsedDataAndDiffs(rawData, 'json', fileName, fileSize, errors);
+    parsed.isPartialBackup = true;
+    parsed.canFullReplace = false;
+    parsed.warnings = ['Direct array import detected. Full Vault Replace is disabled for safety.'];
+    return parsed;
+  }
+
+  // Run unified backup validation engine on structured JSON backups
+  // so checksum verification, forward-compatibility, duplicate IDs, non-finite numbers,
+  // dates, enums, and FK errors cannot be bypassed via ImportDataModal.
+  const isStructuredBackup = Boolean(
+    parsedObj.backupVersion !== undefined ||
+      parsedObj.metadata !== undefined ||
+      parsedObj.checksum !== undefined ||
+      (parsedObj.data && typeof parsedObj.data === 'object' && !Array.isArray(parsedObj.data)) ||
+      parsedObj.version !== undefined ||
+      parsedObj.dataVersion !== undefined
+  );
+
+  let backupValidation: Awaited<ReturnType<typeof validateBackupPayload>> | null = null;
+  if (isStructuredBackup) {
+    backupValidation = await validateBackupPayload(parsedObj, { fileSizeBytes: fileSize });
+    errors.push(...backupValidation.errors);
+    warnings.push(...backupValidation.warnings);
+  }
+
+  // Strictly unpack nested object WITHOUT allowing top-level properties to override nested `.data`
   const rootSource =
     parsedObj.data && typeof parsedObj.data === 'object' && !Array.isArray(parsedObj.data)
-      ? { ...parsedObj.data, ...parsedObj }
-      : parsedObj.afinityBackup && typeof parsedObj.afinityBackup === 'object'
-      ? { ...parsedObj.afinityBackup, ...parsedObj }
-      : parsedObj.backup && typeof parsedObj.backup === 'object'
-      ? { ...parsedObj.backup, ...parsedObj }
+      ? parsedObj.data
+      : parsedObj.afinityBackup && typeof parsedObj.afinityBackup === 'object' && !Array.isArray(parsedObj.afinityBackup)
+      ? parsedObj.afinityBackup
+      : parsedObj.backup && typeof parsedObj.backup === 'object' && !Array.isArray(parsedObj.backup)
+      ? parsedObj.backup
       : parsedObj;
 
   // Extract raw collections with extensive alias and demo key support
@@ -679,18 +739,18 @@ async function parseJsonBackup(
   const rawCategories = extractArray(rootSource, ['transactionCategories', 'DEMO_CATEGORIES', 'categories', 'transaction_categories']);
   const rawCashflow = extractArray(rootSource, ['cashflowTransactions', 'DEMO_CASHFLOW_TRANSACTIONS', 'transactions', 'cashflow_transactions']);
 
-  // Sanitize each item
-  const bankAccounts = rawBankAccounts.map(sanitizeBankAccount);
-  const fixedDeposits = rawFDs.map(sanitizeFixedDeposit);
-  const cashHoldings = rawCash.map(sanitizeCashHolding);
-  const wallets = rawWallets.map(sanitizeWallet);
-  const creditCards = rawCards.map(sanitizeCreditCard);
-  const creditLimitGroups = rawGroups.map(sanitizeCreditLimitGroup);
-  const investmentHoldings = rawInvestments.map(sanitizeInvestmentHolding);
-  const ipoApplications = rawIPOs.map(sanitizeIpoApplication);
-  const khatabookEntries = rawKhatabook.map(sanitizeKhatabookEntry);
-  const snapshots = rawSnapshots.map(sanitizeSnapshot);
-  let banks = rawBanks.map(sanitizeBank);
+  // Sanitize each item (preserve existing IDs & strip dangerous keys)
+  const bankAccounts = rawBankAccounts.map(stripDangerousKeys).map(sanitizeBankAccount);
+  const fixedDeposits = rawFDs.map(stripDangerousKeys).map(sanitizeFixedDeposit);
+  const cashHoldings = rawCash.map(stripDangerousKeys).map(sanitizeCashHolding);
+  const wallets = rawWallets.map(stripDangerousKeys).map(sanitizeWallet);
+  const creditCards = rawCards.map(stripDangerousKeys).map(sanitizeCreditCard);
+  const creditLimitGroups = rawGroups.map(stripDangerousKeys).map(sanitizeCreditLimitGroup);
+  const investmentHoldings = rawInvestments.map(stripDangerousKeys).map(sanitizeInvestmentHolding);
+  const ipoApplications = rawIPOs.map(stripDangerousKeys).map(sanitizeIpoApplication);
+  const khatabookEntries = rawKhatabook.map(stripDangerousKeys).map(sanitizeKhatabookEntry);
+  const snapshots = rawSnapshots.map(stripDangerousKeys).map(sanitizeSnapshot);
+  let banks = rawBanks.map(stripDangerousKeys).map(sanitizeBank);
 
   // Auto-synthesize missing Bank entities from BankAccounts, FDs, and CreditCards
   const existingBankNames = new Set(banks.map((b) => normalizeHeader(b.name)));
@@ -716,33 +776,62 @@ async function parseJsonBackup(
     }
   }
 
+  // Strip device-local security keys from parsed settings so nothing downstream can accidentally persist them
+  const rawSettings =
+    rootSource.settings && typeof rootSource.settings === 'object' && !Array.isArray(rootSource.settings)
+      ? stripDeviceSecuritySettings(rootSource.settings)
+      : undefined;
+
   const rawData: ExportedBackupData = {
-    version: rootSource.version || 2,
-    exportedAt: rootSource.exportedAt || new Date().toISOString(),
-    dataVersion: 2,
+    version: parsedObj.version || rootSource.version || 2,
+    exportedAt: parsedObj.metadata?.createdAt || parsedObj.createdAt || parsedObj.exportedAt || rootSource.exportedAt || new Date().toISOString(),
+    dataVersion: parsedObj.dataVersion || rootSource.dataVersion || 2,
     banks,
     bankAccounts,
     fixedDeposits,
     cashHoldings,
     wallets,
-    walletTransactions: rawWalletTxns,
+    walletTransactions: rawWalletTxns.map(stripDangerousKeys),
     creditCards,
     creditLimitGroups,
-    creditCardPayments: rawPayments,
+    creditCardPayments: rawPayments.map(stripDangerousKeys),
     investmentHoldings,
     ipoApplications,
     khatabookEntries,
-    transfers: rawTransfers,
+    transfers: rawTransfers.map(stripDangerousKeys),
     snapshots,
-    balanceHistory: rawBalanceHistory,
-    auditEvents: rawAuditEvents,
-    sips: rawSips,
-    transactionCategories: rawCategories,
-    cashflowTransactions: rawCashflow,
-    settings: rootSource.settings || DEFAULT_USER_SETTINGS,
+    balanceHistory: rawBalanceHistory.map(stripDangerousKeys),
+    auditEvents: rawAuditEvents.map(stripDangerousKeys),
+    sips: rawSips.map(stripDangerousKeys),
+    transactionCategories: rawCategories.map(stripDangerousKeys),
+    cashflowTransactions: rawCashflow.map(stripDangerousKeys),
+    settings: rawSettings || DEFAULT_USER_SETTINGS,
   };
 
-  return await buildParsedDataAndDiffs(rawData, 'json', fileName, fileSize, errors);
+  const result = await buildParsedDataAndDiffs(rawData, 'json', fileName, fileSize, errors);
+  result.warnings = warnings;
+  if (backupValidation) {
+    result.backupVersion = backupValidation.backupVersion;
+    result.databaseVersion = backupValidation.databaseVersion;
+    result.checksumValid = backupValidation.checksumValid;
+    result.checksumAlgorithm = backupValidation.checksumAlgorithm;
+    result.isLegacyFormat = backupValidation.isLegacyFormat;
+    result.isPartialBackup = backupValidation.isPartialBackup;
+    result.missingStores = backupValidation.missingStores;
+    result.hasSecurityFieldsInFile = backupValidation.hasSecurityFieldsInFile;
+    result.canFullReplace = backupValidation.isValid && !backupValidation.isPartialBackup;
+    result.rawBackupPayload = parsedObj;
+    // Ensure validation failure blocks import even if record count > 0
+    if (!backupValidation.isValid) {
+      result.isValid = false;
+    }
+  } else {
+    result.isPartialBackup = true;
+    result.canFullReplace = false;
+    result.checksumAlgorithm = 'none';
+    result.warnings.push('Unversioned JSON import — Full Vault Replace is disabled for safety.');
+  }
+  return result;
 }
 
 /**
@@ -1618,6 +1707,10 @@ async function buildParsedDataAndDiffs(
     version: data.version,
     isValid: validationErrors.length === 0 && totalCount > 0,
     validationErrors,
+    warnings: [],
+    isPartialBackup: format !== 'json',
+    canFullReplace: false,
+    checksumAlgorithm: 'none',
     totalRecordsCount: totalCount,
     categoriesPresent,
     banks: data.banks || [],
@@ -1636,7 +1729,7 @@ async function buildParsedDataAndDiffs(
     snapshots: data.snapshots || [],
     balanceHistory: data.balanceHistory || [],
     auditEvents: data.auditEvents || [],
-    settings: data.settings,
+    settings: data.settings ? stripDeviceSecuritySettings(data.settings) : undefined,
     sips: data.sips || [],
     transactionCategories: data.transactionCategories || [],
     cashflowTransactions: data.cashflowTransactions || [],
@@ -1665,6 +1758,10 @@ function createEmptyParsedData(
     fileSize,
     isValid,
     validationErrors: errors,
+    warnings: [],
+    isPartialBackup: true,
+    canFullReplace: false,
+    checksumAlgorithm: 'none',
     totalRecordsCount: 0,
     categoriesPresent: [],
     bankAccounts: [],
@@ -1699,42 +1796,62 @@ export async function executeImport(
 ): Promise<ImportExecutionResult> {
   const startTime = Date.now();
   const errors: string[] = [];
+  const warnings: string[] = [...(parsed.warnings || [])];
   let addedCount = 0;
   let updatedCount = 0;
   let skippedCount = 0;
 
   const categoryBreakdown: ImportExecutionResult['categoryBreakdown'] = [];
 
+  if (!parsed || !parsed.isValid) {
+    return {
+      success: false,
+      strategy,
+      importedAt: new Date().toISOString(),
+      durationMs: Date.now() - startTime,
+      totalProcessed: 0,
+      addedCount: 0,
+      updatedCount: 0,
+      skippedCount: 0,
+      errors: parsed?.validationErrors?.length
+        ? parsed.validationErrors
+        : ['Import blocked: File did not pass validation.'],
+      warnings,
+      categoryBreakdown: [],
+    };
+  }
+
   try {
     if (strategy === 'replace') {
-      // Complete Restore: Full atomic replacement of all tables
-      await repository.importAllData({
-        version: parsed.version || 2,
-        exportedAt: parsed.exportedAt || new Date().toISOString(),
-        dataVersion: 2,
-        banks: parsed.banks,
-        bankAccounts: parsed.bankAccounts,
-        fixedDeposits: parsed.fixedDeposits,
-        cashHoldings: parsed.cashHoldings,
-        wallets: parsed.wallets,
-        walletTransactions: parsed.walletTransactions,
-        creditCards: parsed.creditCards,
-        creditLimitGroups: parsed.creditLimitGroups,
-        creditCardPayments: parsed.creditCardPayments,
-        investmentHoldings: parsed.investmentHoldings,
-        ipoApplications: parsed.ipoApplications,
-        khatabookEntries: parsed.khatabookEntries,
-        sips: parsed.sips,
-        transfers: parsed.transfers,
-        snapshots: parsed.snapshots,
-        balanceHistory: parsed.balanceHistory || [],
-        auditEvents: parsed.auditEvents || [],
-        settings: parsed.settings || (await repository.getSettings()),
-        transactionCategories: parsed.transactionCategories,
-        cashflowTransactions: parsed.cashflowTransactions,
+      // Strictly disallow full vault replacement for CSVs, direct arrays, or partial JSON payloads
+      if (parsed.format !== 'json' || !parsed.canFullReplace || !parsed.rawBackupPayload) {
+        return {
+          success: false,
+          strategy,
+          importedAt: new Date().toISOString(),
+          durationMs: Date.now() - startTime,
+          totalProcessed: 0,
+          addedCount: 0,
+          updatedCount: 0,
+          skippedCount: 0,
+          errors: [
+            'Full Vault Replace is blocked for partial or CSV imports to protect unrelated financial records. Use "Merge & Update" or "Add New Only" instead.',
+          ],
+          warnings,
+          categoryBreakdown: [],
+        };
+      }
+
+      // Delegate exclusively to the hardened single-transaction atomic restore engine
+      const restoreRes = await executeAtomicRestore(parsed.rawBackupPayload, {
+        fileSizeBytes: parsed.fileSize,
+        isPartialImport: parsed.isPartialBackup,
       });
 
-      addedCount = parsed.totalRecordsCount;
+      addedCount = restoreRes.totalRestored;
+      if (restoreRes.warnings?.length) {
+        warnings.push(...restoreRes.warnings);
+      }
 
       for (const cat of parsed.categoriesPresent) {
         categoryBreakdown.push({
@@ -1745,109 +1862,173 @@ export async function executeImport(
         });
       }
     } else {
-      // Merge & Update OR Add New Only
-      await db.transaction(
-        'rw',
-        [
-          db.banks,
-          db.bankAccounts,
-          db.fixedDeposits,
-          db.cashHoldings,
-          db.wallets,
-          db.walletTransactions,
-          db.creditCards,
-          db.creditLimitGroups,
-          db.creditCardPayments,
-          db.investmentHoldings,
-          db.ipoApplications,
-          db.khatabookEntries,
-          db.sips,
-          db.transfers,
-          db.snapshots,
-          db.auditEvents,
-          db.settings,
-          db.transactionCategories,
-          db.cashflowTransactions,
-        ],
-        async () => {
-          for (const diff of parsed.diffItems) {
-            const table = (db as any)[diff.category];
-            if (!table) continue;
+      // Merge & Update OR Add New Only — guarded by shared vault mutation lock
+      await runWithVaultMutationLock(`data import (${strategy})`, async () => {
+        await db.transaction(
+          'rw',
+          [
+            db.banks,
+            db.bankAccounts,
+            db.fixedDeposits,
+            db.cashHoldings,
+            db.wallets,
+            db.walletTransactions,
+            db.creditCards,
+            db.creditLimitGroups,
+            db.creditCardPayments,
+            db.investmentHoldings,
+            db.ipoApplications,
+            db.khatabookEntries,
+            db.sips,
+            db.transfers,
+            db.snapshots,
+            db.balanceHistory,
+            db.auditEvents,
+            db.settings,
+            db.transactionCategories,
+            db.cashflowTransactions,
+          ],
+          async () => {
+            // Re-check existing IDs inside the transaction for safe duplicate protection
+            const upsertAuxById = async (table: any, incoming: any[] | undefined) => {
+              if (!incoming || incoming.length === 0) return { added: 0, updated: 0, skipped: 0 };
+              let added = 0;
+              let updated = 0;
+              let skipped = 0;
 
-            if (diff.status === 'new') {
-              const recordToInsert = { ...diff.importedRecord };
-              if (!recordToInsert.id) {
-                recordToInsert.id = generateId(diff.category.slice(0, 4));
+              for (const rawItem of incoming) {
+                if (!rawItem || typeof rawItem !== 'object' || !rawItem.id) {
+                  skipped++;
+                  continue;
+                }
+                const item = stripDangerousKeys(rawItem);
+                const existing = await table.get(item.id);
+                if (!existing) {
+                  await table.put(item);
+                  added++;
+                } else if (strategy === 'merge') {
+                  await table.put({ ...existing, ...item, id: existing.id });
+                  updated++;
+                } else {
+                  skipped++;
+                }
               }
-              await table.put(recordToInsert);
-              addedCount++;
-            } else if (diff.status === 'update') {
-              if (strategy === 'merge') {
-                const existingId = diff.existingRecord?.id || diff.importedRecord?.id;
-                const mergedRecord = {
-                  ...diff.existingRecord,
-                  ...diff.importedRecord,
-                  id: existingId,
-                  updatedAt: new Date().toISOString(),
-                  lastUpdated: new Date().toISOString(),
-                };
-                await table.put(mergedRecord);
-                updatedCount++;
+              return { added, updated, skipped };
+            };
+
+            for (const diff of parsed.diffItems) {
+              const table = (db as any)[diff.category];
+              if (!table) continue;
+
+              if (diff.status === 'new') {
+                const recordToInsert = stripDangerousKeys({ ...diff.importedRecord });
+                if (!recordToInsert.id) {
+                  recordToInsert.id = generateId(diff.category.slice(0, 4));
+                }
+                const existingById = await table.get(recordToInsert.id);
+                if (!existingById) {
+                  await table.put(recordToInsert);
+                  addedCount++;
+                } else if (strategy === 'merge') {
+                  await table.put({
+                    ...existingById,
+                    ...recordToInsert,
+                    id: existingById.id,
+                    updatedAt: new Date().toISOString(),
+                    lastUpdated: new Date().toISOString(),
+                  });
+                  updatedCount++;
+                } else {
+                  skippedCount++;
+                }
+              } else if (diff.status === 'update') {
+                if (strategy === 'merge') {
+                  const existingId = diff.existingRecord?.id || diff.importedRecord?.id;
+                  const existingInDb = existingId ? await table.get(existingId) : undefined;
+                  const baseRecord = existingInDb || diff.existingRecord;
+                  const mergedRecord = stripDangerousKeys({
+                    ...baseRecord,
+                    ...diff.importedRecord,
+                    id: existingId,
+                    updatedAt: new Date().toISOString(),
+                    lastUpdated: new Date().toISOString(),
+                  });
+                  await table.put(mergedRecord);
+                  updatedCount++;
+                } else {
+                  skippedCount++;
+                }
               } else {
                 skippedCount++;
               }
-            } else {
-              skippedCount++;
             }
-          }
 
-          // Merge or add Banks if present
-          if (parsed.banks && parsed.banks.length > 0) {
-            await db.banks.bulkPut(parsed.banks);
-          }
+            // Auxiliary stores with strict ID-level deduplication (no duplicate transactions/settlements/logs)
+            await upsertAuxById(db.banks, parsed.banks);
+            const wtxRes = await upsertAuxById(db.walletTransactions, parsed.walletTransactions);
+            const ccpRes = await upsertAuxById(db.creditCardPayments, parsed.creditCardPayments);
+            const sipRes = await upsertAuxById(db.sips, parsed.sips);
+            const trfRes = await upsertAuxById(db.transfers, parsed.transfers);
+            const catRes = await upsertAuxById(db.transactionCategories, parsed.transactionCategories);
+            const cfRes = await upsertAuxById(db.cashflowTransactions, parsed.cashflowTransactions);
+            const bhRes = await upsertAuxById(db.balanceHistory, parsed.balanceHistory);
 
-          // Save auxiliary transactions / payments / transfers / sips / categories / cashflow if available
-          if (parsed.walletTransactions && parsed.walletTransactions.length > 0) {
-            await db.walletTransactions.bulkPut(parsed.walletTransactions);
-          }
-          if (parsed.creditCardPayments && parsed.creditCardPayments.length > 0) {
-            await db.creditCardPayments.bulkPut(parsed.creditCardPayments);
-          }
-          if (parsed.sips && parsed.sips.length > 0) {
-            await db.sips.bulkPut(parsed.sips);
-          }
-          if (parsed.transfers && parsed.transfers.length > 0) {
-            await db.transfers.bulkPut(parsed.transfers);
-          }
-          if (parsed.transactionCategories && parsed.transactionCategories.length > 0) {
-            await db.transactionCategories.bulkPut(parsed.transactionCategories);
-          }
-          if (parsed.cashflowTransactions && parsed.cashflowTransactions.length > 0) {
-            await db.cashflowTransactions.bulkPut(parsed.cashflowTransactions);
-          }
-          if (strategy === 'merge' && parsed.settings) {
-            await db.settings.put(parsed.settings);
-          }
+            addedCount +=
+              wtxRes.added +
+              ccpRes.added +
+              sipRes.added +
+              trfRes.added +
+              catRes.added +
+              cfRes.added +
+              bhRes.added;
+            updatedCount +=
+              wtxRes.updated +
+              ccpRes.updated +
+              sipRes.updated +
+              trfRes.updated +
+              catRes.updated +
+              cfRes.updated +
+              bhRes.updated;
+            skippedCount +=
+              wtxRes.skipped +
+              ccpRes.skipped +
+              sipRes.skipped +
+              trfRes.skipped +
+              catRes.skipped +
+              cfRes.skipped +
+              bhRes.skipped;
 
-          // Write audit log
-          await db.auditEvents.add({
-            id: generateId('audit'),
-            type: 'DATA_IMPORTED',
-            entityType: 'system',
-            entityId: 'vault',
-            entityName: `Import (${strategy === 'merge' ? 'Merge & Update' : 'Add New Only'})`,
-            timestamp: new Date().toISOString(),
-            metadata: {
-              fileName: parsed.fileName,
-              format: parsed.format,
-              strategy,
-              addedCount,
-              updatedCount,
-              skippedCount,
-            },
-          });
-        }
-      );
+            // Merge portable settings ONLY — strictly preserve existing device-local security settings
+            if (strategy === 'merge' && parsed.settings) {
+              const existingDeviceSettings = await db.settings.get('user_settings');
+              const safeMergedSettings = mergePortableWithDeviceSecuritySettings(
+                parsed.settings,
+                existingDeviceSettings
+              );
+              await db.settings.put(safeMergedSettings);
+            }
+
+            // Write audit log atomically inside the transaction
+            await db.auditEvents.add({
+              id: generateId('audit'),
+              type: 'DATA_IMPORTED',
+              entityType: 'system',
+              entityId: 'vault',
+              entityName: `Import (${strategy === 'merge' ? 'Merge & Update' : 'Add New Only'})`,
+              timestamp: new Date().toISOString(),
+              metadata: {
+                fileName: parsed.fileName,
+                format: parsed.format,
+                strategy,
+                addedCount,
+                updatedCount,
+                skippedCount,
+                deviceSecurityPreserved: true,
+              },
+            });
+          }
+        );
+      });
 
       for (const cat of parsed.categoriesPresent) {
         const catStats = parsed.counts.byCategory[cat];
@@ -1872,6 +2053,7 @@ export async function executeImport(
       updatedCount,
       skippedCount,
       errors,
+      warnings,
       categoryBreakdown,
     };
   } catch (err: any) {
@@ -1886,6 +2068,7 @@ export async function executeImport(
       updatedCount: 0,
       skippedCount: 0,
       errors,
+      warnings,
       categoryBreakdown: [],
     };
   }

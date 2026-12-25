@@ -1,40 +1,38 @@
 import { useEffect, useState, useCallback } from 'react';
+import {
+  AppearancePreferences,
+  THEME_STORAGE_KEY,
+  APPEARANCE_STORAGE_KEY,
+  PRIVACY_STORAGE_KEY,
+  THEME_CHANGE_EVENT,
+  APPEARANCE_CHANGE_EVENT,
+  ThemeColorMode,
+  ThemeId,
+  applyAppearanceToDocument,
+  getLegacyThemeMode,
+  getThemeDefinition,
+  normalizeThemeId,
+  persistAppearanceToStorage,
+  readStoredAppearance,
+  resetAppearancePreferences,
+  sanitizeAppearancePreferences,
+} from '../services/themeEngine';
+import { setGlobalDisplayPreferences } from '../utils/formatters';
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = ThemeColorMode;
 
-export const THEME_STORAGE_KEY = 'afinity_theme';
-export const THEME_CHANGE_EVENT = 'afinity-theme-change';
-
-/**
- * Applies the specified theme classes and metadata to the document.
- */
-export function applyThemeToDocument(theme: ThemeMode) {
-  if (typeof document === 'undefined') return;
-
-  const root = document.documentElement;
-  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-
-  if (theme === 'light') {
-    root.classList.remove('dark');
-    root.classList.add('light', 'theme-light');
-    root.setAttribute('data-theme', 'light');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', '#f1f5f9');
-    }
-  } else {
-    root.classList.remove('light', 'theme-light');
-    root.classList.add('dark');
-    root.setAttribute('data-theme', 'dark');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', '#0a0f1d');
-    }
-  }
-}
+export {
+  THEME_STORAGE_KEY,
+  APPEARANCE_STORAGE_KEY,
+  PRIVACY_STORAGE_KEY,
+  THEME_CHANGE_EVENT,
+  APPEARANCE_CHANGE_EVENT,
+};
 
 /**
- * Reads system color scheme preference.
+ * Reads OS / system color scheme preference safely.
  */
-export function getSystemThemePreference(): ThemeMode {
+export function getSystemThemePreference(): ThemeColorMode {
   if (typeof window === 'undefined' || !window.matchMedia) {
     return 'dark';
   }
@@ -42,139 +40,158 @@ export function getSystemThemePreference(): ThemeMode {
 }
 
 /**
- * Hook to automatically synchronize the document theme class with the user's system preference
- * if no manual theme has been set in localStorage.
- *
- * Behavior:
- * 1. Checks localStorage for a manual theme ('afinity_theme').
- * 2. If a manual theme exists ('dark' or 'light'), applies and preserves the user's explicit choice.
- * 3. If NO manual theme exists in localStorage, automatically reads the OS / system preference
- *    via matchMedia('(prefers-color-scheme: dark)') and updates the document classes whenever
- *    the system preference changes.
- * 4. Listens for external updates (other tabs, settings modals, storage events) to keep state unified.
+ * Legacy helper kept for backward compatibility. Delegates straight to the
+ * authoritative theme engine without creating a competing theme pipeline.
+ */
+export function applyThemeToDocument(theme: ThemeMode | ThemeId) {
+  const current = readStoredAppearance();
+  const normalized = normalizeThemeId(theme);
+  const next: AppearancePreferences = { ...current, themeId: normalized };
+  applyAppearanceToDocument(next, getSystemThemePreference());
+}
+
+/**
+ * Authoritative hook synchronizing full AppearancePreferences (theme presets,
+ * system appearance, accents, typography, density, card style, chart options,
+ * animations, and device-local privacy mode) with the DOM, formatters, and
+ * cross-tab storage listeners.
  */
 export function useSystemThemeSync() {
-  const [manualTheme, setManualThemeState] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      return localStorage.getItem(THEME_STORAGE_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [systemTheme, setSystemTheme] = useState<ThemeColorMode>(() => getSystemThemePreference());
+  const [appearance, setAppearanceState] = useState<AppearancePreferences>(() => readStoredAppearance());
 
-  const [systemTheme, setSystemTheme] = useState<ThemeMode>(() => getSystemThemePreference());
+  const activeThemeDef = getThemeDefinition(appearance.themeId, systemTheme);
+  const resolvedTheme: ThemeColorMode = activeThemeDef.mode;
+  const isSystemSynchronized = appearance.themeId === 'system';
 
-  // Determine effective theme: manual theme takes precedence if present; otherwise system preference.
-  const resolvedTheme: ThemeMode =
-    manualTheme === 'light' || manualTheme === 'light_contrast'
-      ? 'light'
-      : manualTheme === 'dark'
-      ? 'dark'
-      : systemTheme;
-
-  const isSystemSynchronized = !manualTheme;
-
-  // Synchronize document theme class and attributes
+  // Apply appearance tokens to document + formatter display preferences
   useEffect(() => {
-    applyThemeToDocument(resolvedTheme);
-  }, [resolvedTheme]);
+    applyAppearanceToDocument(appearance, systemTheme);
+    setGlobalDisplayPreferences({
+      numberingSystem: appearance.numberingSystem,
+      numberDisplayMode: appearance.numberDisplayMode,
+      decimals: appearance.numberDecimals,
+      privacyMode: appearance.privacyMode,
+    });
+  }, [appearance, systemTheme]);
 
-  // Listen to system preference changes when no manual theme is set
+  // Listen to OS color-scheme changes in real time
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
     const handleSystemThemeChange = (e: MediaQueryListEvent | MediaQueryList) => {
-      const newSysTheme: ThemeMode = e.matches ? 'dark' : 'light';
-      setSystemTheme(newSysTheme);
-
-      // If no manual theme is stored in localStorage, immediately apply system preference to document
-      try {
-        const stored = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!stored) {
-          applyThemeToDocument(newSysTheme);
-        }
-      } catch {
-        applyThemeToDocument(newSysTheme);
-      }
+      const nextSys: ThemeColorMode = e.matches ? 'dark' : 'light';
+      setSystemTheme(nextSys);
     };
 
-    // Modern browsers
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener('change', handleSystemThemeChange);
       return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
-    }
-    // Safari / Legacy browsers
-    else if ('addListener' in mediaQuery) {
+    } else if ('addListener' in mediaQuery) {
       mediaQuery.addListener(handleSystemThemeChange);
-      return () => {
-        mediaQuery.removeListener(handleSystemThemeChange);
-      };
+      return () => mediaQuery.removeListener(handleSystemThemeChange);
     }
   }, []);
 
-  // Listen to storage changes (across tabs or within app)
+  // Sync across tabs & internal events
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === THEME_STORAGE_KEY) {
-        setManualThemeState(e.newValue);
+      if (
+        e.key === THEME_STORAGE_KEY ||
+        e.key === APPEARANCE_STORAGE_KEY ||
+        e.key === PRIVACY_STORAGE_KEY
+      ) {
+        setAppearanceState(readStoredAppearance());
       }
     };
 
-    const handleCustomThemeChange = (e: Event) => {
-      const customEvent = e as CustomEvent<{ theme: string | null }>;
-      if (customEvent.detail !== undefined) {
-        setManualThemeState(customEvent.detail.theme);
+    const handleAppearanceEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ appearance?: AppearancePreferences }>)?.detail;
+      if (detail?.appearance) {
+        setAppearanceState(sanitizeAppearancePreferences(detail.appearance));
       } else {
-        try {
-          setManualThemeState(localStorage.getItem(THEME_STORAGE_KEY));
-        } catch {
-          // ignore
-        }
+        setAppearanceState(readStoredAppearance());
+      }
+    };
+
+    const handleLegacyThemeEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ theme?: string | null }>)?.detail;
+      if (detail && detail.theme !== undefined) {
+        setAppearanceState((prev) => ({
+          ...prev,
+          themeId: detail.theme ? normalizeThemeId(detail.theme) : 'system',
+        }));
       }
     };
 
     window.addEventListener('storage', handleStorageChange);
-    window.addEventListener(THEME_CHANGE_EVENT, handleCustomThemeChange);
+    window.addEventListener(APPEARANCE_CHANGE_EVENT, handleAppearanceEvent);
+    window.addEventListener(THEME_CHANGE_EVENT, handleLegacyThemeEvent);
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener(THEME_CHANGE_EVENT, handleCustomThemeChange);
+      window.removeEventListener(APPEARANCE_CHANGE_EVENT, handleAppearanceEvent);
+      window.removeEventListener(THEME_CHANGE_EVENT, handleLegacyThemeEvent);
     };
   }, []);
 
-  // Public setter to set explicit manual theme (or clear to restore system sync)
-  const setManualTheme = useCallback((theme: ThemeMode | null) => {
-    try {
-      if (theme) {
-        localStorage.setItem(THEME_STORAGE_KEY, theme);
-      } else {
-        localStorage.removeItem(THEME_STORAGE_KEY);
+  const updateAppearance = useCallback(
+    (patch: Partial<AppearancePreferences>): AppearancePreferences => {
+      const base = readStoredAppearance();
+      const merged = sanitizeAppearancePreferences({ ...base, ...patch });
+      persistAppearanceToStorage(merged);
+      setAppearanceState(merged);
+      applyAppearanceToDocument(merged, getSystemThemePreference());
+      setGlobalDisplayPreferences({
+        numberingSystem: merged.numberingSystem,
+        numberDisplayMode: merged.numberDisplayMode,
+        decimals: merged.numberDecimals,
+        privacyMode: merged.privacyMode,
+      });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(APPEARANCE_CHANGE_EVENT, { detail: { appearance: merged } })
+        );
+        window.dispatchEvent(
+          new CustomEvent(THEME_CHANGE_EVENT, {
+            detail: { theme: getLegacyThemeMode(merged.themeId, getSystemThemePreference()) },
+          })
+        );
       }
-      setManualThemeState(theme);
-      window.dispatchEvent(
-        new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme } })
-      );
-    } catch (e) {
-      console.warn('Unable to access localStorage for theme persistence:', e);
-    }
-  }, []);
+      return merged;
+    },
+    []
+  );
 
-  // Helper to clear manual theme and restore system synchronization
+  const setManualTheme = useCallback(
+    (theme: ThemeMode | ThemeId | null) => {
+      updateAppearance({ themeId: theme ? normalizeThemeId(theme) : 'system' });
+    },
+    [updateAppearance]
+  );
+
   const resetToSystemTheme = useCallback(() => {
-    setManualTheme(null);
-  }, [setManualTheme]);
+    updateAppearance({ themeId: 'system' });
+  }, [updateAppearance]);
+
+  const resetAppearance = useCallback(() => {
+    const clean = resetAppearancePreferences();
+    return updateAppearance(clean);
+  }, [updateAppearance]);
 
   return {
     theme: resolvedTheme,
+    activeTheme: activeThemeDef,
+    appearance,
     isSystemSynchronized,
     systemPreference: systemTheme,
-    manualTheme,
+    manualTheme: appearance.themeId === 'system' ? null : appearance.themeId,
     setManualTheme,
+    updateAppearance,
     resetToSystemTheme,
+    resetAppearance,
   };
 }

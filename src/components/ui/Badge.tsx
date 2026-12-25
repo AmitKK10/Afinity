@@ -17,32 +17,32 @@ export const Badge: React.FC<BadgeProps> = ({
   id,
 }) => {
   const variantStyles = {
-    default: 'bg-slate-800/80 text-slate-300 border-slate-700/60',
-    warning: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    emerald: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    success: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    purple: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-    blue: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-    cyan: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
-    gold: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    coral: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    rose: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    danger: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-    amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    slate: 'bg-slate-800/80 text-slate-300 border-slate-700/60',
-    outline: 'bg-transparent text-slate-300 border-slate-700',
+    default: 'bg-[var(--color-bg-pill)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]',
+    warning: 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]',
+    emerald: 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]',
+    success: 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]',
+    purple: 'bg-purple-500/12 text-purple-300 border-purple-500/25',
+    blue: 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-info-border)]',
+    cyan: 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-info-border)]',
+    gold: 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]',
+    coral: 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]',
+    rose: 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]',
+    danger: 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]',
+    amber: 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]',
+    slate: 'bg-[var(--color-bg-pill)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]',
+    outline: 'bg-transparent text-[var(--color-text-secondary)] border-[var(--color-border-default)]',
   };
 
   const sizeStyles = {
-    sm: 'text-[10px] px-2 py-0.5 font-medium tracking-wide',
-    md: 'text-xs px-2.5 py-1 font-semibold tracking-normal',
+    sm: 'text-[10px] px-2 py-0.5 font-medium',
+    md: 'text-xs px-2.5 py-0.5 font-semibold',
   };
 
   return (
     <span
       id={id}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border whitespace-nowrap select-none font-heading',
+        'inline-flex items-center gap-1 rounded-md border whitespace-nowrap select-none font-heading',
         variantStyles[variant],
         sizeStyles[size],
         className

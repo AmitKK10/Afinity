@@ -6,6 +6,7 @@ import {
   ResponsiveContainer,
   Sector,
 } from 'recharts';
+import type { PieSectorShapeProps } from 'recharts/types/polar/Pie';
 import {
   PieChart as PieChartIcon,
   Coins,
@@ -57,7 +58,7 @@ interface AnalysisAllocationDonutProps {
   className?: string;
 }
 
-const renderAnalysisActiveShape = (props: any) => {
+const renderAnalysisSectorShape = (props: PieSectorShapeProps, selectedIndex: number | null) => {
   const {
     cx,
     cy,
@@ -66,20 +67,40 @@ const renderAnalysisActiveShape = (props: any) => {
     startAngle,
     endAngle,
     fill,
+    index,
+    isActive,
   } = props;
+  const expanded = isActive || (selectedIndex !== null && index === selectedIndex);
 
-  return (
-    <g>
+  if (!expanded) {
+    return (
       <Sector
         cx={cx}
         cy={cy}
-        innerRadius={innerRadius - 2}
+        innerRadius={innerRadius}
+        outerRadius={outerRadius}
+        startAngle={startAngle}
+        endAngle={endAngle}
+        fill={fill}
+        stroke="#0f172a"
+        strokeWidth={2}
+        style={{ transition: 'all 0.2s ease', cursor: 'pointer' }}
+      />
+    );
+  }
+
+  return (
+    <g style={{ cursor: 'pointer' }}>
+      <Sector
+        cx={cx}
+        cy={cy}
+        innerRadius={Math.max(0, innerRadius - 2)}
         outerRadius={outerRadius + 8}
         startAngle={startAngle}
         endAngle={endAngle}
         fill={fill}
         style={{
-          filter: `drop-shadow(0px 0px 8px ${fill}80)`,
+          filter: fill ? `drop-shadow(0px 0px 8px ${fill}80)` : undefined,
           transition: 'all 0.3s ease',
         }}
       />
@@ -321,8 +342,6 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
     return null;
   }, [activeIndex, currentSlices]);
 
-  const PieAny = Pie as any;
-
   return (
     <div
       id="afinity-analysis-allocation-donut-card"
@@ -415,7 +434,7 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
             <div className="w-full h-[280px] sm:h-[310px] relative">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <PieAny
+                  <Pie
                     data={currentSlices}
                     cx="50%"
                     cy="50%"
@@ -423,24 +442,19 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
                     outerRadius={105}
                     paddingAngle={3}
                     dataKey="value"
-                    activeIndex={activeIndex !== null ? activeIndex : undefined}
-                    activeShape={renderAnalysisActiveShape}
-                    onMouseEnter={(_: any, index: number) => setActiveIndex(index)}
+                    shape={(props: PieSectorShapeProps) => renderAnalysisSectorShape(props, activeIndex)}
+                    onMouseEnter={(_data, index) => setActiveIndex(index)}
                     onMouseLeave={() => setActiveIndex(null)}
-                    onClick={(_: any, index: number) => setActiveIndex(activeIndex === index ? null : index)}
-                    cursor="pointer"
+                    onClick={(_data, index) => setActiveIndex(activeIndex === index ? null : index)}
                     animationDuration={600}
                   >
                     {currentSlices.map((entry, index) => (
                       <Cell
                         key={`cell-${entry.id}-${index}`}
                         fill={entry.color}
-                        stroke="#0f172a"
-                        strokeWidth={2}
-                        className="transition-all duration-200 outline-none"
                       />
                     ))}
-                  </PieAny>
+                  </Pie>
                 </PieChart>
               </ResponsiveContainer>
 

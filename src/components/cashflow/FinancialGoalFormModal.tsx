@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Target,
   Calendar,
@@ -54,6 +54,7 @@ export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
   const [targetDate, setTargetDate] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     const trimmedName = name.trim();
@@ -101,6 +102,7 @@ export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const selectedCategoryObj = CATEGORIES.find((c) => c.id === category);
@@ -123,13 +125,14 @@ export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
       onSuccess?.(
         goalToEdit
           ? `Updated goal "${goalPayload.name}"`
-          : `Created new goal "${goalPayload.name}" with target ₹${formatRupee(parsedTarget)}`
+          : `Created new goal "${goalPayload.name}" with target ${formatRupee(parsedTarget)}`
       );
       onClose();
     } catch (err: any) {
       console.error('Failed to save financial goal:', err);
       setErrorMessage(err.message || 'Failed to save financial goal');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };

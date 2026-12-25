@@ -3,54 +3,67 @@
  * Step 2: Financial Data Engine & Local Persistence
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { DesktopSidebar } from './components/navigation/DesktopSidebar';
 import { BottomNav } from './components/navigation/BottomNav';
 import { TopHeader } from './components/navigation/TopHeader';
 import { SecondaryMenuSheet } from './components/navigation/SecondaryMenuSheet';
 import { QuickUpdateSheet } from './components/financial/QuickUpdateSheet';
 import { SplashScreen } from './components/splash/SplashScreen';
-import { SettingsModal } from './components/settings/SettingsModal';
-import { DataBackupModal } from './components/settings/DataBackupModal';
-import { CsvExportModal } from './components/settings/CsvExportModal';
-import { ImportDataModal } from './components/settings/ImportDataModal';
-import { PdfExportModal, PdfReportCategory } from './components/settings/PdfExportModal';
-import { OnboardingModal } from './components/onboarding/OnboardingModal';
+import type { PdfReportCategory } from './components/settings/PdfExportModal';
 import { HomePage } from './pages/Home/HomePage';
-import { AccountsPage } from './pages/Accounts/AccountsPage';
-import { InvestmentsPage } from './pages/Investments/InvestmentsPage';
-import { CreditPage } from './pages/Credit/CreditPage';
-import { AnalysisPage } from './pages/Analysis/AnalysisPage';
-import { WidgetsPage } from './pages/Widgets/WidgetsPage';
-import { CategoriesPage } from './pages/Categories/CategoriesPage';
-import { CashflowPage } from './pages/Cashflow/CashflowPage';
-import { FinancialHealthPage } from './pages/Health/FinancialHealthPage';
-import { DataIntegrityPage } from './pages/Integrity/DataIntegrityPage';
-import { AndroidWidgetModal } from './components/widgets/AndroidWidgetModal';
-import { CategoryManagementModal } from './components/categories/CategoryManagementModal';
 import { FinancialDataProvider, useFinancialData } from './context/FinancialDataContext';
-import { SecurityProvider } from './context/SecurityContext';
+import { SecurityProvider, useSecurity } from './context/SecurityContext';
 import { PasscodeLockScreen } from './components/security/PasscodeLockScreen';
 import { PwaInstallBanner } from './components/pwa/PwaInstallBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { PageSkeleton, VaultLoadError } from './components/ui/PageState';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
+import { isVaultMutationInProgress } from './services/backupRestoreService';
+import { hasUnsavedForms } from './utils/appSafety';
 import {
   CheckCircle2,
+  RefreshCw,
   WifiOff,
+  X,
 } from 'lucide-react';
+
+// Route-level lazy loading to reduce initial startup bundle
+const AccountsPage = lazy(() => import('./pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })));
+const InvestmentsPage = lazy(() => import('./pages/Investments/InvestmentsPage').then((m) => ({ default: m.InvestmentsPage })));
+const CreditPage = lazy(() => import('./pages/Credit/CreditPage').then((m) => ({ default: m.CreditPage })));
+const AnalysisPage = lazy(() => import('./pages/Analysis/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
+const WidgetsPage = lazy(() => import('./pages/Widgets/WidgetsPage').then((m) => ({ default: m.WidgetsPage })));
+const CategoriesPage = lazy(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
+const CashflowPage = lazy(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
+const FinancialHealthPage = lazy(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
+const DataIntegrityPage = lazy(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
+
+// Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import, settings) on demand
+const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const DataBackupModal = lazy(() => import('./components/settings/DataBackupModal').then((m) => ({ default: m.DataBackupModal })));
+const CsvExportModal = lazy(() => import('./components/settings/CsvExportModal').then((m) => ({ default: m.CsvExportModal })));
+const ImportDataModal = lazy(() => import('./components/settings/ImportDataModal').then((m) => ({ default: m.ImportDataModal })));
+const PdfExportModal = lazy(() => import('./components/settings/PdfExportModal').then((m) => ({ default: m.PdfExportModal })));
+const OnboardingModal = lazy(() => import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal })));
+const AndroidWidgetModal = lazy(() => import('./components/widgets/AndroidWidgetModal').then((m) => ({ default: m.AndroidWidgetModal })));
+const CategoryManagementModal = lazy(() => import('./components/categories/CategoryManagementModal').then((m) => ({ default: m.CategoryManagementModal })));
 
 function LayoutWrapper() {
   useSystemThemeSync();
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isLocked } = useSecurity();
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isQuickUpdateOpen, setIsQuickUpdateOpen] = useState<boolean>(false);
   const [isSecondaryMenuOpen, setIsSecondaryMenuOpen] = useState<boolean>(false);
   const [activeModalKey, setActiveModalKey] = useState<string | null>(null);
   const [pdfCategory, setPdfCategory] = useState<PdfReportCategory>('all');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [waitingSwWorker, setWaitingSwWorker] = useState<ServiceWorker | null>(null);
 
-  const { isOffline } = useFinancialData();
+  const { isOffline, isLoading, loadError, retryInitialLoad } = useFinancialData();
 
   // Listen for external open PDF events across views
   useEffect(() => {
@@ -62,6 +75,40 @@ function LayoutWrapper() {
     window.addEventListener('afinity-open-pdf-export', handleOpenPdf);
     return () => window.removeEventListener('afinity-open-pdf-export', handleOpenPdf);
   }, []);
+
+  // Listen for non-intrusive service worker update notifications
+  useEffect(() => {
+    const handleSwUpdate = (e: Event) => {
+      const worker = (e as CustomEvent<{ worker?: ServiceWorker }>)?.detail?.worker;
+      if (worker) {
+        setWaitingSwWorker(worker);
+      }
+    };
+    window.addEventListener('afinity-sw-update-available', handleSwUpdate);
+    return () => window.removeEventListener('afinity-sw-update-available', handleSwUpdate);
+  }, []);
+
+  // Wire PWA shortcut ?action=quick_update (supports both hash query and root search) safely when unlocked
+  useEffect(() => {
+    if (showSplash || isLocked) return;
+    const hashParams = new URLSearchParams(location.search);
+    const rootParams = new URLSearchParams(window.location.search);
+    const action = hashParams.get('action') || rootParams.get('action');
+    if (action === 'quick_update') {
+      setIsQuickUpdateOpen(true);
+      if (hashParams.has('action')) {
+        hashParams.delete('action');
+        const nextSearch = hashParams.toString();
+        navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+      }
+      if (rootParams.has('action')) {
+        rootParams.delete('action');
+        const nextRootSearch = rootParams.toString();
+        const nextUrl = `${window.location.pathname}${nextRootSearch ? `?${nextRootSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
+  }, [showSplash, isLocked, location.pathname, location.search, navigate]);
 
   // Onboarding auto-check
   const handleSplashFinish = useCallback(() => {
@@ -116,6 +163,14 @@ function LayoutWrapper() {
         return { title: 'Upcoming & Recurring Commitments', subtitle: 'Scheduled events, recurring commitments & expected cash movements' };
       case '/cashflow/analytics':
         return { title: 'Cashflow Analytics & Audit Trail', subtitle: 'Spending trends, category breakdown & transaction auditability' };
+      case '/health':
+      case '/financial-health':
+      case '/insights':
+        return { title: 'Financial Health & Insights', subtitle: 'Savings rate, emergency runway & personalized financial checks' };
+      case '/integrity':
+      case '/data-integrity':
+      case '/reconciliation':
+        return { title: 'Data Integrity & Reconciliation', subtitle: 'Audit checks, cross-ledger consistency & vault diagnostics' };
       default:
         return { title: 'Afinity Command Center', subtitle: 'Personal financial vault' };
     }
@@ -128,10 +183,43 @@ function LayoutWrapper() {
     }, 3500);
   };
 
+  const handleApplySwUpdate = () => {
+    if (!waitingSwWorker) return;
+    if (isVaultMutationInProgress()) {
+      showToast('Please wait for the active backup, restore, or import to finish before updating.');
+      return;
+    }
+    if (hasUnsavedForms()) {
+      showToast('Save or close open financial forms before reloading for the update.');
+      return;
+    }
+    let reloaded = false;
+    const onControllerChange = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker?.addEventListener('controllerchange', onControllerChange, { once: true });
+    waitingSwWorker.postMessage({ type: 'SKIP_WAITING' });
+    setWaitingSwWorker(null);
+  };
+
   const pageMeta = getPageMeta(location.pathname);
+
+  useEffect(() => {
+    document.title = `${pageMeta.title} — Afinity`;
+  }, [pageMeta.title]);
 
   return (
     <>
+      {/* Accessible skip link for keyboard users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-cyan-500 focus:text-slate-950 focus:font-bold focus:text-xs"
+      >
+        Skip to main content
+      </a>
+
       {/* 0. Passcode Lock Screen Overlay (Active when vault is locked) */}
       <PasscodeLockScreen />
 
@@ -140,8 +228,12 @@ function LayoutWrapper() {
 
       {/* Offline Banner */}
       {isOffline && (
-        <div className="bg-amber-600 text-slate-950 font-bold text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50">
-          <WifiOff className="w-4 h-4" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="bg-amber-600 text-slate-950 font-bold text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50"
+        >
+          <WifiOff className="w-4 h-4 shrink-0" />
           <span>Offline Mode Active — All financial data is being read and saved to local IndexedDB storage.</span>
         </div>
       )}
@@ -165,8 +257,14 @@ function LayoutWrapper() {
           />
 
           {/* Page View Container */}
-          <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+          <main id="main-content" tabIndex={-1} className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7 outline-none">
             <ErrorBoundary>
+              {isLoading ? (
+                <PageSkeleton />
+              ) : loadError ? (
+                <VaultLoadError message={loadError} onRetry={() => { void retryInitialLoad(); }} />
+              ) : (
+              <Suspense fallback={<PageSkeleton />}>
               <Routes>
                 {/* Home & Executive Dashboard */}
               <Route
@@ -293,6 +391,8 @@ function LayoutWrapper() {
                 element={<HomePage onQuickUpdateClick={() => setIsQuickUpdateOpen(true)} />}
               />
             </Routes>
+              </Suspense>
+              )}
             </ErrorBoundary>
           </main>
         </div>
@@ -337,86 +437,131 @@ function LayoutWrapper() {
           }}
         />
 
-        {/* Settings Modal */}
-        <SettingsModal
-          isOpen={activeModalKey === 'settings'}
-          onClose={() => setActiveModalKey(null)}
-          onOpenBackupModal={() => setActiveModalKey('backup')}
-          onOpenCsvModal={() => setActiveModalKey('csv_export')}
-          onOpenImportModal={() => setActiveModalKey('import_data')}
-          onOpenPdfModal={() => {
-            setPdfCategory('all');
-            setActiveModalKey('pdf_export');
-          }}
-          onOpenCategories={() => setActiveModalKey('categories')}
-          onOpenOnboarding={() => setActiveModalKey('onboarding')}
-          onSuccessToast={(msg) => showToast(msg)}
-        />
+        {/* Lazy-mounted heavy modals so PDF/backup/import libraries load strictly on demand */}
+        <Suspense fallback={null}>
+          {activeModalKey === 'settings' && (
+            <SettingsModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              onOpenBackupModal={() => setActiveModalKey('backup')}
+              onOpenCsvModal={() => setActiveModalKey('csv_export')}
+              onOpenImportModal={() => setActiveModalKey('import_data')}
+              onOpenPdfModal={() => {
+                setPdfCategory('all');
+                setActiveModalKey('pdf_export');
+              }}
+              onOpenCategories={() => setActiveModalKey('categories')}
+              onOpenOnboarding={() => setActiveModalKey('onboarding')}
+              onSuccessToast={(msg) => showToast(msg)}
+            />
+          )}
 
-        {/* Data Backup & Restore Modal */}
-        <DataBackupModal
-          isOpen={activeModalKey === 'backup'}
-          onClose={() => setActiveModalKey(null)}
-          onOpenCsvModal={() => setActiveModalKey('csv_export')}
-          onOpenImportModal={() => setActiveModalKey('import_data')}
-          onOpenPdfModal={() => {
-            setPdfCategory('all');
-            setActiveModalKey('pdf_export');
-          }}
-          onSuccessToast={(msg) => showToast(msg)}
-        />
+          {activeModalKey === 'backup' && (
+            <DataBackupModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              onOpenCsvModal={() => setActiveModalKey('csv_export')}
+              onOpenImportModal={() => setActiveModalKey('import_data')}
+              onOpenPdfModal={() => {
+                setPdfCategory('all');
+                setActiveModalKey('pdf_export');
+              }}
+              onSuccessToast={(msg) => showToast(msg)}
+            />
+          )}
 
-        {/* CSV Data Export Modal */}
-        <CsvExportModal
-          isOpen={activeModalKey === 'csv_export'}
-          onClose={() => setActiveModalKey(null)}
-          onOpenPdfModal={() => {
-            setPdfCategory('all');
-            setActiveModalKey('pdf_export');
-          }}
-          onSuccessToast={(msg) => showToast(msg)}
-        />
+          {activeModalKey === 'csv_export' && (
+            <CsvExportModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              onOpenPdfModal={() => {
+                setPdfCategory('all');
+                setActiveModalKey('pdf_export');
+              }}
+              onSuccessToast={(msg) => showToast(msg)}
+            />
+          )}
 
-        {/* PDF Financial Statement Export Modal */}
-        <PdfExportModal
-          isOpen={activeModalKey === 'pdf_export'}
-          onClose={() => setActiveModalKey(null)}
-          initialCategory={pdfCategory}
-          onSuccessToast={(msg) => showToast(msg)}
-        />
+          {activeModalKey === 'pdf_export' && (
+            <PdfExportModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              initialCategory={pdfCategory}
+              onSuccessToast={(msg) => showToast(msg)}
+            />
+          )}
 
-        {/* Financial Data Import Modal (JSON / CSV with Diff & Merge) */}
-        <ImportDataModal
-          isOpen={activeModalKey === 'import_data'}
-          onClose={() => setActiveModalKey(null)}
-          onSuccessToast={(msg) => showToast(msg)}
-          onOpenCsvModal={() => setActiveModalKey('csv_export')}
-        />
+          {activeModalKey === 'import_data' && (
+            <ImportDataModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              onSuccessToast={(msg) => showToast(msg)}
+              onOpenCsvModal={() => setActiveModalKey('csv_export')}
+            />
+          )}
 
-        {/* First-Use Onboarding Tour Modal */}
-        <OnboardingModal
-          isOpen={activeModalKey === 'onboarding'}
-          onClose={() => setActiveModalKey(null)}
-        />
+          {activeModalKey === 'onboarding' && (
+            <OnboardingModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+            />
+          )}
 
-        {/* Android Home Screen Widgets Quick Modal */}
-        <AndroidWidgetModal
-          isOpen={activeModalKey === 'widgets'}
-          onClose={() => setActiveModalKey(null)}
-        />
+          {activeModalKey === 'widgets' && (
+            <AndroidWidgetModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+            />
+          )}
 
-        {/* Money Manager Categories Management Modal */}
-        <CategoryManagementModal
-          isOpen={activeModalKey === 'categories'}
-          onClose={() => setActiveModalKey(null)}
-          onToast={(msg) => showToast(msg)}
-        />
+          {activeModalKey === 'categories' && (
+            <CategoryManagementModal
+              isOpen={true}
+              onClose={() => setActiveModalKey(null)}
+              onToast={(msg) => showToast(msg)}
+            />
+          )}
+        </Suspense>
+
+        {/* Non-intrusive Service Worker Update Banner */}
+        {waitingSwWorker && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed z-40 left-3 right-3 bottom-[78px] md:bottom-6 md:left-auto md:right-6 md:max-w-sm rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl shadow-black/80 px-4 py-3 flex items-center gap-3 text-xs text-slate-100"
+          >
+            <RefreshCw className="w-4 h-4 text-cyan-400 shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-white font-heading">Update ready</p>
+              <p className="text-[11px] text-slate-300">Reload safely when you finish your current task.</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleApplySwUpdate}
+              className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] shrink-0 cursor-pointer"
+            >
+              Update
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss update notification"
+              onClick={() => setWaitingSwWorker(null)}
+              className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Global Toast Notification */}
         {toastMessage && (
-          <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl shadow-black/80 flex items-center gap-2.5 text-xs font-bold text-white animate-in slide-in-from-top-4 duration-300">
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed top-5 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)] z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl shadow-black/80 flex items-center gap-2.5 text-xs font-bold text-white animate-in slide-in-from-top-4 duration-300"
+          >
             <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span>{toastMessage}</span>
+            <span className="truncate sm:whitespace-normal">{toastMessage}</span>
           </div>
         )}
       </div>

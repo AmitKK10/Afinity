@@ -237,13 +237,13 @@ export const ActionRequiredAlerts: React.FC<ActionRequiredAlertsProps> = ({ clas
     <div id="action-required-alerts-section" className={cn('space-y-3', className)}>
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-rose-400 font-heading">
+          <div className="w-2 h-2 rounded-full bg-[var(--color-negative)]" />
+          <h3 className="text-xs sm:text-sm font-semibold text-[var(--color-negative)] font-heading">
             Action Required ({actionItems.length})
           </h3>
         </div>
-        <span className="text-[11px] text-slate-400 font-mono">
-          Immediate Attention
+        <span className="text-[11px] text-[var(--color-text-muted)]">
+          Immediate attention
         </span>
       </div>
 

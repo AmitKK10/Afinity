@@ -176,7 +176,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
             </div>
           </div>
           <div className="text-xl font-black font-mono text-white mt-1">
-            ₹{formatRupee(currentMonthMetrics.income)}
+            {formatRupee(currentMonthMetrics.income)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Earned liquid earnings
@@ -194,7 +194,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
             </div>
           </div>
           <div className="text-xl font-black font-mono text-white mt-1">
-            ₹{formatRupee(currentMonthMetrics.expenses)}
+            {formatRupee(currentMonthMetrics.expenses)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Personal living spending
@@ -217,7 +217,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
               isNetSurplus ? 'text-emerald-400' : 'text-rose-400'
             )}
           >
-            {isNetSurplus ? '+' : '−'}₹{formatRupee(Math.abs(currentMonthMetrics.netCashflow))}
+            {isNetSurplus ? '+' : '−'}{formatRupee(Math.abs(currentMonthMetrics.netCashflow))}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Income − Expenses
@@ -235,7 +235,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
             </div>
           </div>
           <div className="text-xl font-black font-mono text-indigo-300 mt-1">
-            ₹{formatRupee(currentMonthMetrics.investments)}
+            {formatRupee(currentMonthMetrics.investments)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Capital deployed • ₹0 expense
@@ -298,7 +298,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
                     {m.investments > 0 && (
                       <div className="flex items-center justify-between text-indigo-400">
                         <span>Inv:</span>
-                        <span className="font-bold">₹{formatRupee(m.investments, { compact: true })}</span>
+                        <span className="font-bold">{formatRupee(m.investments, { compact: true })}</span>
                       </div>
                     )}
                   </div>
@@ -311,7 +311,7 @@ export const MonthlyCashflowCommandCard: React.FC<MonthlyCashflowCommandCardProp
                         isMonthSurplus ? 'text-emerald-400' : 'text-rose-400'
                       )}
                     >
-                      {isMonthSurplus ? '+' : '−'}₹{formatRupee(Math.abs(m.net), { compact: true })}
+                      {isMonthSurplus ? '+' : '−'}{formatRupee(Math.abs(m.net), { compact: true })}
                     </span>
                   </div>
                 </div>

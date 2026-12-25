@@ -53,13 +53,13 @@ export const KhatabookPersonCard: React.FC<KhatabookPersonCardProps> = ({
   return (
     <FinancialCard
       variant="default"
-      padding="md"
-      className={`relative overflow-hidden transition-all duration-200 hover:border-slate-700 cursor-pointer ${
+      padding="p-4"
+      className={`relative overflow-hidden transition-colors cursor-pointer ${
         isFullySettled
-          ? 'bg-slate-900/40 border-slate-800/60 opacity-80'
+          ? 'opacity-75'
           : isNetPositive
-          ? 'bg-slate-900/90 border-slate-800 hover:border-cyan-500/40'
-          : 'bg-slate-900/90 border-slate-800 hover:border-rose-500/40'
+          ? 'hover:border-[var(--color-info-border)]'
+          : 'hover:border-[var(--color-negative-border)]'
       }`}
       onClick={() => onClick(person)}
     >

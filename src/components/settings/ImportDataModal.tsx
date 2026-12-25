@@ -62,6 +62,7 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isParsing, setIsParsing] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const isImportingRef = useRef(false);
   const [parsedData, setParsedData] = useState<ParsedImportData | null>(null);
   const [selectedStrategy, setSelectedStrategy] = useState<ImportStrategy>('merge');
   const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>('all');
@@ -160,14 +161,24 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
   };
 
   const handleProceedToImport = async () => {
-    if (!parsedData) return;
+    if (!parsedData || isImportingRef.current || isImporting || isParsing) return;
+
+    if (selectedStrategy === 'replace' && !parsedData.canFullReplace) {
+      setValidationError(
+        'Full Vault Replace is disabled for CSV or partial imports. Please choose Merge & Update or Add New Only.'
+      );
+      return;
+    }
 
     if (selectedStrategy === 'replace' && step === 2) {
+      setValidationError(null);
       // Need confirmation step first
       setStep(3);
       return;
     }
 
+    setValidationError(null);
+    isImportingRef.current = true;
     setIsImporting(true);
     try {
       const res = await executeImport(parsedData, selectedStrategy);
@@ -175,13 +186,20 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
         await refreshAllData();
         setExecutionResult(res);
         setStep(4);
-        onSuccessToast(`✓ Successfully imported ${res.addedCount + res.updatedCount} records`);
+        if (res.warnings && res.warnings.length > 0) {
+          onSuccessToast(
+            `✓ Imported ${res.addedCount + res.updatedCount} records with ${res.warnings.length} notice(s)`
+          );
+        } else {
+          onSuccessToast(`✓ Successfully imported ${res.addedCount + res.updatedCount} records`);
+        }
       } else {
-        setValidationError(res.errors.join('. ') || 'Import failed during database transaction.');
+        setValidationError(res.errors.join('. ') || 'Import failed during database transaction. Database unchanged.');
       }
     } catch (err: any) {
-      setValidationError(err?.message || 'An unexpected error occurred during import.');
+      setValidationError(err?.message || 'An unexpected error occurred during import. Database unchanged.');
     } finally {
+      isImportingRef.current = false;
       setIsImporting(false);
     }
   };
@@ -223,7 +241,11 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
+      disableClose={isImporting}
+      closeOnBackdrop={!isImporting}
+      closeOnEscape={!isImporting}
       onClose={() => {
+        if (isImporting) return;
         resetModal();
         onClose();
       }}
@@ -341,8 +363,24 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
                   </div>
                   <p className="text-[11px] text-slate-400">
                     {(parsedData.fileSize / 1024).toFixed(1)} KB • {parsedData.totalRecordsCount} records found
+                    {parsedData.backupVersion && ` • Backup v${parsedData.backupVersion}`}
+                    {parsedData.databaseVersion !== undefined && ` (DB v${parsedData.databaseVersion})`}
                     {parsedData.exportedAt && ` • Exported ${formatFinancialDate(parsedData.exportedAt)}`}
                   </p>
+                  {parsedData.format === 'json' && (
+                    <p className="text-[10px] font-mono mt-0.5 text-slate-300">
+                      Integrity:{' '}
+                      {parsedData.checksumValid === true && parsedData.checksumAlgorithm === 'sha256' ? (
+                        <span className="text-emerald-400 font-semibold">SHA-256 Verified</span>
+                      ) : parsedData.checksumValid === true && parsedData.checksumAlgorithm === 'fnv-fallback' ? (
+                        <span className="text-amber-300 font-semibold">Fallback Checksum (FNV)</span>
+                      ) : parsedData.checksumValid === false ? (
+                        <span className="text-rose-400 font-semibold">Mismatch — Blocked</span>
+                      ) : (
+                        <span className="text-amber-300 font-semibold">Legacy / Unverified (no checksum)</span>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -354,6 +392,28 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
                 Change File
               </button>
             </div>
+
+            {validationError && (
+              <div className="p-3 rounded-2xl bg-rose-950/60 border border-rose-800 text-xs text-rose-200 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block">Import Blocked — Database Unchanged</span>
+                  <span className="text-[11px] text-rose-300/90 leading-relaxed">{validationError}</span>
+                </div>
+              </div>
+            )}
+
+            {parsedData.warnings && parsedData.warnings.length > 0 && (
+              <div className="p-2.5 rounded-2xl bg-amber-950/40 border border-amber-800/60 text-[11px] text-amber-200/90 space-y-1">
+                <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>Compatibility &amp; Security Notices:</span>
+                </div>
+                {parsedData.warnings.map((w, idx) => (
+                  <div key={idx} className="pl-5 text-[10px] text-amber-200/80">• {w}</div>
+                ))}
+              </div>
+            )}
 
             {/* Differential Action Counters */}
             <div className="grid grid-cols-3 gap-2.5">
@@ -590,12 +650,15 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
                 {/* Option 3: Replace Entire Vault */}
                 <button
                   type="button"
-                  onClick={() => setSelectedStrategy('replace')}
+                  disabled={!parsedData.canFullReplace}
+                  onClick={() => parsedData.canFullReplace && setSelectedStrategy('replace')}
                   className={cn(
-                    'p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1',
-                    selectedStrategy === 'replace'
-                      ? 'bg-rose-950/70 border-rose-500 text-rose-100 ring-1 ring-rose-500/40'
-                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 text-slate-400'
+                    'p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1',
+                    !parsedData.canFullReplace
+                      ? 'bg-slate-950/50 border-slate-800/60 text-slate-500 opacity-60 cursor-not-allowed'
+                      : selectedStrategy === 'replace'
+                      ? 'bg-rose-950/70 border-rose-500 text-rose-100 ring-1 ring-rose-500/40 cursor-pointer'
+                      : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 text-slate-400 cursor-pointer'
                   )}
                 >
                   <div className="flex items-center justify-between">
@@ -603,7 +666,9 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
                     {selectedStrategy === 'replace' && <Check className="w-3.5 h-3.5 text-rose-400" />}
                   </div>
                   <p className="text-[10px] text-slate-400 leading-snug">
-                    Replaces current vault completely with this backup file (requires confirmation).
+                    {parsedData.canFullReplace
+                      ? 'Replaces all 20 stores atomically with this backup. Device security stays intact.'
+                      : 'Disabled for CSV or partial imports to protect unrelated records.'}
                   </p>
                 </button>
               </div>
@@ -660,10 +725,20 @@ export const ImportDataModal: React.FC<ImportDataModalProps> = ({
                   You have selected to replace your current database records with <span className="font-semibold text-white">{parsedData.fileName}</span> ({parsedData.totalRecordsCount} records).
                 </p>
                 <p className="text-rose-300 font-medium pt-1">
-                  Existing bank accounts, credit cards, investments, and Khatabook records will be replaced. We strongly recommend saving a safety backup first.
+                  Existing financial records across all 20 stores will be replaced atomically. Your current device&apos;s passcode and biometric settings stay untouched. We strongly recommend saving a safety backup first.
                 </p>
               </div>
             </div>
+
+            {validationError && (
+              <div className="p-3 rounded-2xl bg-rose-950/60 border border-rose-800 text-xs text-rose-200 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block">Restore Failed — Database Unchanged</span>
+                  <span className="text-[11px] text-rose-300/90 leading-relaxed">{validationError}</span>
+                </div>
+              </div>
+            )}
 
             {/* Safety Backup Button */}
             <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">

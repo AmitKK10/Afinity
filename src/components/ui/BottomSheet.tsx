@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
@@ -10,7 +10,19 @@ interface BottomSheetProps {
   children: React.ReactNode;
   maxHeight?: string;
   id?: string;
+  disableClose?: boolean;
+  closeOnBackdrop?: boolean;
+  closeOnEscape?: boolean;
 }
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'textarea:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
   isOpen,
@@ -18,27 +30,80 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   title,
   subtitle,
   children,
-  maxHeight = 'max-h-[85vh]',
+  maxHeight = 'max-h-[88dvh]',
   id,
+  disableClose = false,
+  closeOnBackdrop = true,
+  closeOnEscape = true,
 }) => {
+  const titleId = useId();
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  const attemptClose = () => {
+    if (!disableClose) {
+      onClose();
+    }
+  };
+
   useEffect(() => {
     if (!isOpen) return;
 
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const raf = window.requestAnimationFrame(() => {
+      if (sheetRef.current && !sheetRef.current.contains(document.activeElement)) {
+        sheetRef.current.focus({ preventScroll: true });
+      }
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        if (closeOnEscape && !disableClose) {
+          onClose();
+        }
+        return;
+      }
+
+      if (e.key === 'Tab' && sheetRef.current) {
+        const focusables = Array.from(
+          sheetRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusables.length === 0) {
+          e.preventDefault();
+          sheetRef.current.focus({ preventScroll: true });
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || active === sheetRef.current || !sheetRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !sheetRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(raf);
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+        previousFocusRef.current.focus({ preventScroll: true });
+      }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, closeOnEscape, disableClose]);
 
   if (!isOpen) return null;
 
@@ -47,46 +112,52 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       id={id || 'afinity-bottom-sheet-portal'}
       role="dialog"
       aria-modal="true"
-      aria-label={title || 'Bottom Sheet'}
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={!title ? 'Bottom Sheet' : undefined}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all animate-in fade-in duration-200"
     >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
+        onClick={() => {
+          if (closeOnBackdrop) attemptClose();
+        }}
         aria-hidden="true"
       />
 
       {/* Sheet Container */}
       <div
+        ref={sheetRef}
+        tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#0d1527] border-t sm:border border-slate-700/80 shadow-2xl flex flex-col overflow-hidden pb-safe animate-in slide-in-from-bottom-8 duration-300',
+          'relative z-10 w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border-t sm:border border-[var(--color-border-default)] shadow-2xl flex flex-col overflow-hidden pb-safe animate-in slide-in-from-bottom-8 duration-300 outline-none',
           maxHeight
         )}
       >
         {/* Mobile Drag Bar Indicator */}
-        <div className="w-full flex justify-center pt-3 pb-1 sm:hidden">
-          <div className="w-12 h-1.5 rounded-full bg-slate-600/70" />
+        <div className="w-full flex justify-center pt-3 pb-1 sm:hidden" aria-hidden="true">
+          <div className="w-10 h-1 rounded-full bg-[var(--color-border-strong)]" />
         </div>
 
         {/* Header */}
         {(title || subtitle) && (
-          <div className="flex items-center justify-between px-5 pt-3 pb-3 border-b border-slate-800/80">
-            <div>
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3 pb-3 border-b border-[var(--color-border-subtle)]">
+            <div className="min-w-0">
               {title && (
-                <h3 className="text-base sm:text-lg font-bold text-white font-heading">
+                <h3 id={titleId} className="text-base sm:text-lg font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
                   {title}
                 </h3>
               )}
               {subtitle && (
-                <p className="text-xs text-slate-400 mt-0.5">{subtitle}</p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{subtitle}</p>
               )}
             </div>
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Close dialog"
-              className="p-2 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              onClick={attemptClose}
+              disabled={disableClose}
+              aria-label={disableClose ? 'Please wait until operation finishes' : 'Close dialog'}
+              className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] disabled:opacity-40 disabled:cursor-not-allowed text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
@@ -94,7 +165,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         )}
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-4">{children}</div>
       </div>
     </div>
   );

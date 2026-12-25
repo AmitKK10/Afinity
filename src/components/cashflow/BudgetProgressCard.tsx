@@ -175,11 +175,11 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
                         <div className="text-[10.5px] text-slate-400 font-mono">
                           {res.remainingAmount >= 0 ? (
                             <span className="text-emerald-400">
-                              ₹{formatRupee(res.remainingAmount)} remaining
+                              {formatRupee(res.remainingAmount)} remaining
                             </span>
                           ) : (
                             <span className="text-rose-400 font-bold">
-                              ₹{formatRupee(Math.abs(res.remainingAmount))} over
+                              {formatRupee(Math.abs(res.remainingAmount))} over
                             </span>
                           )}
                         </div>
@@ -188,9 +188,9 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
 
                     <div className="text-right shrink-0">
                       <div className="text-xs sm:text-sm font-black font-mono text-white">
-                        ₹{formatRupee(res.netActual)}
+                        {formatRupee(res.netActual)}
                         <span className="text-[10px] text-slate-400 font-normal">
-                          {' '}/ ₹{formatRupee(res.limitAmount)}
+                          {' '}/ {formatRupee(res.limitAmount)}
                         </span>
                       </div>
                       <div
@@ -231,11 +231,11 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
           <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono">
             <div className="flex items-center gap-3 text-slate-300">
               <span>
-                Total Budgeted: <strong className="text-white">₹{formatRupee(totalBudget)}</strong>
+                Total Budgeted: <strong className="text-white">{formatRupee(totalBudget)}</strong>
               </span>
               <span>•</span>
               <span>
-                Total Spent: <strong className="text-rose-400">₹{formatRupee(totalSpent)}</strong>
+                Total Spent: <strong className="text-rose-400">{formatRupee(totalSpent)}</strong>
               </span>
             </div>
             <div className="flex items-center gap-2">

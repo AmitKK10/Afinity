@@ -84,7 +84,7 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
             Total Accessible Liquid Capital
           </span>
           <div className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight mt-0.5">
-            ₹{formatRupee(liquidTotal)}
+            {formatRupee(liquidTotal)}
           </div>
         </div>
 
@@ -113,7 +113,7 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
             </span>
           </div>
           <div className="text-lg font-bold font-mono text-white mt-1">
-            ₹{formatRupee(bankTotal)}
+            {formatRupee(bankTotal)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Operational checking &amp; savings
@@ -135,7 +135,7 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
             </span>
           </div>
           <div className="text-lg font-bold font-mono text-white mt-1">
-            ₹{formatRupee(cashTotal)}
+            {formatRupee(cashTotal)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Cash vault &amp; hand denominations
@@ -157,7 +157,7 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
             </span>
           </div>
           <div className="text-lg font-bold font-mono text-white mt-1">
-            ₹{formatRupee(walletTotal)}
+            {formatRupee(walletTotal)}
           </div>
           <span className="text-[10px] text-slate-500 mt-1">
             Fast UPI &amp; prepaid store balances
@@ -170,7 +170,7 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
         <div className="flex items-center gap-2 text-slate-400">
           <CreditCard className="w-3.5 h-3.5 text-purple-400 shrink-0" />
           <span>
-            Credit Card Outstanding: <strong className="text-purple-300 font-mono">₹{formatRupee(creditCardTotal)}</strong>
+            Credit Card Outstanding: <strong className="text-purple-300 font-mono">{formatRupee(creditCardTotal)}</strong>
           </span>
         </div>
         <span className="text-[10.5px] text-slate-500 font-mono">

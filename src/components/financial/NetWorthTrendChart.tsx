@@ -28,8 +28,15 @@ const NetWorthTrendTooltip: React.FC<any> = ({ active, payload }) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
-      <div className="rounded-2xl bg-white dark:bg-[#0d1629]/95 p-3 border border-slate-200 dark:border-slate-700 shadow-xl dark:shadow-2xl backdrop-blur-md text-xs min-w-[170px]">
-        <p className="font-bold text-slate-900 dark:text-white mb-1.5 font-heading pb-1 border-b border-slate-200 dark:border-slate-800">
+      <div
+        className="rounded-2xl p-3 border shadow-xl text-xs min-w-[170px]"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <p className="font-bold mb-1.5 font-heading pb-1 border-b border-[var(--color-border-subtle)]" style={{ color: 'var(--chart-tooltip-text)' }}>
           {data.fullName}
         </p>
         <div className="space-y-1">
@@ -171,16 +178,16 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
               <XAxis
                 dataKey="name"
-                stroke="#64748b"
+                stroke="var(--chart-axis)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                stroke="#64748b"
+                stroke="var(--chart-axis)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}

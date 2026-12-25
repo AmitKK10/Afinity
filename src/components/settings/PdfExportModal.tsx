@@ -166,8 +166,8 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setSelectedCategory(initialCategory);
-      // Pre-load data cache
-      exportBackup().then((d) => setBackupCache(d)).catch(console.error);
+      // Pre-load data cache without recording a backup export audit event
+      exportBackup({ recordAudit: false }).then((d) => setBackupCache(d)).catch(console.error);
     } else {
       if (previewBlobUrl) {
         URL.revokeObjectURL(previewBlobUrl);

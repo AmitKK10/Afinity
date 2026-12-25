@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -128,6 +128,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
   const [notes, setNotes] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Initialize source and destination accounts when modal opens
@@ -214,7 +215,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     if (!validation.valid || !sourceAccount || !destAccount) {
@@ -222,6 +223,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       await executeCashflowTransfer({
@@ -238,12 +240,13 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
         occurrenceDate: initialValues?.occurrenceDate,
       });
 
-      onSuccess?.(`✓ Transferred ₹${formatRupee(numAmount)} from ${sourceAccount.name} to ${destAccount.name}`);
+      onSuccess?.(`✓ Transferred ${formatRupee(numAmount)} from ${sourceAccount.name} to ${destAccount.name}`);
       onClose();
     } catch (err: any) {
       console.error('Transfer failed:', err);
       setErrorMessage(err.message || 'Failed to execute transfer. Please try again.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -312,14 +315,14 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
                 <option value="" disabled>Select source account...</option>
                 {accountOptions.map((acc) => (
                   <option key={`src-${acc.key}`} value={acc.key} disabled={acc.key === destKey}>
-                    [{acc.sublabel}] {acc.name} — ₹{formatRupee(acc.balance)}
+                    [{acc.sublabel}] {acc.name} — {formatRupee(acc.balance)}
                   </option>
                 ))}
               </select>
               {sourceAccount && (
                 <div className="flex items-center justify-between text-[10.5px] text-slate-400 px-1 pt-0.5 font-mono">
                   <span>Available:</span>
-                  <span className="text-cyan-300 font-bold">₹{formatRupee(availableSourceBalance)}</span>
+                  <span className="text-cyan-300 font-bold">{formatRupee(availableSourceBalance)}</span>
                 </div>
               )}
             </div>
@@ -339,14 +342,14 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
                 <option value="" disabled>Select destination account...</option>
                 {accountOptions.map((acc) => (
                   <option key={`dst-${acc.key}`} value={acc.key} disabled={acc.key === sourceKey}>
-                    [{acc.sublabel}] {acc.name} — ₹{formatRupee(acc.balance)}
+                    [{acc.sublabel}] {acc.name} — {formatRupee(acc.balance)}
                   </option>
                 ))}
               </select>
               {destAccount && (
                 <div className="flex items-center justify-between text-[10.5px] text-slate-400 px-1 pt-0.5 font-mono">
                   <span>Current:</span>
-                  <span className="text-emerald-300 font-bold">₹{formatRupee(destAccount.balance)}</span>
+                  <span className="text-emerald-300 font-bold">{formatRupee(destAccount.balance)}</span>
                 </div>
               )}
             </div>
@@ -365,7 +368,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
                 onClick={() => setAmount(String(availableSourceBalance))}
                 className="text-[10.5px] font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer font-mono hover:underline"
               >
-                Use Full Available (₹{formatRupee(availableSourceBalance)})
+                Use Full Available ({formatRupee(availableSourceBalance)})
               </button>
             )}
           </div>
@@ -448,10 +451,10 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
                 <span className="truncate">{sourceAccount.name}:</span>
               </div>
               <div className="flex items-center gap-1.5 font-mono">
-                <span className="text-slate-400">₹{formatRupee(sourceAccount.balance)}</span>
+                <span className="text-slate-400">{formatRupee(sourceAccount.balance)}</span>
                 <ArrowRight className="w-3 h-3 text-slate-600" />
                 <span className="text-rose-300 font-bold">
-                  ₹{formatRupee(sourceAccount.balance - numAmount)} (−₹{formatRupee(numAmount)})
+                  {formatRupee(sourceAccount.balance - numAmount)} (−{formatRupee(numAmount)})
                 </span>
               </div>
             </div>
@@ -463,10 +466,10 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
                 <span className="truncate">{destAccount.name}:</span>
               </div>
               <div className="flex items-center gap-1.5 font-mono">
-                <span className="text-slate-400">₹{formatRupee(destAccount.balance)}</span>
+                <span className="text-slate-400">{formatRupee(destAccount.balance)}</span>
                 <ArrowRight className="w-3 h-3 text-slate-600" />
                 <span className="text-emerald-300 font-bold">
-                  ₹{formatRupee(destAccount.balance + numAmount)} (+₹{formatRupee(numAmount)})
+                  {formatRupee(destAccount.balance + numAmount)} (+{formatRupee(numAmount)})
                 </span>
               </div>
             </div>
@@ -500,7 +503,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
             <span>
               {isSubmitting
                 ? 'Transferring...'
-                : `Transfer Money ${numAmount > 0 ? `(₹${formatRupee(numAmount)})` : ''}`}
+                : `Transfer Money ${numAmount > 0 ? `(${formatRupee(numAmount)})` : ''}`}
             </span>
           </button>
         </div>

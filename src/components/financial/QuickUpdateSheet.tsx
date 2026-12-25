@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Banknote,
   Building2,
@@ -65,6 +65,8 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
   const [selectedEntityId, setSelectedEntityId] = useState<string>('');
   const [updatedAmount, setUpdatedAmount] = useState<string>('');
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Live Market Price State inside QuickUpdateSheet
@@ -261,6 +263,9 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingRef.current || isSubmitted) return;
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
     setErrorMessage(null);
 
     try {
@@ -332,6 +337,9 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
       }
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Update failed');
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -354,7 +362,13 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
     <>
       <BottomSheet
         isOpen={isOpen}
-        onClose={onClose}
+        disableClose={isSubmitting}
+        closeOnBackdrop={!isSubmitting}
+        closeOnEscape={!isSubmitting}
+        onClose={() => {
+          if (isSubmitting) return;
+          onClose();
+        }}
         title="Quick Financial Command & Update"
         subtitle="Update live account balances, physical cash notes, or sync market quotes"
       >
@@ -878,7 +892,7 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isSubmitted || isCurrentTabEmpty}
+            disabled={isSubmitting || isSubmitted || isCurrentTabEmpty}
             className={cn(
               'w-full py-3.5 px-4 rounded-xl font-bold text-sm shadow-xl flex items-center justify-center gap-2 transition-all cursor-pointer font-heading mt-4 disabled:opacity-50 disabled:cursor-not-allowed',
               isSubmitted
@@ -890,6 +904,11 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
               <>
                 <CheckCircle2 className="w-5 h-5 animate-bounce" />
                 <span>Saved to Local Vault!</span>
+              </>
+            ) : isSubmitting ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Saving...</span>
               </>
             ) : (
               <>

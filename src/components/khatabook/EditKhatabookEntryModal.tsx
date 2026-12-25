@@ -135,7 +135,7 @@ export const EditKhatabookEntryModal: React.FC<EditKhatabookEntryModalProps> = (
           <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-800/50 text-blue-300 flex items-start gap-2">
             <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
-              <strong>Settlement History Protected:</strong> ₹{formatRupee(currentPaid)} has already been settled. Changing the original amount will safely adjust remaining balance to (New Original - ₹{formatRupee(currentPaid)}).
+              <strong>Settlement History Protected:</strong> {formatRupee(currentPaid)} has already been settled. Changing the original amount will safely adjust remaining balance to (New Original - {formatRupee(currentPaid)}).
             </div>
           </div>
         )}

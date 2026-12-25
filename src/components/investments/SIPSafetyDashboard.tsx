@@ -151,18 +151,15 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
   return (
     <div id="sip-safety-dashboard" className="space-y-6 animate-in fade-in duration-300">
       {/* 1. TOP SUMMARY CARD (Active SIPs | Monthly Commitment | Upcoming 7-Day Requirement) */}
-      <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#0c1f36] via-[#0d1629] to-[#070b16] border border-blue-500/40 shadow-2xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="af-hero rounded-2xl p-5 sm:p-6 relative overflow-hidden">
         <div className="relative z-10 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-blue-300 font-heading">
+              <span className="text-sm font-semibold text-[var(--color-text-primary)] font-heading">
                 SIP Management
               </span>
               <Badge variant="blue" size="sm">
-                {activeSIPs.length} Active • {stoppedSIPs.length} Paused
+                {activeSIPs.length} Active · {stoppedSIPs.length} Paused
               </Badge>
             </div>
 

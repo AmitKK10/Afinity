@@ -51,10 +51,8 @@ export const LargeWidgetView: React.FC<LargeWidgetViewProps> = ({
   return (
     <div
       id="android-widget-large"
-      className="group relative w-full max-w-[390px] rounded-[26px] bg-[#080c16] border border-slate-800/90 p-4.5 shadow-2xl shadow-black/80 hover:border-cyan-500/40 transition-all select-none overflow-hidden flex flex-col justify-between"
+      className="af-card group relative w-full max-w-[390px] rounded-[26px] p-4.5 hover:border-[var(--color-border-strong)] transition-colors select-none overflow-hidden flex flex-col justify-between"
     >
-      {/* Ambient background glow */}
-      <div className="absolute top-0 right-0 w-48 h-32 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* 1. Header Bar: Logo, Name & Live Badge */}
       <div

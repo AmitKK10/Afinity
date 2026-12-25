@@ -54,8 +54,8 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
     return (
       <FinancialCard
         variant="elevated"
-        padding="md"
-        className="relative overflow-hidden border-cyan-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-[#0a1526]"
+        padding="p-4 sm:p-5"
+        className="relative overflow-hidden"
       >
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -101,8 +101,8 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
   return (
     <FinancialCard
       variant="elevated"
-      padding="md"
-      className="relative overflow-hidden border-cyan-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-[#0a1526]"
+      padding="p-4 sm:p-5"
+      className="relative overflow-hidden"
     >
       <div className="space-y-3">
         {/* Header */}

@@ -25,19 +25,19 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <div
       id={id}
       className={cn(
-        'flex flex-col items-center justify-center p-8 sm:p-12 text-center rounded-3xl bg-[#0e1629]/60 border border-dashed border-slate-800 my-4',
+        'af-card-subtle flex flex-col items-center justify-center p-8 sm:p-12 text-center border-dashed my-4',
         className
       )}
     >
-      <div className="w-14 h-14 rounded-2xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center text-cyan-400 mb-4 shadow-lg shadow-black/20">
-        <Icon className="w-7 h-7" />
+      <div className="w-12 h-12 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-accent-primary)] mb-4">
+        <Icon className="w-6 h-6" />
       </div>
 
-      <h3 className="text-base sm:text-lg font-bold text-white font-heading">
+      <h3 className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading tracking-tight">
         {title}
       </h3>
 
-      <p className="text-xs sm:text-sm text-slate-400 max-w-sm mt-1.5 mb-6 leading-relaxed">
+      <p className="text-xs sm:text-sm text-[var(--color-text-muted)] max-w-sm mt-1.5 mb-6 leading-relaxed">
         {description}
       </p>
 
@@ -45,7 +45,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-cyan-900/30 transition-all hover:scale-102 active:scale-98 cursor-pointer font-heading"
+          className="af-btn-primary inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer font-heading"
         >
           <PlusCircle className="w-4 h-4" />
           <span>{actionText}</span>

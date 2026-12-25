@@ -140,22 +140,14 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
       id={`holding-card-${holding.id}`}
       onClick={handleCardClick}
       className={cn(
-        'relative rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[#0c162c]/90 via-[#0a1122]/90 to-[#070b16]/95 border transition-all duration-200 shadow-xl overflow-hidden cursor-pointer group',
+        'af-card relative p-4 sm:p-5 transition-all duration-200 overflow-hidden cursor-pointer group',
         isArchived
-          ? 'border-slate-800 opacity-70'
+          ? 'opacity-70'
           : isPositive
-          ? 'border-slate-800/80 hover:border-emerald-500/40 hover:shadow-emerald-950/20'
-          : 'border-slate-800/80 hover:border-rose-500/40 hover:shadow-rose-950/20'
+          ? 'hover:border-[var(--color-positive-border)]'
+          : 'hover:border-[var(--color-negative-border)]'
       )}
     >
-      {/* Background ambient glow */}
-      <div
-        className={cn(
-          'absolute -top-10 -right-10 w-36 h-36 rounded-full blur-3xl pointer-events-none opacity-20',
-          isPositive ? 'bg-emerald-500' : 'bg-rose-500'
-        )}
-      />
-
       <div className="relative z-10 space-y-3.5">
         {/* Top Header: Logo + Name + Ticker + Broker Badge + Actions Menu */}
         <div className="flex items-start justify-between gap-3">

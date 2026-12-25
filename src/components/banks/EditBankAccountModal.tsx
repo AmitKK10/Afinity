@@ -385,7 +385,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
               <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800 flex items-center justify-between">
                 <div>
                   <span className="text-xs font-semibold text-slate-300 block">
-                    Average Balance Rule: {parseFloat(requiredAvgBalance) > 0 ? `₹${formatRupee(parseFloat(requiredAvgBalance))} (${avgPeriod.toUpperCase()})` : 'Zero Balance (No MAB)'}
+                    Average Balance Rule: {parseFloat(requiredAvgBalance) > 0 ? `${formatRupee(parseFloat(requiredAvgBalance))} (${avgPeriod.toUpperCase()})` : 'Zero Balance (No MAB)'}
                   </span>
                   <span className="text-[11px] text-slate-400">
                     {avgMonitoringEnabled ? 'Monitoring Active' : 'Monitoring Disabled'}
@@ -570,7 +570,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                           setActualAvgBalance(e.target.value);
                           setAvgSource('manual');
                         }}
-                        placeholder={`Current balance fallback: ₹${formatRupee(Number(balance || 0))}`}
+                        placeholder={`Current balance fallback: ${formatRupee(Number(balance || 0))}`}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                       />
                     </div>
@@ -616,11 +616,11 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-300">
-                        Configured {avgPeriod.toUpperCase()}: ₹{formatRupee(parseFloat(requiredAvgBalance))} • Tracked:{' '}
-                        ₹{formatRupee(parseFloat(actualAvgBalance) || parseFloat(balance) || 0)}
+                        Configured {avgPeriod.toUpperCase()}: {formatRupee(parseFloat(requiredAvgBalance))} • Tracked:{' '}
+                        {formatRupee(parseFloat(actualAvgBalance) || parseFloat(balance) || 0)}
                         {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) < parseFloat(requiredAvgBalance) && (
                           <span className="text-amber-400 font-bold ml-1">
-                            (Deficit: ₹{formatRupee(parseFloat(requiredAvgBalance) - (parseFloat(actualAvgBalance) || parseFloat(balance) || 0))})
+                            (Deficit: {formatRupee(parseFloat(requiredAvgBalance) - (parseFloat(actualAvgBalance) || parseFloat(balance) || 0))})
                           </span>
                         )}
                       </p>

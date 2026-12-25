@@ -67,8 +67,8 @@ export const CompareSnapshotsModal: React.FC<CompareSnapshotsModalProps> = ({
               options={sorted.map((s) => ({
                 value: s.id,
                 label: `${s.dateString || s.date} — ${s.label || s.snapshotType || 'Snapshot'}`,
-                sublabel: `${s.notes ? s.notes + ' • ' : ''}Net Worth`,
-                badge: formatRupee(s.netWorth || s.totalNetWorth || 0),
+                sublabel: `${s.note ? s.note + ' • ' : ''}Net Worth`,
+                badge: formatRupee(s.netWorth ?? s.totalNetWorth ?? 0),
                 badgeColor: 'cyan' as const,
               }))}
               showSearch={sorted.length > 5}
@@ -84,8 +84,8 @@ export const CompareSnapshotsModal: React.FC<CompareSnapshotsModalProps> = ({
               options={sorted.map((s) => ({
                 value: s.id,
                 label: `${s.dateString || s.date} — ${s.label || s.snapshotType || 'Snapshot'}`,
-                sublabel: `${s.notes ? s.notes + ' • ' : ''}Baseline Net Worth`,
-                badge: formatRupee(s.netWorth || s.totalNetWorth || 0),
+                sublabel: `${s.note ? s.note + ' • ' : ''}Baseline Net Worth`,
+                badge: formatRupee(s.netWorth ?? s.totalNetWorth ?? 0),
                 badgeColor: 'slate' as const,
               }))}
               showSearch={sorted.length > 5}

@@ -61,15 +61,12 @@ export const CashbackSection: React.FC<CashbackSectionProps> = ({
   return (
     <div
       id="cashback-tracking-section"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-neutral-900 via-neutral-900 to-neutral-950 border border-emerald-500/20 p-5 sm:p-6 shadow-xl"
+      className="af-card relative overflow-hidden p-5 sm:p-6"
     >
-      {/* Background ambient glow */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none" />
-
       {/* Header Row */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-800/80">
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-border-subtle)]">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+          <div className="p-2.5 rounded-2xl bg-[var(--color-positive-soft)] text-[var(--color-positive)] border border-[var(--color-positive-border)]">
             <Gift className="w-5 h-5" />
           </div>
           <div>

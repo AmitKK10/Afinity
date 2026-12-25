@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { setUnsavedFormState } from '../../utils/appSafety';
 import {
   Plus,
   Calendar,
@@ -110,6 +111,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
   const [goalContributionNotes, setGoalContributionNotes] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Derive selected category object
@@ -124,6 +126,21 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       .filter((s) => s.status === 'active' || s.status === 'ACTIVE')
       .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   }, [selectedCategory]);
+
+  // Report unsaved form state so SW update prompt won't reload over user input
+  useEffect(() => {
+    const isDirty =
+      isOpen &&
+      (amount.trim().length > 0 ||
+        description.trim().length > 0 ||
+        notes.trim().length > 0 ||
+        goalContributionAmount.trim().length > 0 ||
+        goalContributionNotes.trim().length > 0);
+    setUnsavedFormState('add-income-modal', isDirty);
+    return () => {
+      setUnsavedFormState('add-income-modal', false);
+    };
+  }, [isOpen, amount, description, notes, goalContributionAmount, goalContributionNotes]);
 
   // Reset or pre-fill form when modal opens
   useEffect(() => {
@@ -258,7 +275,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     const numericAmount = parseFloat(amount);
@@ -308,7 +325,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       }
       if (parsedContrib > numericAmount) {
         setErrorMessage(
-          `Goal contribution (₹${formatRupee(parsedContrib)}) cannot exceed total income (₹${formatRupee(numericAmount)})`
+          `Goal contribution (${formatRupee(parsedContrib)}) cannot exceed total income (${formatRupee(numericAmount)})`
         );
         return;
       }
@@ -320,6 +337,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       };
     }
 
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const input: CreateIncomeTransactionInput = {
@@ -341,9 +359,9 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       await addIncomeTransaction(input);
 
       onSuccess?.(
-        `Recorded ₹${formatRupee(numericAmount)} income into ${selectedDestinationAccount.name}${
+        `Recorded ${formatRupee(numericAmount)} income into ${selectedDestinationAccount.name}${
           goalContributionDetails
-            ? ` (₹${formatRupee(goalContributionDetails.contributionAmount)} allocated to ${goalContributionDetails.goalName})`
+            ? ` (${formatRupee(goalContributionDetails.contributionAmount)} allocated to ${goalContributionDetails.goalName})`
             : ''
         }`
       );
@@ -352,6 +370,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       console.error('Failed to save income transaction:', err);
       setErrorMessage(err.message || 'Failed to save income transaction. Please try again.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -534,7 +553,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                 <optgroup label="── Bank Accounts ──">
                   {activeBanks.map((b) => (
                     <option key={`bank:${b.id}`} value={`bank:${b.id}`}>
-                      {b.displayName || b.name} {b.last4 ? `(•••• ${b.last4})` : ''} — Bal: ₹{formatRupee(b.balance)}
+                      {b.displayName || b.name} {b.last4 ? `(•••• ${b.last4})` : ''} — Bal: {formatRupee(b.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -545,7 +564,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                 <optgroup label="── Physical Cash ──">
                   {activeCashVaults.map((c) => (
                     <option key={`cash:${c.id}`} value={`cash:${c.id}`}>
-                      {c.displayName || c.name} {c.location ? `(${c.location})` : ''} — Bal: ₹{formatRupee(c.balance)}
+                      {c.displayName || c.name} {c.location ? `(${c.location})` : ''} — Bal: {formatRupee(c.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -556,7 +575,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                 <optgroup label="── Digital Wallets ──">
                   {activeWallets.map((w) => (
                     <option key={`wallet:${w.id}`} value={`wallet:${w.id}`}>
-                      {w.displayName || w.name} — Bal: ₹{formatRupee(w.balance)}
+                      {w.displayName || w.name} — Bal: {formatRupee(w.balance)}
                     </option>
                   ))}
                 </optgroup>
@@ -651,7 +670,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                       >
                         {activeGoals.map((g) => (
                           <option key={g.id} value={g.id}>
-                            {g.name} (Target: ₹{formatRupee(g.targetAmount)})
+                            {g.name} (Target: {formatRupee(g.targetAmount)})
                           </option>
                         ))}
                       </select>
@@ -708,12 +727,12 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                       <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800/80 text-[11px] font-mono space-y-1">
                         <div className="flex justify-between text-slate-400">
                           <span>Total Inflow:</span>
-                          <span className="text-white font-semibold">₹{formatRupee(parsedAmount)}</span>
+                          <span className="text-white font-semibold">{formatRupee(parsedAmount)}</span>
                         </div>
                         <div className="flex justify-between text-emerald-400">
                           <span>Goal Allocation:</span>
                           <span className="font-bold">
-                            ₹{formatRupee(parseFloat(goalContributionAmount) || 0)}
+                            {formatRupee(parseFloat(goalContributionAmount) || 0)}
                           </span>
                         </div>
                         <div className="flex justify-between text-slate-300 pt-1 border-t border-slate-800 font-bold">
@@ -725,7 +744,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                                 : 'text-slate-300'
                             )}
                           >
-                            ₹{formatRupee(Math.max(0, parsedAmount - (parseFloat(goalContributionAmount) || 0)))}
+                            {formatRupee(Math.max(0, parsedAmount - (parseFloat(goalContributionAmount) || 0)))}
                           </span>
                         </div>
                       </div>
@@ -768,12 +787,12 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
               <div className="flex justify-between items-center">
                 <span className="text-slate-400">{selectedDestinationAccount.name} Balance:</span>
                 <span className="text-emerald-400 font-bold">
-                  ₹{formatRupee(selectedDestinationAccount.currentBalance)} → ₹{formatRupee(selectedDestinationAccount.currentBalance + parsedAmount)} (+₹{formatRupee(parsedAmount)})
+                  {formatRupee(selectedDestinationAccount.currentBalance)} → {formatRupee(selectedDestinationAccount.currentBalance + parsedAmount)} (+{formatRupee(parsedAmount)})
                 </span>
               </div>
               <div className="flex justify-between items-center pt-1 border-t border-slate-800">
                 <span className="text-slate-400">Net Worth Effect:</span>
-                <span className="text-emerald-400 font-bold">+₹{formatRupee(parsedAmount)}</span>
+                <span className="text-emerald-400 font-bold">+{formatRupee(parsedAmount)}</span>
               </div>
             </div>
           </div>

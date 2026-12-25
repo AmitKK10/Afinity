@@ -73,10 +73,17 @@ const ComparisonChartTooltip: React.FC<any> = ({ active, payload, activeTimefram
     const isPositiveMoM = data.momDelta >= 0;
 
     return (
-      <div className="rounded-2xl bg-slate-950/95 p-4 border border-cyan-900/60 shadow-2xl backdrop-blur-xl text-xs min-w-[240px] max-w-[280px] space-y-2.5 z-50">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+      <div
+        className="rounded-2xl p-4 border shadow-xl text-xs min-w-[240px] max-w-[280px] space-y-2.5 z-50"
+        style={{
+          backgroundColor: 'var(--chart-tooltip-bg)',
+          borderColor: 'var(--chart-tooltip-border)',
+          color: 'var(--chart-tooltip-text)',
+        }}
+      >
+        <div className="flex items-center justify-between pb-2 border-b border-[var(--color-border-subtle)]">
           <div>
-            <span className="font-bold text-white font-heading text-sm block">
+            <span className="font-bold font-heading text-sm block" style={{ color: 'var(--chart-tooltip-text)' }}>
               {data.fullName}
             </span>
             <span className="text-[10px] text-slate-400 font-mono">
@@ -677,18 +684,18 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
                   </linearGradient>
                 </defs>
 
-                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />}
+                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />}
 
                 <XAxis
                   dataKey="name"
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={{ stroke: '#334155' }}
                 />
 
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -762,18 +769,18 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
               </AreaChart>
             ) : viewMode === 'assets_vs_debt' ? (
               <LineChart data={chartData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
-                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />}
+                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />}
 
                 <XAxis
                   dataKey="name"
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={{ stroke: '#334155' }}
                 />
 
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
@@ -819,18 +826,18 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
               </LineChart>
             ) : (
               <LineChart data={chartData} margin={{ top: 12, right: 12, left: -10, bottom: 4 }}>
-                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />}
+                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />}
 
                 <XAxis
                   dataKey="name"
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={{ stroke: '#334155' }}
                 />
 
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--chart-axis)"
                   fontSize={11}
                   tickLine={false}
                   axisLine={false}
