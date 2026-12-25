@@ -3,7 +3,7 @@
  * Provides offline caching, lightning-fast asset loading, and full PWA installability.
  */
 
-const CACHE_NAME = 'afinity-vault-v1';
+const CACHE_NAME = 'afinity-vault-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -40,8 +40,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Skip non-GET requests and browser-extension / non-http URLs
-  if (request.method !== 'GET' || !request.url.startsWith('http')) {
+  // Skip non-GET requests, API routes, and browser-extension / non-http URLs
+  if (
+    request.method !== 'GET' ||
+    !request.url.startsWith('http') ||
+    new URL(request.url).pathname.startsWith('/api/')
+  ) {
     return;
   }
 

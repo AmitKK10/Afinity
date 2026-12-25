@@ -24,6 +24,7 @@ import { Badge } from '../ui/Badge';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { formatRupee, formatPercentage, formatPriceUpdatedTime } from '../../utils/formatters';
 import { calculateInvestmentProfitLoss, calculateInvestmentReturnPercentage } from '../../services/calculations';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
 interface InvestmentDetailModalProps {
@@ -50,10 +51,16 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
   if (!isOpen || !holding) return null;
 
   const rawType = (holding.assetType || holding.type || 'other').toString().toUpperCase();
-  const isStock = rawType === 'STOCK' || rawType === 'STOCKS';
+  const isUnlisted =
+    rawType === 'UNLISTED_EQUITY' ||
+    holding.priceStatus === 'unlisted' ||
+    !!resolveUnlistedSecurity(holding.displayName || '') ||
+    !!resolveUnlistedSecurity(holding.name || '') ||
+    !!resolveUnlistedSecurity(holding.symbol || '');
+  const isStock = !isUnlisted && (rawType === 'STOCK' || rawType === 'STOCKS');
   const isETF = rawType === 'ETF';
   const isMF = rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS';
-  const isUnlisted = rawType === 'UNLISTED_EQUITY' || holding.priceStatus === 'unlisted';
+  const isIPO = rawType === 'IPO';
   const isGold = rawType === 'GOLD';
   const isSGB = rawType === 'SGB';
 
@@ -203,10 +210,10 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
           {/* Current Market Price */}
           <div className="p-3 rounded-2xl bg-slate-900/60 border border-slate-800/80">
             <span className="text-slate-400 block text-[11px]">
-              {isStock ? 'CMP (NSE)' : isETF ? 'CMP (NSE)' : isMF ? 'Current NAV' : isUnlisted ? 'Valuation' : 'Market Price'}
+              {isStock ? 'CMP (NSE)' : isETF ? 'CMP (NSE)' : isMF ? 'Current NAV' : isUnlisted ? 'Valuation' : isIPO ? 'Issue Price' : 'Market Price'}
             </span>
             <span className="text-sm font-bold text-cyan-300 font-mono mt-0.5 block">
-              ₹{currPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              {currPrice > 0 ? `₹${currPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'Price unavailable'}
             </span>
           </div>
 

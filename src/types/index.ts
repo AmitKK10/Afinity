@@ -244,11 +244,13 @@ export type InternalTransferType =
   | 'fd_withdrawal'
   | 'fd_creation'
   | 'khatabook_receipt'
-  | 'khatabook_payment';
+  | 'khatabook_payment'
+  | 'cashback_credit'
+  | 'refund_credit';
 
 export interface InternalTransferRecord {
   id: string;
-  fromEntityType: 'bank' | 'cash' | 'wallet' | 'fd' | 'credit_card' | 'receivable' | 'payable' | 'khatabook';
+  fromEntityType: 'bank' | 'cash' | 'wallet' | 'fd' | 'credit_card' | 'receivable' | 'payable' | 'khatabook' | 'expense' | 'cashback';
   fromEntityId: string;
   fromEntityName: string;
   toEntityType: 'bank' | 'cash' | 'wallet' | 'fd' | 'credit_card' | 'receivable' | 'payable' | 'khatabook';
@@ -566,6 +568,7 @@ export interface CreditCard extends BaseEntity {
   financialResponsibility?: string; // backwards compatibility alias for managedBy/owner
   iPayThisCard?: boolean; // Derived or synchronized (e.g. managedBy === 'ME' or 'Me')
   lastFourDigits: string;
+  last4?: string; // alias for lastFourDigits
   maskedCardNumber?: string; // e.g. "•••• •••• •••• 4192"
   creditLimit: number;
   outstanding: number; // Pure numeric (can be negative if refund overpaid)
@@ -650,6 +653,7 @@ export interface CreditCardSafetyReport {
   insufficientCardsCount: number;
   totalShortfall: number;
   evaluations: CreditCardSafetyEvaluation[];
+  overallStatus?: 'safe' | 'warning' | 'deficit' | string;
 }
 
 export type PaymentRiskSource = 'NONE' | 'CREDIT_CARD' | 'SIP' | 'COMBINED';
@@ -837,6 +841,7 @@ export interface PortfolioPriceRefreshSummary {
   isCompleteSuccess: boolean;
   hasPartialFailures?: boolean;
   statusHeadline?: string;
+  updatedCount?: number;
 }
 
 export type InvestmentBroker =
@@ -883,7 +888,9 @@ export interface InvestmentHolding extends BaseEntity {
   // Asset classification
   assetType?: InvestmentAssetType;
   type?: InvestmentType | string; // backwards compatibility alias
+  category?: string; // backwards compatibility alias
   symbol?: string; // Ticker / Symbol (e.g. TATAMOTORS, INFY, PPFAS)
+  ticker?: string; // backwards compatibility alias for symbol
   isin?: string; // ISIN Code
 
   // Platform / Broker
@@ -908,6 +915,7 @@ export interface InvestmentHolding extends BaseEntity {
   priceFetchedAt?: string; // Timestamp when price fetch was performed
   lastUpdated?: string; // backwards compatibility alias
   schemeCode?: string; // AMFI Scheme Code for Indian Mutual Funds
+  amfiSchemeCode?: string; // backwards compatibility alias for schemeCode
   priceStatus?: InvestmentPriceStatus;
   priceFailureReason?: string;
   lastPriceAttemptAt?: string;
@@ -955,6 +963,7 @@ export interface SIPIndividualSafetyEvaluation {
   sipId: string;
   sip: SIPRecord;
   bankAccount: BankAccount | null;
+  bankAccountId?: string;
   bankName: string;
   accountDisplayName: string;
   accountNumberMasked: string;
@@ -990,11 +999,12 @@ export interface SIPBankSafetyEvaluation {
   availableBalance: number;
   totalRequiredAmount: number;
   totalCommittedNext30Days?: number;
+  totalCommitted?: number;
   shortfall: number;
   isInsufficient: boolean;
   activeSipCount: number;
   sips: SIPRecord[];
-  sipsDue?: { sipId: string; fundName: string; amount: number }[];
+  sipsDue?: { sipId: string; fundName: string; amount: number; nextDeductionDate?: string }[];
   nextDeductionDate: string;
   sameDateGroups: {
     date: string;
@@ -1088,30 +1098,44 @@ export interface IPOApplication extends BaseEntity {
   allotmentDate: string;
   listingDate?: string;
   bankUsed: string;
+  bankAccountId?: string;
+  allottedLots?: number;
+  allottedQuantity?: number;
+  allottedPrice?: number;
+  allottedAmount?: number;
+  convertedHoldingId?: string;
+  applicationNumber?: string;
   includeInNetWorth?: boolean; // Default false to avoid double counting bank balance
   isDeductedFromBank?: boolean; // Indicates if bank balance was already adjusted
+  amountBlocked?: number; // alias for blockedAmount
+  bidAmount?: number; // alias
+  broker?: string; // alias
 }
 
 /** Khatabook Receivables and Payables */
 export interface KhatabookEntry extends BaseEntity {
   personName: string;
+  partyName?: string; // alias for personName
   phone?: string;
   contactNumber?: string;
-  entryType: KhatabookType; // 'RECEIVABLE' | 'PAYABLE'
+  entryType?: KhatabookType; // 'RECEIVABLE' | 'PAYABLE'
   type?: KhatabookType; // alias for backwards compatibility
   amount: number; // current remaining amount
-  originalAmount: number; // initial transaction total
-  paidAmount: number; // amount paid/received so far
-  remainingAmount: number; // originalAmount - paidAmount
+  originalAmount?: number; // initial transaction total
+  paidAmount?: number; // amount paid/received so far
+  remainingAmount?: number; // originalAmount - paidAmount
   date?: string; // transaction entry date
   dueDate?: string; // optional due date
   status: KhatabookStatus; // 'OPEN' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'ARCHIVED' | 'active'
   notes?: string;
   reason?: string; // alias
+  description?: string; // alias
   includeInNetWorth?: boolean; // Default true
   isSettled?: boolean; // backwards-compatible flag
   settledDate?: string;
   lastUpdated?: string;
+  cashflowTransactionId?: string; // Linkage to Cashflow Smart Split
+  isSmartSplit?: boolean;
 }
 
 /** Historical Financial Balance Change Record */
@@ -1125,6 +1149,9 @@ export interface BalanceHistoryRecord {
   changeAmount: number;
   timestamp: string; // ISO 8601
   notes?: string;
+  delta?: number; // alias for changeAmount
+  reason?: string; // alias for notes
+  accountName?: string; // alias for entityName
 }
 
 /** Audit Event for full traceability */
@@ -1184,8 +1211,20 @@ export type AuditEventType =
   | 'SIP_RESUMED'
   | 'SIP_DELETED'
   | 'SNAPSHOT_RECORDED' 
+  | 'EXPENSE_REFUNDED'
+  | 'CASHFLOW_TRANSFER'
+  | 'RECURRING_COMMITMENT_RECORDED'
+  | 'RECURRING_COMMITMENT_SKIPPED'
+  | 'RECURRING_COMMITMENT_CREATED'
+  | 'RECURRING_COMMITMENT_UPDATED'
+  | 'RECURRING_COMMITMENT_DELETED'
+  | 'INVESTMENT_CONTRIBUTION'
   | 'DATA_IMPORTED' 
-  | 'DATA_RESET';
+  | 'DATA_RESET'
+  | 'BACKUP_CREATED'
+  | 'BACKUP_RESTORED'
+  | 'IMPORT_COMPLETED'
+  | 'IMPORT_REJECTED';
 
 export interface AuditEvent {
   id: string;
@@ -1195,6 +1234,8 @@ export interface AuditEvent {
   entityName?: string;
   timestamp: string; // ISO 8601
   metadata?: Record<string, unknown>;
+  details?: any; // alias for metadata
+  action?: string; // alias for type
 }
 
 /** Historical Financial Snapshot Breakdown */
@@ -1244,6 +1285,7 @@ export interface FinancialSnapshot {
   totalIPOBlocked: number;
   growwCash?: number;
   note?: string;
+  notes?: string; // alias for note
   createdAt?: string;
   categoryBreakdown?: CategoryBreakdown;
 
@@ -1358,12 +1400,18 @@ export interface MonthOverMonthComparison {
 
 /** Dashboard Card Identification & Customization */
 export type DashboardCardId =
+  | 'daily_money_overview'
   | 'quick_financial_snapshot'
   | 'financial_health_summary'
   | 'net_worth_hero'
+  | 'liquidity_snapshot'
+  | 'monthly_cashflow'
+  | 'budget_health'
+  | 'financial_goals'
   | 'action_required'
   | 'safe_cash_commitments'
   | 'upcoming_30_days'
+  | 'recent_activity'
   | 'quick_actions'
   | 'asset_liability_grid'
   | 'asset_distribution'
@@ -1412,6 +1460,14 @@ export interface UserSettings {
   dashboardPreset?: DashboardPresetKey;
   // SIP Risk Reminder Preferences
   sipReminderPreferences?: Record<string, boolean>;
+  // Recurring Commitments & Scheduled Calendar (Task 11)
+  recurringCommitments?: RecurringCommitment[];
+  skippedOccurrences?: Record<string, { skippedAt: string; reason?: string }>;
+  // Category Budgets & Planning Limits (Task 12)
+  categoryBudgets?: CategoryBudget[];
+  budgetAlertThresholdDefault?: number;
+  // Financial Goals & Goal Contributions (Task 13)
+  financialGoals?: FinancialGoal[];
 }
 
 /** Aggregated Portfolio Summary */
@@ -1433,11 +1489,51 @@ export interface PortfolioSummary {
   lastValuationTimestamp: string;
 }
 
-/** Complete Backup JSON schema */
+/** Backup Metadata (Task 19) */
+export interface BackupMetadata {
+  backupVersion: string; // e.g. "2.1"
+  appVersion: string; // e.g. "1.0.0"
+  databaseVersion: number; // 11
+  createdAt: string; // ISO 8601
+  totalRecords: number;
+  recordCounts: Record<string, number>;
+  checksum: string; // SHA-256 hash of the serialized data payload
+  schemaVersion: number;
+}
+
+/** Complete Backup JSON schema (Hardened for Disaster Recovery) */
 export interface ExportedBackupData {
+  backupVersion?: string;
+  appVersion?: string;
+  createdAt?: string;
+  databaseVersion?: number;
+  metadata?: BackupMetadata;
+  checksum?: string;
   version: number;
   exportedAt: string;
   dataVersion: number;
+  data?: {
+    banks?: Bank[];
+    bankAccounts: BankAccount[];
+    fixedDeposits: FixedDepositAccount[];
+    cashHoldings: CashHoldingAccount[];
+    wallets: DigitalWallet[];
+    creditCards: CreditCard[];
+    creditLimitGroups: CreditLimitGroup[];
+    creditCardPayments?: CreditCardPayment[];
+    investmentHoldings: InvestmentHolding[];
+    ipoApplications: IPOApplication[];
+    khatabookEntries: KhatabookEntry[];
+    sips?: SIPRecord[];
+    transfers?: InternalTransferRecord[];
+    walletTransactions?: WalletTransaction[];
+    snapshots: FinancialSnapshot[];
+    balanceHistory: BalanceHistoryRecord[];
+    auditEvents: AuditEvent[];
+    settings: UserSettings;
+    transactionCategories?: TransactionCategory[];
+    cashflowTransactions?: CashflowTransaction[];
+  };
   banks?: Bank[];
   bankAccounts: BankAccount[];
   fixedDeposits: FixedDepositAccount[];
@@ -1456,4 +1552,692 @@ export interface ExportedBackupData {
   balanceHistory: BalanceHistoryRecord[];
   auditEvents: AuditEvent[];
   settings: UserSettings;
+  transactionCategories?: TransactionCategory[];
+  cashflowTransactions?: CashflowTransaction[];
 }
+
+export interface BackupValidationReport {
+  isValid: boolean;
+  backupVersion: string;
+  databaseVersion: number;
+  createdAt?: string;
+  totalRecords: number;
+  storeCounts: Record<string, number>;
+  errors: string[];
+  warnings: string[];
+  conflicts: string[];
+  checksum: string;
+  checksumValid?: boolean;
+  isForwardIncompatible?: boolean;
+  isLegacyFormat?: boolean;
+}
+
+export interface RestoreExecutionResult {
+  success: boolean;
+  totalRestored: number;
+  storeCounts: Record<string, number>;
+  restoredAt: string;
+  errors: string[];
+  integrityReport?: any;
+  netWorthReconciled: boolean;
+  restoredNetWorth: number;
+  calculatedNetWorth: number;
+}
+
+/** Cashflow Transaction Engine (Task 3, 5, 9 & 14) */
+export type CashflowTransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'CARD_PAYMENT' | 'INVESTMENT';
+export type CashflowPaymentSourceType = 'bank' | 'cash' | 'wallet' | 'credit_card';
+
+/** Cashflow Investment Contribution Details (Task 14) */
+export interface CashflowInvestmentDetails {
+  investmentId?: string;
+  investmentName?: string;
+  investmentType?: string;
+  sipId?: string;
+  investmentTransactionId?: string;
+  amount: number;
+  unitsPurchased?: number;
+  purchaseNav?: number;
+}
+
+export interface CashflowSplitParticipant {
+  personName: string;
+  share: number;
+  khatabookEntryId?: string;
+  settledAmount?: number;
+  isSettled?: boolean;
+}
+
+export interface CashflowSplitDetails {
+  isSplit: boolean;
+  totalAmount: number; // Total bill paid at the source (e.g. ₹1000)
+  myShare: number;     // User's personal share (e.g. ₹400)
+  theirShare?: number;  // External person's share (V1 compatibility)
+  personName?: string;  // Name of the other person/entity (V1 compatibility)
+  khatabookEntryId?: string; // ID of the linked Dues & Receivables record (V1 compatibility)
+  participants?: CashflowSplitParticipant[]; // V2: Multiple participants
+}
+
+/** Cashflow Cashback & Rewards (Task 8) */
+export interface CashflowCashbackDetails {
+  enabled: boolean;
+  amount: number;
+  destinationType: 'bank' | 'cash' | 'wallet';
+  destinationId: string;
+  destinationName: string;
+  notes?: string;
+  linkedTransactionId?: string;
+  createdAt?: string;
+}
+
+/** Cashflow Refund Record (Task 8) */
+export interface CashflowRefundRecord {
+  id: string;
+  amount: number;
+  myRefundShare?: number;
+  destinationType: 'bank' | 'cash' | 'wallet';
+  destinationId: string;
+  destinationName: string;
+  date: string;
+  notes?: string;
+  createdAt: string;
+  originalTransactionId: string;
+}
+
+export interface CashflowRefundDetails {
+  totalRefunded: number;
+  myTotalRefundShare?: number;
+  remainingRefundable: number;
+  refunds: CashflowRefundRecord[];
+}
+
+export interface CashflowTransaction {
+  id: string;
+  type: CashflowTransactionType; // 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'CARD_PAYMENT'
+  categoryId: string;
+  categoryName?: string;
+  subcategoryId: string;
+  subcategoryName?: string;
+  amount: number; // For split expenses: myShare. For transfers/card payments: transferred amount
+  totalAmount?: number; // Total bill paid at the source (when split)
+  date: string; // ISO date YYYY-MM-DD
+  paymentSourceType: CashflowPaymentSourceType;
+  paymentSourceId: string;
+  paymentSourceName?: string;
+  paymentSourceDetails?: string;
+  destinationType?: CashflowPaymentSourceType;
+  destinationId?: string;
+  destinationName?: string;
+  destinationDetails?: string;
+  merchant?: string; // Merchant / Description (optional)
+  description?: string; // Description / Source (optional)
+  notes?: string;    // Notes (optional)
+  isSplit?: boolean;
+  splitDetails?: CashflowSplitDetails;
+  cashbackDetails?: CashflowCashbackDetails;
+  refundDetails?: CashflowRefundDetails;
+  linkedTransferId?: string;
+  linkedPaymentId?: string;
+  // Scheduled & Recurring Commitment Linkage (Task 11)
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+  // Financial Goal Contribution Linkage (Task 13)
+  goalContributionDetails?: GoalContributionDetails;
+  // Investment & SIP Contribution Linkage (Task 14)
+  investmentDetails?: CashflowInvestmentDetails;
+  // Quick Copy Linkage (Task 18 & 19)
+  copiedFromTransactionId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecordInvestmentContributionInput {
+  sourceType: 'bank' | 'cash' | 'wallet';
+  sourceId: string;
+  investmentId?: string;
+  investmentName?: string;
+  investmentType?: InvestmentAssetType | string;
+  sipId?: string;
+  amount: number;
+  date?: string; // YYYY-MM-DD
+  notes?: string;
+  unitsPurchased?: number;
+  purchaseNav?: number;
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+}
+
+export interface CreateTransferTransactionInput {
+  fromEntityType: 'bank' | 'cash' | 'wallet';
+  fromEntityId: string;
+  toEntityType: 'bank' | 'cash' | 'wallet';
+  toEntityId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  notes?: string;
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+}
+
+export interface CreateExpenseTransactionInput {
+  categoryId: string;
+  subcategoryId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  paymentSourceType: CashflowPaymentSourceType;
+  paymentSourceId: string;
+  merchant?: string;
+  notes?: string;
+  isSplit?: boolean;
+  splitDetails?: {
+    totalAmount: number;
+    myShare: number;
+    theirShare?: number; // V1 compat
+    personName?: string; // V1 compat
+    participants?: Array<{
+      personName: string;
+      share: number;
+    }>;
+  };
+  cashbackDetails?: {
+    enabled: boolean;
+    amount: number;
+    destinationType: 'bank' | 'cash' | 'wallet';
+    destinationId: string;
+    notes?: string;
+  };
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+  copiedFromTransactionId?: string;
+}
+
+export interface RecordExpenseRefundInput {
+  transactionId: string;
+  amount: number;
+  myRefundShare?: number;
+  destinationType: 'bank' | 'cash' | 'wallet';
+  destinationId: string;
+  date: string;
+  notes?: string;
+}
+
+export interface CreateIncomeTransactionInput {
+  categoryId: string;
+  subcategoryId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  paymentSourceType: 'bank' | 'cash' | 'wallet';
+  paymentSourceId: string;
+  description?: string;
+  notes?: string;
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+  // Financial Goal Contribution Linkage (Task 13)
+  goalContributionDetails?: GoalContributionDetails;
+}
+
+/** Recurring Commitments & Scheduled Events (Task 11) */
+export type RecurringCommitmentType = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'CARD_PAYMENT' | 'SIP';
+export type RecurringFrequency = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+export type ScheduledOccurrenceStatus = 'UPCOMING' | 'DUE' | 'RECORDED' | 'SKIPPED';
+
+export interface RecurringCommitment {
+  id: string;
+  name: string;
+  type: RecurringCommitmentType;
+  amount: number;
+  frequency: RecurringFrequency;
+  dayOfMonth?: number; // 1-31 for monthly
+  startDate?: string;
+  endDate?: string;
+  categoryId?: string;
+  categoryName?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  sourceType?: 'bank' | 'cash' | 'wallet' | 'credit_card';
+  sourceId?: string;
+  sourceName?: string;
+  destinationType?: 'bank' | 'cash' | 'wallet' | 'credit_card';
+  destinationId?: string;
+  destinationName?: string;
+  linkedCardId?: string;
+  linkedSipId?: string;
+  notes?: string;
+  status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ScheduledEventOccurrence {
+  id: string; // unique occurrence ID: `${commitmentId}_${date}`
+  commitmentId: string;
+  name: string;
+  type: RecurringCommitmentType;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  relativeLabel: string; // "Due Today", "Tomorrow", "In 3 days", "Overdue"
+  daysRemaining: number;
+  isDue: boolean; // today or past
+  isOverdue: boolean;
+  status: ScheduledOccurrenceStatus; // 'UPCOMING' | 'DUE' | 'RECORDED' | 'SKIPPED'
+  frequency: RecurringFrequency;
+  categoryId?: string;
+  categoryName?: string;
+  subcategoryId?: string;
+  subcategoryName?: string;
+  sourceType?: 'bank' | 'cash' | 'wallet' | 'credit_card';
+  sourceId?: string;
+  sourceName?: string;
+  destinationType?: 'bank' | 'cash' | 'wallet' | 'credit_card';
+  destinationId?: string;
+  destinationName?: string;
+  linkedCardId?: string;
+  linkedSipId?: string;
+  linkedTransactionId?: string; // If RECORDED, link to actual CashflowTransaction.id
+  notes?: string;
+}
+
+/** Money Manager Transaction Category System */
+export type TransactionCategoryType = 'EXPENSE' | 'INCOME';
+
+export interface TransactionSubcategory {
+  id: string; // e.g. "sub_exp_food_lunch" or unique ID
+  name: string;
+  categoryId: string;
+  categoryType: TransactionCategoryType;
+  status: EntityStatus; // 'active' | 'archived'
+  order?: number;
+  icon?: string;
+  color?: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt?: string;
+}
+
+export interface TransactionCategory extends BaseEntity {
+  type: TransactionCategoryType; // 'EXPENSE' | 'INCOME'
+  icon?: string;
+  color?: string;
+  colorTheme?: string;
+  order?: number;
+  isSystemDefault?: boolean;
+  subcategories: TransactionSubcategory[];
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  type: TransactionCategoryType;
+  icon?: string;
+  color?: string;
+  colorTheme?: string;
+  order?: number;
+}
+
+export interface UpdateCategoryInput {
+  name?: string;
+  icon?: string;
+  color?: string;
+  colorTheme?: string;
+  order?: number;
+  status?: EntityStatus;
+}
+
+export interface CreateSubcategoryInput {
+  name: string;
+  icon?: string;
+  color?: string;
+  order?: number;
+}
+
+export interface UpdateSubcategoryInput {
+  name?: string;
+  icon?: string;
+  color?: string;
+  order?: number;
+  status?: EntityStatus;
+}
+
+/** Cashflow Budgets & Budget-vs-Actual Integration (Task 12) */
+export type BudgetPeriod = 'MONTHLY' | 'WEEKLY' | 'QUARTERLY' | 'YEARLY' | 'CUSTOM';
+export type BudgetStatus = 'UNDER_BUDGET' | 'NEAR_LIMIT' | 'OVER_BUDGET';
+
+export interface SubcategoryBudget {
+  subcategoryId: string;
+  subcategoryName: string;
+  limitAmount: number;
+}
+
+export interface CategoryBudget {
+  id: string; // e.g. "bgt_cat_exp_food"
+  categoryId: string;
+  categoryName: string;
+  period: BudgetPeriod;
+  limitAmount: number; // e.g. 5000
+  warningThresholdPercentage?: number; // e.g. 80 (80%-99% is NEAR_LIMIT)
+  subcategories?: SubcategoryBudget[];
+  notes?: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetVsActualResult {
+  budgetId: string;
+  categoryId: string;
+  categoryName: string;
+  period: BudgetPeriod;
+  periodLabel: string;
+  startDate: string;
+  endDate: string;
+  limitAmount: number;
+  grossActual: number;
+  refunds: number;
+  cashback: number;
+  netActual: number;
+  netActualAmount?: number; // alias for netActual
+  remainingAmount: number; // limitAmount - netActual (can be negative if over)
+  utilizationPercentage: number; // (netActual / limitAmount) * 100
+  status: BudgetStatus;
+  isOverBudget: boolean;
+  isNearLimit: boolean;
+  // Upcoming scheduled spending (separate from actual)
+  upcomingScheduled: number;
+  projectedSpending: number; // netActual + upcomingScheduled
+  // Payment source breakdowns (informational only)
+  paymentSourceBreakdown: {
+    creditCard: number;
+    bank: number;
+    cash: number;
+    wallet: number;
+  };
+  // Subcategories actuals and limits
+  subcategories: Array<{
+    subcategoryId: string;
+    subcategoryName: string;
+    limitAmount?: number;
+    actualAmount: number;
+    utilizationPercentage?: number;
+    remainingAmount?: number;
+    status?: BudgetStatus;
+  }>;
+}
+
+export interface BudgetAlert {
+  id: string;
+  budgetId: string;
+  categoryId: string;
+  categoryName: string;
+  type: 'WARNING' | 'EXCEEDED';
+  message: string;
+  limitAmount: number;
+  actualAmount: number;
+  utilizationPercentage: number;
+}
+
+/** Financial Goals & Goal Contributions (Task 13) */
+export type FinancialGoalCategory =
+  | 'EMERGENCY'
+  | 'SAVINGS'
+  | 'PURCHASE'
+  | 'TRAVEL'
+  | 'INVESTMENT'
+  | 'DEBT_PAYOFF'
+  | 'OTHER';
+
+export interface GoalContributionDetails {
+  goalId: string;
+  goalName: string;
+  contributionAmount: number;
+  notes?: string;
+}
+
+export interface FinancialGoal {
+  id: string;
+  name: string;
+  targetAmount: number;
+  baselineAmount: number; // initial balance or external saved amount
+  targetDate?: string; // YYYY-MM-DD
+  category: FinancialGoalCategory;
+  color?: string;
+  icon?: string;
+  notes?: string;
+  status: 'ACTIVE' | 'ACHIEVED' | 'ARCHIVED';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GoalContributionRecord {
+  transactionId: string;
+  transactionDate: string;
+  transactionDescription: string;
+  amount: number;
+}
+
+export interface GoalWithProgress extends FinancialGoal {
+  cashflowContributionsTotal: number;
+  totalProgress: number; // baselineAmount + cashflowContributionsTotal
+  remainingAmount: number; // Math.max(0, targetAmount - totalProgress)
+  percentage: number; // Math.round((totalProgress / targetAmount) * 100)
+  isAchieved: boolean;
+  contributions: GoalContributionRecord[];
+}
+
+/** Financial Health & Smart Insights Engine (Task 16) */
+export type InsightSeverity = 'INFO' | 'NOTICE' | 'ATTENTION';
+export type InsightCategory =
+  | 'CASHFLOW'
+  | 'SPENDING'
+  | 'LIQUIDITY'
+  | 'BUDGET'
+  | 'INVESTMENT'
+  | 'CREDIT'
+  | 'GOALS'
+  | 'DUES';
+
+export interface SmartInsight {
+  id: string;
+  severity: InsightSeverity;
+  category: InsightCategory;
+  title: string;
+  description: string;
+  metric?: {
+    label: string;
+    value: string;
+    delta?: string;
+  };
+  actionText?: string;
+  actionPath?: string;
+  timestamp?: string;
+}
+
+export interface CategoryExpenseChange {
+  categoryId: string;
+  categoryName: string;
+  currentAmount: number;
+  previousAmount: number;
+  diffAmount: number;
+  pctChange: number;
+  direction: 'INCREASE' | 'DECREASE';
+}
+
+export interface SpendingConcentrationItem {
+  categoryId: string;
+  categoryName: string;
+  amount: number;
+  percentage: number;
+}
+
+export interface CashflowHistoricalMonth {
+  yearMonth: string; // YYYY-MM
+  monthName: string;
+  income: number;
+  expenses: number;
+  netCashflow: number;
+  investments: number;
+}
+
+export interface CashflowTrendSummary {
+  currentMonth: CashflowHistoricalMonth;
+  previousMonth: CashflowHistoricalMonth | null;
+  incomeChangePct: number | null;
+  expenseChangePct: number | null;
+  netCashflowChangePct: number | null;
+  threeMonthAverage: {
+    income: number;
+    expenses: number;
+    netCashflow: number;
+    investments: number;
+  } | null;
+  historyMonths: CashflowHistoricalMonth[];
+  hasEnoughHistoricalData: boolean;
+}
+
+export interface LiquidityHealthAnalysis {
+  bankBalance: number;
+  cashBalance: number;
+  walletBalance: number;
+  totalLiquid: number;
+  commitments7Days: number;
+  commitments30Days: number;
+  creditCardDues: number;
+  coverage7Days: number | null;
+  coverage30Days: number | null;
+  netBuffer30Days: number;
+  status: 'SURPLUS' | 'TIGHT' | 'DEFICIT';
+}
+
+export interface FinancialPressureBreakdown {
+  sipsNext7Days: number;
+  sipsNext30Days: number;
+  creditCardsNext7Days: number;
+  creditCardsNext30Days: number;
+  billsNext7Days: number;
+  billsNext30Days: number;
+  khatabookPayablesNext7Days: number;
+  khatabookPayablesNext30Days: number;
+  totalNext7Days: number;
+  totalNext30Days: number;
+}
+
+export interface FinancialHealthFullReport {
+  cashflowTrend: CashflowTrendSummary;
+  expenseChanges: CategoryExpenseChange[];
+  hasEnoughHistoricalDataForExpenseChange: boolean;
+  spendingConcentration: SpendingConcentrationItem[];
+  liquidity: LiquidityHealthAnalysis;
+  pressure: FinancialPressureBreakdown;
+  budgetHealth: {
+    activeCount: number;
+    underCount: number;
+    nearLimitCount: number;
+    overCount: number;
+    totalBudget: number;
+    totalSpent: number;
+    overallUtilization: number;
+    overBudgetCategories: Array<{ name: string; limit: number; spent: number; overAmount: number }>;
+  };
+  creditHealth: {
+    totalLimit: number;
+    totalOutstanding: number;
+    utilizationPct: number;
+    nearestDueCardName?: string;
+    nearestDueDate?: string;
+    nearestDueAmount?: number;
+    safetyStatus: string;
+  };
+  investmentHealth: {
+    monthlyContributions: number;
+    totalPortfolioValue: number;
+    totalGainLoss: number;
+    returnPct: number;
+    activeSipCount: number;
+    monthlySipCommitment: number;
+  };
+  receivablesPayables: {
+    totalReceivables: number;
+    totalPayables: number;
+    netPosition: number;
+    unsettledCount: number;
+    topCounterparties: Array<{ name: string; amount: number; type: 'RECEIVABLE' | 'PAYABLE' }>;
+  };
+  goalHealth: {
+    activeCount: number;
+    achievedCount: number;
+    totalTarget: number;
+    totalAccumulated: number;
+    overallProgressPct: number;
+    goals: GoalWithProgress[];
+  };
+  insights: SmartInsight[];
+}
+
+/** Financial Data Integrity, Reconciliation & Consistency Center (Task 17) */
+export type IntegrityStatus = 'PASS' | 'WARNING' | 'ERROR' | 'INFO';
+export type IntegritySeverity = 'INFO' | 'NOTICE' | 'ATTENTION' | 'CRITICAL';
+
+export type IntegrityCategory =
+  | 'ACCOUNT_INTEGRITY'
+  | 'CASHFLOW_INTEGRITY'
+  | 'INVESTMENT_INTEGRITY'
+  | 'CREDIT_INTEGRITY'
+  | 'GOAL_INTEGRITY'
+  | 'BUDGET_INTEGRITY'
+  | 'DUES_SETTLEMENT_INTEGRITY'
+  | 'RECURRING_INTEGRITY'
+  | 'NET_WORTH_INTEGRITY'
+  | 'AUDIT_INTEGRITY'
+  | 'DATABASE_INTEGRITY';
+
+export interface IntegrityCheckResult {
+  id: string;
+  category: IntegrityCategory;
+  severity: IntegritySeverity;
+  status: IntegrityStatus;
+  title: string;
+  description: string;
+  entityType?: string;
+  entityId?: string;
+  expected?: string | number;
+  actual?: string | number;
+  difference?: string | number;
+  relatedIds?: string[];
+  route?: string;
+}
+
+export interface IntegrityCategorySummary {
+  category: IntegrityCategory;
+  label: string;
+  passed: number;
+  warnings: number;
+  errors: number;
+  critical: number;
+  total: number;
+}
+
+export interface IntegrityReportSummary {
+  evaluatedAt: string;
+  durationMs: number;
+  recordsChecked: number;
+  passedCount: number;
+  warningCount: number;
+  errorCount: number;
+  criticalCount: number;
+  totalChecks: number;
+  overallStatus: 'CLEAN' | 'WARNINGS' | 'ERRORS_DETECTED';
+  checks: IntegrityCheckResult[];
+  categorySummaries: Record<IntegrityCategory, IntegrityCategorySummary>;
+}
+
+
+
+

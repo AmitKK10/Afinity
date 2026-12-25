@@ -40,14 +40,38 @@ import {
   CashbackSource,
   CashbackType,
   BankAverageBalanceRecord,
+  TransactionCategory,
+  TransactionSubcategory,
+  TransactionCategoryType,
+  CreateCategoryInput,
+  UpdateCategoryInput,
+  CreateSubcategoryInput,
+  UpdateSubcategoryInput,
+  CashflowSplitParticipant,
+  CashflowTransaction,
+  CashflowCashbackDetails,
+  CashflowRefundRecord,
+  CashflowRefundDetails,
+  CreateExpenseTransactionInput,
+  RecordExpenseRefundInput,
+  CreateIncomeTransactionInput,
+  CreateTransferTransactionInput,
+  RecordInvestmentContributionInput,
+  CashflowPaymentSourceType,
 } from '../types';
+import { DEFAULT_TRANSACTION_CATEGORIES } from '../data/defaultCategories';
 import {
   normalizeKhatabookType,
   getKhatabookOriginalAmount,
   getKhatabookPaidAmount,
   getKhatabookRemainingAmount,
   getKhatabookStatus,
+  calculateInvestmentValue,
+  calculateInvestedAmount,
+  calculateInvestmentProfitLoss,
+  calculateInvestmentReturnPercentage,
 } from './calculations';
+import { resolveUnlistedSecurity } from './marketPrice/indianMarketDirectory';
 import {
   DEFAULT_USER_SETTINGS,
   DEMO_BANKS,
@@ -64,6 +88,7 @@ import {
   DEMO_SIPS,
   DEMO_TRANSFERS,
   DEMO_HISTORICAL_SNAPSHOTS,
+  DEMO_CASHFLOW_TRANSACTIONS,
 } from '../data/demoData';
 import { sipSafetyService } from './sipSafetyService';
 
@@ -86,6 +111,13 @@ class RepositoryService {
         await this.seedInitialData();
         return true;
       }
+
+      // Upgrade to dataVersion 2: Automatically reset and load fresh demo data with Task 6 & 7 Smart Split scenario
+      if ((existingSettings.dataVersion ?? 1) < 2) {
+        await this.resetToDemoData();
+        return true;
+      }
+
       // Ensure historical snapshots have full 24-month coverage if existing seed had fewer items
       const snapshotCount = await db.snapshots.count();
       if (snapshotCount > 0 && snapshotCount <= 8) {
@@ -99,6 +131,36 @@ class RepositoryService {
           await db.sips.bulkPut(DEMO_SIPS);
         }
       }
+
+      // Ensure default transaction categories are populated if none exist
+      try {
+        const catTable = db.transactionCategories || db.table('transactionCategories');
+        if (catTable) {
+          const categoryCount = await catTable.count();
+          if (categoryCount === 0) {
+            await catTable.bulkPut(DEFAULT_TRANSACTION_CATEGORIES);
+          }
+        }
+      } catch (catErr) {
+        console.warn('Category init notice:', catErr);
+      }
+
+      // Ensure default Cashflow & Smart Split transactions are populated if none exist
+      try {
+        const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+        if (cfTable) {
+          const cfCount = await cfTable.count();
+          if (cfCount === 0) {
+            await cfTable.bulkPut(DEMO_CASHFLOW_TRANSACTIONS);
+          }
+        }
+      } catch (cfErr) {
+        console.warn('Cashflow init notice:', cfErr);
+      }
+
+      // Audit and normalize existing holdings & IPO applications
+      await this.auditAndNormalizeHoldingsAndIpos();
+
       return false;
     } catch (err) {
       console.warn('Recovering from local database init issue:', err);
@@ -108,11 +170,122 @@ class RepositoryService {
           await this.seedInitialData();
           return true;
         }
+        await this.auditAndNormalizeHoldingsAndIpos();
         return false;
       } catch (fallbackErr) {
         console.error('Failed to initialize database on fallback:', fallbackErr);
         return false;
       }
+    }
+  }
+
+  /**
+   * Data audit and normalization for existing holdings & IPO applications.
+   * - Disambiguates SBI Funds Management Limited (Pre-IPO Equity) from State Bank of India (SBIN).
+   * - Restores corrupted prices and enforces unlisted manual valuation.
+   * - Ensures IPO applications do not double-count bank ASBA funds in Net Worth.
+   * - Verifies calculation integrity across all holdings.
+   */
+  async auditAndNormalizeHoldingsAndIpos(): Promise<void> {
+    try {
+      const holdings = await db.investmentHoldings.toArray();
+      for (const h of holdings) {
+        const nameUpper = (h.name || h.displayName || '').toUpperCase();
+        const symUpper = (h.symbol || '').toUpperCase();
+
+        const isSbiAmc =
+          nameUpper.includes('SBI AMC') ||
+          nameUpper.includes('SBI FUNDS MANAGEMENT') ||
+          nameUpper.includes('SBI ASSET MANAGEMENT') ||
+          nameUpper.includes('SBI MUTUAL FUND AMC') ||
+          symUpper === 'SBIFML' ||
+          symUpper === 'SBIFM' ||
+          symUpper === 'SBIAMC' ||
+          symUpper === 'SBI-AMC' ||
+          resolveUnlistedSecurity(nameUpper)?.symbol === 'SBIFML';
+
+        if (isSbiAmc) {
+          let needsUpdate = false;
+          const updates: Partial<InvestmentHolding> = {};
+
+          if (h.assetType !== 'UNLISTED_EQUITY') {
+            updates.assetType = 'UNLISTED_EQUITY';
+            updates.type = 'unlisted_equity';
+            needsUpdate = true;
+          }
+
+          if (h.symbol !== 'SBIFML') {
+            updates.symbol = 'SBIFML';
+            needsUpdate = true;
+          }
+
+          // If price source was incorrectly set to public exchange or AMFI
+          if (
+            h.priceSource === 'NSE' ||
+            h.priceSource === 'BSE' ||
+            h.priceSource === 'AMFI' ||
+            h.priceStatus !== 'unlisted'
+          ) {
+            updates.priceSource = 'MANUAL';
+            updates.priceStatus = 'unlisted';
+            updates.priceFailureReason = 'Unlisted equity (Pre-IPO). Public market quote unavailable.';
+            needsUpdate = true;
+
+            // If price was corrupted by SBIN (~800/983) or an AMFI quote, restore manual buy price
+            const avgBuy = Number(h.averageBuyPrice || 0);
+            if (avgBuy > 0 && Math.abs(Number(h.currentPrice || 0) - avgBuy) > 0.01) {
+              const qty = Number(h.quantity !== undefined ? h.quantity : h.unitsHeld || 0);
+              updates.currentPrice = avgBuy;
+              updates.currentValue = Math.round(qty * avgBuy * 100) / 100;
+              updates.unrealizedProfitLoss = 0;
+              updates.unrealizedProfitLossPercentage = 0;
+            }
+          }
+
+          if (needsUpdate) {
+            await db.investmentHoldings.update(h.id, updates);
+          }
+        } else {
+          // Calculation integrity verification for all active holdings
+          const qty = Number(h.quantity !== undefined ? h.quantity : h.unitsHeld || 0);
+          const price = Number(h.currentPrice || 0);
+          const avgBuy = Number(h.averageBuyPrice || 0);
+          const expectedInvested =
+            h.investedAmount !== undefined && Number(h.investedAmount) > 0
+              ? Number(h.investedAmount)
+              : Math.round(qty * avgBuy * 100) / 100;
+          const expectedVal = Math.round(qty * price * 100) / 100;
+          const expectedPnl = Math.round((expectedVal - expectedInvested) * 100) / 100;
+          const expectedPnlPct =
+            expectedInvested > 0 ? Math.round((expectedPnl / expectedInvested) * 10000) / 100 : 0;
+
+          if (
+            Math.abs(Number(h.currentValue || 0) - expectedVal) > 0.01 ||
+            Math.abs(Number(h.unrealizedProfitLoss || 0) - expectedPnl) > 0.01
+          ) {
+            await db.investmentHoldings.update(h.id, {
+              currentValue: expectedVal,
+              investedAmount: expectedInvested,
+              unrealizedProfitLoss: expectedPnl,
+              unrealizedProfitLossPercentage: expectedPnlPct,
+            });
+          }
+        }
+      }
+
+      // IPO application audit: avoid double-counting bank funds
+      const ipos = await db.ipoApplications.toArray();
+      for (const ipo of ipos) {
+        const st = (ipo.ipoStatus || 'applied').toLowerCase();
+        if (
+          (st === 'applied' || st === 'blocked' || st === 'refunded' || st === 'cancelled') &&
+          ipo.includeInNetWorth === true
+        ) {
+          await db.ipoApplications.update(ipo.id, { includeInNetWorth: false });
+        }
+      }
+    } catch (auditErr) {
+      console.warn('Holding audit completed with notice:', auditErr);
     }
   }
 
@@ -139,6 +312,8 @@ class RepositoryService {
         db.snapshots,
         db.settings,
         db.auditEvents,
+        db.transactionCategories,
+        db.cashflowTransactions,
       ],
       async () => {
         await db.banks.bulkPut(DEMO_BANKS);
@@ -155,6 +330,8 @@ class RepositoryService {
         await db.sips.bulkPut(DEMO_SIPS);
         await db.transfers.bulkPut(DEMO_TRANSFERS);
         await db.snapshots.bulkPut(DEMO_HISTORICAL_SNAPSHOTS);
+        await db.transactionCategories.bulkPut(DEFAULT_TRANSACTION_CATEGORIES);
+        await db.cashflowTransactions.bulkPut(DEMO_CASHFLOW_TRANSACTIONS);
         await db.settings.put(DEFAULT_USER_SETTINGS);
 
         // Log initial seed audit event
@@ -197,6 +374,8 @@ class RepositoryService {
         db.balanceHistory,
         db.auditEvents,
         db.settings,
+        db.transactionCategories,
+        db.cashflowTransactions,
       ],
       async () => {
         await Promise.all([
@@ -217,6 +396,8 @@ class RepositoryService {
           db.snapshots.clear(),
           db.balanceHistory.clear(),
           db.auditEvents.clear(),
+          db.transactionCategories.clear(),
+          db.cashflowTransactions.clear(),
         ]);
 
         await db.settings.put(DEFAULT_USER_SETTINGS);
@@ -253,10 +434,13 @@ class RepositoryService {
         db.investmentHoldings,
         db.ipoApplications,
         db.khatabookEntries,
+        db.sips,
         db.transfers,
         db.snapshots,
         db.balanceHistory,
         db.auditEvents,
+        db.transactionCategories,
+        db.cashflowTransactions,
         db.settings,
       ],
       async () => {
@@ -273,15 +457,25 @@ class RepositoryService {
           db.investmentHoldings.clear(),
           db.ipoApplications.clear(),
           db.khatabookEntries.clear(),
+          db.sips.clear(),
           db.transfers.clear(),
           db.snapshots.clear(),
           db.balanceHistory.clear(),
           db.auditEvents.clear(),
+          db.transactionCategories.clear(),
+          db.cashflowTransactions.clear(),
         ]);
 
         await this.seedInitialData();
       }
     );
+  }
+
+  /**
+   * Dedicated shortcut to reset and seed Task 6 & 7 test data
+   */
+  async resetAndSeedSmartSplitTestData(): Promise<void> {
+    await this.resetToDemoData();
   }
 
   // ==================== AUDIT EVENTS & HISTORY ====================
@@ -2539,6 +2733,10 @@ class RepositoryService {
     paymentMethod: CreditCardPaymentMethod;
     sourceAccountId?: string;
     notes?: string;
+    recurringCommitmentId?: string;
+    financialCalendarEventId?: string;
+    scheduledEventId?: string;
+    occurrenceDate?: string;
   }): Promise<{
     card: CreditCard;
     payment: CreditCardPayment;
@@ -2569,6 +2767,7 @@ class RepositoryService {
 
     let updatedBank: BankAccount | undefined;
     let updatedCash: CashHoldingAccount | undefined;
+    let updatedWallet: DigitalWallet | undefined;
     let transferRecord: InternalTransferRecord | undefined;
     let sourceAccountName: string | undefined;
 
@@ -2577,6 +2776,7 @@ class RepositoryService {
     // 1. Source Account Handling
     const isBank = paymentMethod === 'bank_account' || paymentMethod === 'Bank' || paymentMethod === 'bank';
     const isCash = paymentMethod === 'cash' || paymentMethod === 'Cash';
+    const isWallet = paymentMethod === 'wallet' || paymentMethod === 'Wallet' || paymentMethod === 'digital_wallet';
 
     if (isBank && sourceAccountId) {
       const bank = await db.bankAccounts.get(sourceAccountId);
@@ -2675,6 +2875,53 @@ class RepositoryService {
         transferType: 'cash_to_card' as any,
         notes: notes || `Cash payment for credit card bill`,
       };
+    } else if (isWallet && sourceAccountId) {
+      const wallet = await db.wallets.get(sourceAccountId);
+      if (!wallet || wallet.status === 'archived' || wallet.status === 'closed') {
+        throw new Error('Active source digital wallet not found');
+      }
+
+      const walletBalance = Number(wallet.balance || 0);
+      if (walletBalance - amount < 0) {
+        throw new Error(
+          `Insufficient funds in wallet ${wallet.name}. Available balance: ₹${walletBalance.toLocaleString('en-IN')}`
+        );
+      }
+
+      const walletNewBalance = Math.round((walletBalance - amount) * 100) / 100;
+      sourceAccountName = wallet.name;
+
+      updatedWallet = {
+        ...wallet,
+        balance: walletNewBalance,
+        updatedAt: now,
+      };
+
+      historyRecords.push({
+        id: generateId('hist'),
+        entityType: 'wallet',
+        entityId: wallet.id,
+        entityName: wallet.name,
+        previousBalance: walletBalance,
+        newBalance: walletNewBalance,
+        changeAmount: -amount,
+        timestamp: now,
+        notes: notes || `Wallet Payment to Credit Card ${card.cardName}`,
+      });
+
+      transferRecord = {
+        id: generateId('trf'),
+        fromEntityType: 'wallet',
+        fromEntityId: wallet.id,
+        fromEntityName: wallet.name,
+        toEntityType: 'credit_card',
+        toEntityId: card.id,
+        toEntityName: card.displayName || card.cardName,
+        amount,
+        timestamp: now,
+        transferType: 'wallet_to_card' as any,
+        notes: notes || `Wallet payment for credit card bill`,
+      };
     }
 
     // 2. Updated Credit Card Entity
@@ -2696,7 +2943,7 @@ class RepositoryService {
       newBalance: newOutstanding,
       changeAmount: -amount,
       timestamp: now,
-      notes: notes || `Credit Card Payment (${isBank ? 'Bank Account' : isCash ? 'Cash' : 'Other'})`,
+      notes: notes || `Credit Card Payment (${isBank ? 'Bank Account' : isCash ? 'Cash' : isWallet ? 'Wallet' : 'Other'})`,
     });
 
     // 4. Payment History Record
@@ -2735,26 +2982,82 @@ class RepositoryService {
       },
     };
 
-    // 6. Execute in atomic transaction
+    // 6. Cashflow Transaction (Task 9)
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    const cashflowTx: CashflowTransaction = {
+      id: generateId('ctx'),
+      type: 'CARD_PAYMENT',
+      categoryId: 'cat_card_payment',
+      categoryName: 'Credit Card Payment',
+      subcategoryId: 'sub_card_payment',
+      subcategoryName: `Payment to ${card.displayName || card.cardName}`,
+      amount,
+      date: payDate,
+      paymentSourceType: isBank ? 'bank' : isCash ? 'cash' : isWallet ? 'wallet' : 'bank',
+      paymentSourceId: sourceAccountId || '',
+      paymentSourceName: sourceAccountName || (isBank ? 'Bank Account' : isCash ? 'Cash' : isWallet ? 'Wallet' : 'Other'),
+      paymentSourceDetails: sourceAccountName
+        ? `${(isBank ? 'bank' : isCash ? 'cash' : isWallet ? 'wallet' : 'other').toUpperCase()}: ${sourceAccountName}`
+        : undefined,
+      destinationType: 'credit_card',
+      destinationId: card.id,
+      destinationName: card.displayName || card.cardName,
+      destinationDetails: `CREDIT CARD: ${card.displayName || card.cardName}`,
+      merchant: card.displayName || card.cardName,
+      description: `Payment to ${card.displayName || card.cardName}`,
+      notes: notes?.trim() || undefined,
+      linkedPaymentId: paymentRecord.id,
+      linkedTransferId: transferRecord?.id,
+      recurringCommitmentId: params.recurringCommitmentId,
+      financialCalendarEventId: params.financialCalendarEventId,
+      scheduledEventId: params.scheduledEventId,
+      occurrenceDate: params.occurrenceDate,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // 7. Optional Wallet Transaction if wallet was source
+    let walletTx: WalletTransaction | undefined;
+    if (updatedWallet) {
+      const prevBal = Math.round((updatedWallet.balance + amount) * 100) / 100;
+      walletTx = {
+        id: generateId('wtx'),
+        walletId: updatedWallet.id,
+        type: 'SPEND',
+        amount,
+        direction: 'out',
+        previousBalance: prevBal,
+        newBalance: updatedWallet.balance,
+        date: payDate,
+        reason: notes || `Credit Card Payment to ${card.cardName}`,
+        createdAt: now,
+      };
+    }
+
+    // 8. Execute in atomic transaction
     await db.transaction(
       'rw',
       [
         db.creditCards,
         db.bankAccounts,
         db.cashHoldings,
+        db.wallets,
         db.transfers,
         db.creditCardPayments,
         db.balanceHistory,
         db.auditEvents,
+        cfTable,
       ],
       async () => {
         await db.creditCards.put(updatedCard);
         if (updatedBank) await db.bankAccounts.put(updatedBank);
         if (updatedCash) await db.cashHoldings.put(updatedCash);
+        if (updatedWallet) await db.wallets.put(updatedWallet);
         if (transferRecord) await db.transfers.add(transferRecord);
         await db.creditCardPayments.add(paymentRecord);
         await db.balanceHistory.bulkAdd(historyRecords);
         await db.auditEvents.add(auditRecord);
+        await cfTable.add(cashflowTx);
       }
     );
 
@@ -2770,6 +3073,16 @@ class RepositoryService {
   async deleteCreditCardPayment(id: string): Promise<void> {
     const existing = await db.creditCardPayments.get(id);
     if (!existing) return;
+    try {
+      const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+      const allTx = await cfTable.toArray();
+      const linked = allTx.find((tx) => tx.linkedPaymentId === id);
+      if (linked) {
+        await cfTable.delete(linked.id);
+      }
+    } catch (e) {
+      console.warn('Error deleting linked cashflow transaction for card payment:', e);
+    }
     await db.creditCardPayments.delete(id);
   }
 
@@ -2865,12 +3178,75 @@ class RepositoryService {
 
   // ==================== INVESTMENTS (Step 7A) ====================
 
+  /**
+   * Sanitizes investment holding records to prevent corrupted prices or mismatched asset types
+   * (e.g. restoring SBI AMC unlisted equity that was previously corrupted by SBIN mapping)
+   */
+  private sanitizeHoldingRecord(holding: InvestmentHolding): { holding: InvestmentHolding; changed: boolean } {
+    let changed = false;
+    const rawType = (holding.assetType || holding.type || '').toString().toUpperCase();
+    const name = holding.displayName || holding.name || '';
+    const symbol = holding.symbol || '';
+    const unlistedItem = resolveUnlistedSecurity(name) || resolveUnlistedSecurity(symbol);
+
+    if (unlistedItem) {
+      let updatedHolding = { ...holding };
+      if (rawType !== 'UNLISTED_EQUITY') {
+        updatedHolding.assetType = 'UNLISTED_EQUITY';
+        updatedHolding.type = 'unlisted_equity' as any;
+        changed = true;
+      }
+      const priceSource = (updatedHolding.priceSource || '').toUpperCase();
+      // If corrupted with SBIN price (830) or NSE/BSE source for unlisted SBI AMC
+      if (
+        priceSource === 'NSE' ||
+        priceSource === 'BSE' ||
+        (unlistedItem.symbol === 'SBIFML' && (updatedHolding.currentPrice === 830 || updatedHolding.currentPrice === 0))
+      ) {
+        const restoredPrice =
+          updatedHolding.averageBuyPrice && Number(updatedHolding.averageBuyPrice) > 0
+            ? Number(updatedHolding.averageBuyPrice)
+            : 1850;
+        const qty = Number(updatedHolding.quantity !== undefined ? updatedHolding.quantity : updatedHolding.unitsHeld || 0);
+        const currVal = calculateInvestmentValue(qty, restoredPrice);
+        const invested = calculateInvestedAmount(qty, Number(updatedHolding.averageBuyPrice || restoredPrice));
+        const pnl = calculateInvestmentProfitLoss(invested, currVal);
+        const pnlPct = calculateInvestmentReturnPercentage(invested, currVal);
+
+        updatedHolding = {
+          ...updatedHolding,
+          currentPrice: restoredPrice,
+          currentValue: currVal,
+          investedAmount: invested,
+          unrealizedProfitLoss: pnl,
+          unrealizedProfitLossPercentage: pnlPct,
+          priceSource: 'MANUAL',
+          priceStatus: 'unlisted',
+          priceFailureReason: 'Unlisted equity (Pre-IPO). Public market quote unavailable.',
+        };
+        changed = true;
+      }
+      return { holding: updatedHolding, changed };
+    }
+
+    return { holding, changed: false };
+  }
+
   async getInvestmentHoldings(filter?: {
     status?: string;
     assetType?: string;
     broker?: string;
   }): Promise<InvestmentHolding[]> {
     let holdings = await db.investmentHoldings.toArray();
+
+    // Sanitize records transparently
+    for (let i = 0; i < holdings.length; i++) {
+      const { holding: sanitized, changed } = this.sanitizeHoldingRecord(holdings[i]);
+      if (changed) {
+        holdings[i] = sanitized;
+        db.investmentHoldings.put(sanitized).catch(() => {});
+      }
+    }
 
     if (filter?.status) {
       const s = filter.status.toLowerCase();
@@ -2898,7 +3274,14 @@ class RepositoryService {
   }
 
   async getInvestmentHolding(id: string): Promise<InvestmentHolding | undefined> {
-    return await db.investmentHoldings.get(id);
+    const holding = await db.investmentHoldings.get(id);
+    if (!holding) return undefined;
+    const { holding: sanitized, changed } = this.sanitizeHoldingRecord(holding);
+    if (changed) {
+      db.investmentHoldings.put(sanitized).catch(() => {});
+      return sanitized;
+    }
+    return holding;
   }
 
   async createInvestmentHolding(
@@ -3061,10 +3444,13 @@ class RepositoryService {
 
     const validPrice = Math.max(0, Number(newPrice || 0));
     const qty = Number(existing.quantity !== undefined ? existing.quantity : existing.unitsHeld || 0);
-    const newCurrentValue = Math.round(qty * validPrice * 100) / 100;
-    const investedAmount = Number(existing.investedAmount || 0);
-    const pnl = Math.round((newCurrentValue - investedAmount) * 100) / 100;
-    const pnlPct = investedAmount > 0 ? Math.round((pnl / investedAmount) * 10000) / 100 : 0;
+    const newCurrentValue = calculateInvestmentValue(qty, validPrice);
+    const investedAmount =
+      existing.investedAmount !== undefined && Number(existing.investedAmount) > 0
+        ? Number(existing.investedAmount)
+        : calculateInvestedAmount(qty, Number(existing.averageBuyPrice || 0));
+    const pnl = calculateInvestmentProfitLoss(investedAmount, newCurrentValue);
+    const pnlPct = calculateInvestmentReturnPercentage(investedAmount, newCurrentValue);
     const now = new Date().toISOString();
 
     const updated: InvestmentHolding = {
@@ -3140,12 +3526,61 @@ class RepositoryService {
     await this.deleteInvestmentHolding(id);
   }
 
+  async findBankAccount(bankAccountId?: string, bankUsed?: string): Promise<BankAccount | undefined> {
+    if (bankAccountId) {
+      const bank = await db.bankAccounts.get(bankAccountId);
+      if (bank) return bank;
+    }
+    if (bankUsed) {
+      const allBanks = await db.bankAccounts.toArray();
+      const cleanUsed = bankUsed.toLowerCase().trim();
+      const found = allBanks.find((b) => {
+        const dName = (b.displayName || b.name || '').toLowerCase();
+        const iName = (b.institutionName || b.bankName || '').toLowerCase();
+        return (
+          dName === cleanUsed ||
+          iName === cleanUsed ||
+          cleanUsed.includes(dName) ||
+          cleanUsed.includes(iName) ||
+          dName.includes(cleanUsed) ||
+          iName.includes(cleanUsed)
+        );
+      });
+      if (found) return found;
+    }
+    return undefined;
+  }
+
   async deleteIPOApplication(id: string): Promise<void> {
     const existing = await db.ipoApplications.get(id);
-    await db.ipoApplications.delete(id);
-    if (existing) {
-      await this.logAuditEvent('IPO_DELETED', 'ipo', id, existing.companyName);
+    if (!existing) return;
+    const now = new Date().toISOString();
+
+    const status = (existing.ipoStatus || 'applied').toLowerCase();
+    const wasBlocked = (status === 'applied' || status === 'blocked') && Number(existing.blockedAmount || 0) > 0;
+    if (wasBlocked) {
+      const bank = await this.findBankAccount(existing.bankAccountId, existing.bankUsed);
+      if (bank) {
+        const releaseAmt = Number(existing.blockedAmount || 0);
+        const prevBal = Number(bank.balance || 0);
+        const newBal = Math.round((prevBal + releaseAmt) * 100) / 100;
+        await db.bankAccounts.update(bank.id, {
+          balance: newBal,
+          updatedAt: now,
+        });
+        await this.recordBalanceChange(
+          'bank',
+          bank.id,
+          bank.displayName || bank.name,
+          prevBal,
+          newBal,
+          `IPO ASBA Released on Deletion: ${existing.companyName || existing.name}`
+        );
+      }
     }
+
+    await db.ipoApplications.delete(id);
+    await this.logAuditEvent('IPO_DELETED', 'ipo', id, existing.companyName);
   }
 
   // ==================== IPO APPLICATIONS (Step 7A) ====================
@@ -3176,6 +3611,27 @@ class RepositoryService {
     const bidPrice = Math.max(0, Number(data.bidPrice || 0));
     const computedBlocked = Math.round(lots * sharesPerLot * bidPrice * 100) / 100;
     const blockedAmount = data.blockedAmount !== undefined ? data.blockedAmount : computedBlocked;
+    const ipoStatus = data.ipoStatus || 'applied';
+
+    const bank = await this.findBankAccount(data.bankAccountId, data.bankUsed);
+
+    // If applied/blocked: Reduce AVAILABLE balance of selected bank account by blocked amount
+    if (bank && (ipoStatus === 'applied' || ipoStatus === 'blocked') && blockedAmount > 0) {
+      const prevBal = Number(bank.balance || 0);
+      const newBal = Math.round((prevBal - blockedAmount) * 100) / 100;
+      await db.bankAccounts.update(bank.id, {
+        balance: newBal,
+        updatedAt: now,
+      });
+      await this.recordBalanceChange(
+        'bank',
+        bank.id,
+        bank.displayName || bank.name,
+        prevBal,
+        newBal,
+        `IPO ASBA Blocked: ${data.companyName || data.name}`
+      );
+    }
 
     const ipo: IPOApplication = {
       ...data,
@@ -3187,9 +3643,12 @@ class RepositoryService {
       bidPrice,
       blockedAmount,
       applicationAmount: data.applicationAmount || blockedAmount,
-      ipoStatus: data.ipoStatus || 'applied',
+      bankAccountId: bank ? bank.id : data.bankAccountId,
+      bankUsed: bank ? (bank.displayName || bank.name || bank.bankName || data.bankUsed) : data.bankUsed,
+      isDeductedFromBank: !!bank,
+      ipoStatus,
       status: data.status || 'active',
-      includeInNetWorth: data.includeInNetWorth === true, // Default false to avoid double counting bank balances
+      includeInNetWorth: false, // Default false to avoid double counting bank balances
       createdAt: now,
       updatedAt: now,
     };
@@ -3205,6 +3664,173 @@ class RepositoryService {
     const existing = await db.ipoApplications.get(id);
     if (!existing) throw new Error(`IPO application with ID ${id} not found`);
     const now = new Date().toISOString();
+
+    const oldStatus = (existing.ipoStatus || 'applied').toLowerCase();
+    const newStatus = (updates.ipoStatus || existing.ipoStatus || 'applied').toLowerCase();
+    const wasBlocked = oldStatus === 'applied' || oldStatus === 'blocked';
+    const isNowRefunded = newStatus === 'refunded' || newStatus === 'not_allotted' || newStatus === 'cancelled';
+    const isNowAllotted = newStatus === 'allotted' || newStatus === 'listed';
+
+    const previousBlocked = Number(
+      existing.blockedAmount !== undefined && existing.blockedAmount > 0
+        ? existing.blockedAmount
+        : existing.applicationAmount !== undefined && existing.applicationAmount > 0
+        ? existing.applicationAmount
+        : (existing.lotsApplied || 1) * (existing.sharesPerLot || 1) * (existing.bidPrice || 0)
+    );
+
+    const bank = await this.findBankAccount(
+      updates.bankAccountId || existing.bankAccountId,
+      updates.bankUsed || existing.bankUsed
+    );
+
+    // 1. REFUND / NOT ALLOTTED / CANCELLED: Release blocked amount back to SAME bank account
+    if (wasBlocked && isNowRefunded) {
+      const releaseAmt = previousBlocked;
+      if (bank && releaseAmt > 0) {
+        const prevBal = Number(bank.balance || 0);
+        const newBal = Math.round((prevBal + releaseAmt) * 100) / 100;
+        await db.bankAccounts.update(bank.id, {
+          balance: newBal,
+          updatedAt: now,
+        });
+        await this.recordBalanceChange(
+          'bank',
+          bank.id,
+          bank.displayName || bank.name,
+          prevBal,
+          newBal,
+          `IPO ASBA Released/Refunded: ${existing.companyName || existing.name}`
+        );
+      }
+      updates.blockedAmount = 0;
+      updates.refundAmount = releaseAmt;
+      updates.isDeductedFromBank = false;
+    }
+
+    // 2. ALLOTTED / LISTED:
+    // Deduct final allotted amount from blocked amount.
+    // Release any remaining blocked amount back to the SAME bank account.
+    // Create/convert the allotted holding into the existing Stocks/Portfolio system.
+    if (wasBlocked && isNowAllotted) {
+      const lotsApplied = Math.max(1, Number(updates.lotsApplied || existing.lotsApplied || 1));
+      const sharesPerLot = Math.max(1, Number(updates.sharesPerLot || existing.sharesPerLot || 1));
+      const totalAppliedShares = lotsApplied * sharesPerLot;
+
+      const allottedQty = updates.allottedQuantity !== undefined 
+        ? Math.max(0, Number(updates.allottedQuantity))
+        : updates.allottedLots !== undefined
+        ? Math.max(0, Number(updates.allottedLots)) * sharesPerLot
+        : totalAppliedShares;
+
+      const allotPrice = updates.allottedPrice !== undefined
+        ? Number(updates.allottedPrice)
+        : Number(updates.bidPrice || existing.bidPrice || 0);
+
+      const allotAmt = updates.allottedAmount !== undefined
+        ? Number(updates.allottedAmount)
+        : Math.round(allottedQty * allotPrice * 100) / 100;
+
+      const remainingRefund = Math.max(0, Math.round((previousBlocked - allotAmt) * 100) / 100);
+
+      // Release remaining blocked funds back to SAME bank
+      if (bank && remainingRefund > 0) {
+        const prevBal = Number(bank.balance || 0);
+        const newBal = Math.round((prevBal + remainingRefund) * 100) / 100;
+        await db.bankAccounts.update(bank.id, {
+          balance: newBal,
+          updatedAt: now,
+        });
+        await this.recordBalanceChange(
+          'bank',
+          bank.id,
+          bank.displayName || bank.name,
+          prevBal,
+          newBal,
+          `IPO ASBA Unallotted Refund: ${existing.companyName || existing.name}`
+        );
+      }
+
+      // Convert/create allotted holding into existing Stocks/Portfolio system if not already converted
+      if (!existing.convertedHoldingId && !updates.convertedHoldingId && allottedQty > 0) {
+        const holdingId = generateId('inv');
+        const companyName = updates.companyName || existing.companyName || existing.name;
+        const sym = (updates.symbol || existing.symbol || '').toUpperCase().trim();
+
+        const holding: InvestmentHolding = {
+          id: holdingId,
+          name: companyName,
+          displayName: companyName,
+          symbol: sym || undefined,
+          assetType: 'STOCK',
+          type: 'stock',
+          broker: 'Groww',
+          platform: 'Groww',
+          quantity: allottedQty,
+          unitsHeld: allottedQty,
+          unit: 'SHARES',
+          averageBuyPrice: allotPrice,
+          currentPrice: allotPrice,
+          investedAmount: allotAmt,
+          currentValue: allotAmt,
+          unrealizedProfitLoss: 0,
+          unrealizedProfitLossPercentage: 0,
+          priceSource: 'MANUAL',
+          includeInNetWorth: true,
+          status: 'active',
+          notes: `Allotted from IPO: ${companyName}`,
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        await db.investmentHoldings.add(holding);
+        await this.logAuditEvent('ACCOUNT_CREATED', 'investment', holdingId, companyName, {
+          assetType: 'STOCK',
+          quantity: allottedQty,
+          averageBuyPrice: allotPrice,
+          investedAmount: allotAmt,
+        });
+        updates.convertedHoldingId = holdingId;
+      }
+
+      updates.blockedAmount = 0;
+      updates.refundAmount = remainingRefund;
+      updates.allottedQuantity = allottedQty;
+      updates.allottedPrice = allotPrice;
+      updates.allottedAmount = allotAmt;
+      updates.includeInNetWorth = false;
+      updates.isDeductedFromBank = false;
+    }
+
+    // 3. Status remains 'applied' or 'blocked', but blocked amount changed
+    if (wasBlocked && (newStatus === 'applied' || newStatus === 'blocked')) {
+      const newLots = Math.max(1, Number(updates.lotsApplied !== undefined ? updates.lotsApplied : existing.lotsApplied || 1));
+      const newSharesPerLot = Math.max(1, Number(updates.sharesPerLot !== undefined ? updates.sharesPerLot : existing.sharesPerLot || 1));
+      const newBidPrice = Math.max(0, Number(updates.bidPrice !== undefined ? updates.bidPrice : existing.bidPrice || 0));
+      const newBlocked = updates.blockedAmount !== undefined 
+        ? Number(updates.blockedAmount)
+        : Math.round(newLots * newSharesPerLot * newBidPrice * 100) / 100;
+
+      const diff = newBlocked - previousBlocked;
+      if (diff !== 0 && bank) {
+        const prevBal = Number(bank.balance || 0);
+        const newBal = Math.round((prevBal - diff) * 100) / 100;
+        await db.bankAccounts.update(bank.id, {
+          balance: newBal,
+          updatedAt: now,
+        });
+        await this.recordBalanceChange(
+          'bank',
+          bank.id,
+          bank.displayName || bank.name,
+          prevBal,
+          newBal,
+          `IPO ASBA Adjustment: ${existing.companyName || existing.name}`
+        );
+      }
+      updates.blockedAmount = newBlocked;
+    }
+
     const updated: IPOApplication = {
       ...existing,
       ...updates,
@@ -3482,6 +4108,8 @@ class RepositoryService {
       lastUpdated: now,
     };
 
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+
     await db.transaction(
       'rw',
       [
@@ -3493,6 +4121,7 @@ class RepositoryService {
         db.transfers,
         db.balanceHistory,
         db.auditEvents,
+        cfTable,
       ],
       async () => {
         // 1. Handle Account Impact if linked to an account
@@ -3539,7 +4168,9 @@ class RepositoryService {
             notes:
               notes ||
               (entryType === 'RECEIVABLE'
-                ? `Settlement received from ${existing.personName}`
+                ? existing.isSmartSplit
+                  ? `Smart Split settlement from ${existing.personName}`
+                  : `Settlement received from ${existing.personName}`
                 : `Settlement paid to ${existing.personName}`),
             referenceNumber,
           };
@@ -3585,7 +4216,9 @@ class RepositoryService {
             notes:
               notes ||
               (entryType === 'RECEIVABLE'
-                ? `Cash settlement from ${existing.personName}`
+                ? existing.isSmartSplit
+                  ? `Smart Split cash settlement from ${existing.personName}`
+                  : `Cash settlement from ${existing.personName}`
                 : `Cash settlement to ${existing.personName}`),
             referenceNumber,
           };
@@ -3628,7 +4261,9 @@ class RepositoryService {
             date: settlementDate,
             reason:
               entryType === 'RECEIVABLE'
-                ? `Khatabook settlement from ${existing.personName}`
+                ? existing.isSmartSplit
+                  ? `Smart Split settlement from ${existing.personName}`
+                  : `Khatabook settlement from ${existing.personName}`
                 : `Khatabook payment to ${existing.personName}`,
             source: 'Other',
             createdAt: now,
@@ -3649,7 +4284,9 @@ class RepositoryService {
             notes:
               notes ||
               (entryType === 'RECEIVABLE'
-                ? `Wallet settlement from ${existing.personName}`
+                ? existing.isSmartSplit
+                  ? `Smart Split wallet settlement from ${existing.personName}`
+                  : `Wallet settlement from ${existing.personName}`
                 : `Wallet settlement to ${existing.personName}`),
             referenceNumber,
           };
@@ -3687,8 +4324,39 @@ class RepositoryService {
             accountType: sourceOrDestinationType,
             accountId: sourceOrDestinationAccountId,
             notes,
+            isSmartSplit: Boolean(existing.isSmartSplit || existing.cashflowTransactionId),
+            cashflowTransactionId: existing.cashflowTransactionId,
           }
         );
+
+        // 5. Update linked Cashflow Smart Split transaction state if applicable
+        if (existing.cashflowTransactionId) {
+          const cfTx = await cfTable.get(existing.cashflowTransactionId);
+          if (cfTx && cfTx.splitDetails) {
+            let changed = false;
+            if (cfTx.splitDetails.participants && Array.isArray(cfTx.splitDetails.participants)) {
+              const updatedParts = cfTx.splitDetails.participants.map((p) => {
+                if (
+                  (p.khatabookEntryId && p.khatabookEntryId === existing.id) ||
+                  p.personName.trim().toLowerCase() === existing.personName.trim().toLowerCase()
+                ) {
+                  changed = true;
+                  return {
+                    ...p,
+                    settledAmount: newPaidAmount,
+                    isSettled: isFullySettled,
+                  };
+                }
+                return p;
+              });
+              if (changed) {
+                cfTx.splitDetails.participants = updatedParts;
+                cfTx.updatedAt = now;
+                await cfTable.put(cfTx);
+              }
+            }
+          }
+        }
       }
     );
 
@@ -4017,6 +4685,2425 @@ class RepositoryService {
     return sipSafetyService.evaluatePaymentSafety(sips, banks);
   }
 
+  // ==================== MONEY MANAGER CATEGORIES ====================
+
+  async getAllCategories(): Promise<TransactionCategory[]> {
+    try {
+      const table = db.transactionCategories || db.table('transactionCategories');
+      if (!table) return [];
+      const list = await table.toArray();
+      return (list || []).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    } catch (err) {
+      console.warn('Notice loading categories from database:', err);
+      return [];
+    }
+  }
+
+  async getCategoriesByType(type: TransactionCategoryType, includeArchived = false): Promise<TransactionCategory[]> {
+    try {
+      const table = db.transactionCategories || db.table('transactionCategories');
+      if (!table) return [];
+      let list = await table.where('type').equals(type).toArray();
+      if (!includeArchived) {
+        list = list.filter((c) => c.status !== 'archived');
+      }
+      return (list || []).sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    } catch (err) {
+      console.warn('Notice loading categories by type:', err);
+      return [];
+    }
+  }
+
+  async getCategory(id: string): Promise<TransactionCategory | undefined> {
+    try {
+      const table = db.transactionCategories || db.table('transactionCategories');
+      if (!table) return undefined;
+      return await table.get(id);
+    } catch (err) {
+      console.warn('Notice fetching category by id:', err);
+      return undefined;
+    }
+  }
+
+  async createCategory(input: CreateCategoryInput): Promise<TransactionCategory> {
+    const name = input.name.trim();
+    if (!name) {
+      throw new Error('Category name cannot be empty');
+    }
+    const now = new Date().toISOString();
+    const existing = await db.transactionCategories.where('type').equals(input.type).toArray();
+    const maxOrder = existing.reduce((max, c) => Math.max(max, c.order ?? 0), 0);
+
+    const categoryId = `cat_${input.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newCategory: TransactionCategory = {
+      id: categoryId,
+      name,
+      displayName: name,
+      type: input.type,
+      icon: input.icon || (input.type === 'EXPENSE' ? 'Tag' : 'TrendingUp'),
+      color: input.color || (input.type === 'EXPENSE' ? '#f97316' : '#10b981'),
+      colorTheme: input.colorTheme,
+      order: input.order ?? (maxOrder + 1),
+      status: 'active',
+      isSystemDefault: false,
+      subcategories: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await db.transactionCategories.add(newCategory);
+    await this.logAuditEvent('ACCOUNT_CREATED', 'category' as any, categoryId, name, { type: input.type });
+    return newCategory;
+  }
+
+  async updateCategory(id: string, updates: UpdateCategoryInput): Promise<TransactionCategory> {
+    const existing = await db.transactionCategories.get(id);
+    if (!existing) {
+      throw new Error('Category not found');
+    }
+    const now = new Date().toISOString();
+    const updated: TransactionCategory = {
+      ...existing,
+      ...(updates.name !== undefined ? { name: updates.name.trim(), displayName: updates.name.trim() } : {}),
+      ...(updates.icon !== undefined ? { icon: updates.icon } : {}),
+      ...(updates.color !== undefined ? { color: updates.color } : {}),
+      ...(updates.colorTheme !== undefined ? { colorTheme: updates.colorTheme } : {}),
+      ...(updates.order !== undefined ? { order: updates.order } : {}),
+      ...(updates.status !== undefined
+        ? {
+            status: updates.status,
+            ...(updates.status === 'archived' ? { archivedAt: now } : { archivedAt: undefined }),
+          }
+        : {}),
+      updatedAt: now,
+    };
+
+    await db.transactionCategories.put(updated);
+    await this.logAuditEvent('ACCOUNT_UPDATED', 'category' as any, id, updated.name, { ...updates });
+    return updated;
+  }
+
+  async archiveCategory(id: string): Promise<void> {
+    await this.updateCategory(id, { status: 'archived' });
+  }
+
+  async restoreCategory(id: string): Promise<void> {
+    await this.updateCategory(id, { status: 'active' });
+  }
+
+  async reorderCategories(orderedIds: string[]): Promise<void> {
+    const now = new Date().toISOString();
+    await db.transaction('rw', db.transactionCategories, async () => {
+      for (let i = 0; i < orderedIds.length; i++) {
+        const id = orderedIds[i];
+        await db.transactionCategories.update(id, { order: i + 1, updatedAt: now });
+      }
+    });
+  }
+
+  // --- Subcategory Operations ---
+  async createSubcategory(categoryId: string, input: CreateSubcategoryInput): Promise<TransactionCategory> {
+    const category = await db.transactionCategories.get(categoryId);
+    if (!category) {
+      throw new Error('Parent category not found');
+    }
+    const name = input.name.trim();
+    if (!name) {
+      throw new Error('Subcategory name cannot be empty');
+    }
+    const now = new Date().toISOString();
+    const subs = category.subcategories || [];
+    const maxOrder = subs.reduce((max, s) => Math.max(max, s.order ?? 0), 0);
+
+    const subId = `sub_${category.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newSub: TransactionSubcategory = {
+      id: subId,
+      name,
+      categoryId,
+      categoryType: category.type,
+      status: 'active',
+      order: input.order ?? (maxOrder + 1),
+      icon: input.icon,
+      color: input.color,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const updatedCategory: TransactionCategory = {
+      ...category,
+      subcategories: [...subs, newSub],
+      updatedAt: now,
+    };
+
+    await db.transactionCategories.put(updatedCategory);
+    return updatedCategory;
+  }
+
+  async updateSubcategory(
+    categoryId: string,
+    subcategoryId: string,
+    updates: UpdateSubcategoryInput
+  ): Promise<TransactionCategory> {
+    const category = await db.transactionCategories.get(categoryId);
+    if (!category) {
+      throw new Error('Parent category not found');
+    }
+    const now = new Date().toISOString();
+    const subs = category.subcategories || [];
+    const targetIdx = subs.findIndex((s) => s.id === subcategoryId);
+    if (targetIdx === -1) {
+      throw new Error('Subcategory not found');
+    }
+
+    const currentSub = subs[targetIdx];
+    const updatedSub: TransactionSubcategory = {
+      ...currentSub,
+      ...(updates.name !== undefined ? { name: updates.name.trim() } : {}),
+      ...(updates.icon !== undefined ? { icon: updates.icon } : {}),
+      ...(updates.color !== undefined ? { color: updates.color } : {}),
+      ...(updates.order !== undefined ? { order: updates.order } : {}),
+      ...(updates.status !== undefined
+        ? {
+            status: updates.status,
+            ...(updates.status === 'archived' ? { archivedAt: now } : { archivedAt: undefined }),
+          }
+        : {}),
+      updatedAt: now,
+    };
+
+    const newSubs = [...subs];
+    newSubs[targetIdx] = updatedSub;
+
+    const updatedCategory: TransactionCategory = {
+      ...category,
+      subcategories: newSubs,
+      updatedAt: now,
+    };
+
+    await db.transactionCategories.put(updatedCategory);
+    return updatedCategory;
+  }
+
+  async archiveSubcategory(categoryId: string, subcategoryId: string): Promise<void> {
+    await this.updateSubcategory(categoryId, subcategoryId, { status: 'archived' });
+  }
+
+  async restoreSubcategory(categoryId: string, subcategoryId: string): Promise<void> {
+    await this.updateSubcategory(categoryId, subcategoryId, { status: 'active' });
+  }
+
+  async reorderSubcategories(categoryId: string, orderedSubcategoryIds: string[]): Promise<void> {
+    const category = await db.transactionCategories.get(categoryId);
+    if (!category) return;
+    const now = new Date().toISOString();
+    const subsMap = new Map((category.subcategories || []).map((s) => [s.id, s]));
+    const reordered: TransactionSubcategory[] = [];
+
+    orderedSubcategoryIds.forEach((id, index) => {
+      const sub = subsMap.get(id);
+      if (sub) {
+        reordered.push({ ...sub, order: index + 1, updatedAt: now });
+        subsMap.delete(id);
+      }
+    });
+    subsMap.forEach((sub) => {
+      reordered.push(sub);
+    });
+
+    await db.transactionCategories.put({
+      ...category,
+      subcategories: reordered,
+      updatedAt: now,
+    });
+  }
+
+  // ==================== CASHFLOW TRANSACTIONS (TASK 3) ====================
+
+  async getAllCashflowTransactions(): Promise<CashflowTransaction[]> {
+    try {
+      const table = db.cashflowTransactions || db.table('cashflowTransactions');
+      if (!table) return [];
+      const list = await table.toArray();
+      return (list || []).sort((a, b) => {
+        const dateComp = b.date.localeCompare(a.date);
+        if (dateComp !== 0) return dateComp;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+    } catch (err) {
+      console.warn('Error reading cashflowTransactions:', err);
+      return [];
+    }
+  }
+
+  async getCashflowTransactionsByMonth(year: number, month: number): Promise<CashflowTransaction[]> {
+    const all = await this.getAllCashflowTransactions();
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    return all.filter((tx) => tx.date.startsWith(prefix));
+  }
+
+  async addCashflowExpense(input: CreateExpenseTransactionInput): Promise<CashflowTransaction> {
+    const rawAmount = Number(input.amount);
+    if (!rawAmount || isNaN(rawAmount) || rawAmount <= 0) {
+      throw new Error('Expense amount must be greater than ₹0');
+    }
+    if (!input.categoryId) {
+      throw new Error('Expense category is required');
+    }
+    if (!input.subcategoryId) {
+      throw new Error('Expense subcategory is required');
+    }
+    if (!input.date) {
+      throw new Error('Transaction date is required');
+    }
+    if (!input.paymentSourceType || !input.paymentSourceId) {
+      throw new Error('Payment source is required');
+    }
+
+    // Smart Split V1 & V2 Parsing & Validations
+    const isSplit = Boolean(input.isSplit && input.splitDetails);
+    let totalDeductionFromSource = rawAmount;
+    let personalExpenseAmount = rawAmount;
+    const resolvedParticipants: CashflowSplitParticipant[] = [];
+
+    if (isSplit) {
+      const split = input.splitDetails!;
+      const splitTotal = Math.round(Number(split.totalAmount) * 100) / 100;
+      const myShare = Math.round(Number(split.myShare) * 100) / 100;
+
+      if (isNaN(splitTotal) || splitTotal <= 0) {
+        throw new Error('Total bill amount must be greater than ₹0');
+      }
+      if (isNaN(myShare) || myShare < 0) {
+        throw new Error('My share cannot be negative');
+      }
+
+      // Collect participants (V2 participants array or V1 single person)
+      let rawParticipants: Array<{ personName: string; share: number }> = [];
+      if (split.participants && Array.isArray(split.participants) && split.participants.length > 0) {
+        rawParticipants = split.participants;
+      } else if (split.personName && split.theirShare !== undefined) {
+        rawParticipants = [{ personName: split.personName, share: split.theirShare }];
+      } else {
+        throw new Error('At least one external participant is required for Smart Split');
+      }
+
+      if (rawParticipants.length === 0) {
+        throw new Error('At least one external participant is required for Smart Split');
+      }
+
+      const participantNames = new Set<string>();
+      let totalOtherShares = 0;
+
+      for (const p of rawParticipants) {
+        const name = (p.personName || '').trim();
+        if (!name) {
+          throw new Error('Participant name cannot be empty');
+        }
+        const lowerName = name.toLowerCase();
+        if (lowerName === 'me' || lowerName === 'you' || lowerName === 'self') {
+          throw new Error(`External participant cannot be "${name}"`);
+        }
+        if (participantNames.has(lowerName)) {
+          throw new Error(`Duplicate participant "${name}" found in split`);
+        }
+        participantNames.add(lowerName);
+
+        const shareNum = Math.round(Number(p.share) * 100) / 100;
+        if (isNaN(shareNum) || shareNum < 0) {
+          throw new Error(`Share for ${name} cannot be negative`);
+        }
+        totalOtherShares = Math.round((totalOtherShares + shareNum) * 100) / 100;
+
+        resolvedParticipants.push({
+          personName: name,
+          share: shareNum,
+          khatabookEntryId: generateId('khata'),
+        });
+      }
+
+      if (Math.abs((myShare + totalOtherShares) - splitTotal) > 0.01) {
+        throw new Error('Split amount must equal total bill');
+      }
+
+      totalDeductionFromSource = splitTotal;
+      personalExpenseAmount = myShare;
+    }
+
+    // 1. Validate Category and Subcategory
+    const catTable = db.transactionCategories || db.table('transactionCategories');
+    const category = await catTable.get(input.categoryId);
+    if (!category || (category.status !== 'active' && category.status !== 'ACTIVE')) {
+      throw new Error('Selected category is invalid or archived');
+    }
+    if (category.type !== 'EXPENSE') {
+      throw new Error('Selected category must be an Expense category');
+    }
+
+    const subcategory = (category.subcategories || []).find((s) => s.id === input.subcategoryId);
+    if (!subcategory || (subcategory.status !== 'active' && subcategory.status !== 'ACTIVE')) {
+      throw new Error('Selected subcategory is invalid or archived');
+    }
+
+    const now = new Date().toISOString();
+    const transactionId = generateId('cf_tx');
+
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    let paymentSourceName = '';
+    let paymentSourceDetails = '';
+
+    // Linked Khatabook Entries & Histories (if Smart Split enabled)
+    const khatabookEntries: KhatabookEntry[] = [];
+    const khataBalanceHists: BalanceHistoryRecord[] = [];
+    const khataAuditEvents: AuditEvent[] = [];
+
+    if (isSplit && resolvedParticipants.length > 0) {
+      for (const p of resolvedParticipants) {
+        if (p.share > 0) {
+          const kEntry: KhatabookEntry = {
+            id: p.khatabookEntryId!,
+            name: p.personName,
+            displayName: p.personName,
+            personName: p.personName,
+            entryType: 'RECEIVABLE',
+            type: 'receivable',
+            originalAmount: p.share,
+            paidAmount: 0,
+            remainingAmount: p.share,
+            amount: p.share,
+            date: input.date,
+            status: 'OPEN',
+            isSettled: false,
+            includeInNetWorth: true,
+            notes: input.merchant
+              ? `Smart Split: ${input.merchant} (Total: ₹${totalDeductionFromSource})`
+              : `Smart Split: ${subcategory.name} (Total: ₹${totalDeductionFromSource})`,
+            reason: 'Cashflow Smart Split',
+            cashflowTransactionId: transactionId,
+            isSmartSplit: true,
+            createdAt: now,
+            updatedAt: now,
+            lastUpdated: now,
+          };
+          khatabookEntries.push(kEntry);
+
+          khataBalanceHists.push({
+            id: generateId('hist'),
+            entityType: 'khatabook',
+            entityId: p.khatabookEntryId!,
+            entityName: p.personName,
+            previousBalance: 0,
+            newBalance: p.share,
+            changeAmount: p.share,
+            notes: `Receivable from Smart Split: ${input.merchant || subcategory.name}`,
+            timestamp: now,
+          });
+
+          khataAuditEvents.push({
+            id: generateId('audit'),
+            type: 'KHATABOOK_ENTRY_CREATED',
+            entityType: 'khatabook',
+            entityId: p.khatabookEntryId!,
+            entityName: p.personName,
+            timestamp: now,
+            metadata: {
+              cashflowTransactionId: transactionId,
+              totalBill: totalDeductionFromSource,
+              myShare: personalExpenseAmount,
+              theirShare: p.share,
+              personName: p.personName,
+              source: 'SMART_SPLIT',
+            },
+          });
+        }
+      }
+    }
+
+    const totalOtherShares = isSplit
+      ? Math.round(resolvedParticipants.reduce((sum, p) => sum + p.share, 0) * 100) / 100
+      : 0;
+    const splitNotesPrefix = isSplit
+      ? `Smart Split (${resolvedParticipants.map((p) => p.personName).join(', ')})`
+      : 'Expense';
+
+    // 2. Cashback / Reward Processing (Task 8)
+    let cashbackDetails: CashflowCashbackDetails | undefined = undefined;
+    let updatedCashbackBank: BankAccount | null = null;
+    let updatedCashbackCash: CashHoldingAccount | null = null;
+    let updatedCashbackWallet: DigitalWallet | null = null;
+    let cashbackWalletTx: WalletTransaction | null = null;
+    const cashbackBalanceHists: BalanceHistoryRecord[] = [];
+    const cashbackAuditEvents: AuditEvent[] = [];
+    let cashbackTransfer: InternalTransferRecord | null = null;
+
+    if (input.cashbackDetails?.enabled && input.cashbackDetails.amount > 0) {
+      const cbAmt = Math.round(Number(input.cashbackDetails.amount) * 100) / 100;
+      if (cbAmt <= 0) {
+        throw new Error('Cashback amount must be greater than ₹0');
+      }
+      if (cbAmt > totalDeductionFromSource) {
+        throw new Error('Cashback amount cannot exceed total purchase amount');
+      }
+
+      const destType = input.cashbackDetails.destinationType;
+      const destId = input.cashbackDetails.destinationId;
+
+      if (destType === 'bank') {
+        const destBank = await db.bankAccounts.get(destId);
+        if (!destBank || (destBank.status !== 'active' && destBank.status !== 'ACTIVE')) {
+          throw new Error('Selected cashback bank account is invalid or inactive');
+        }
+        if (input.paymentSourceType !== 'bank' || input.paymentSourceId !== destId) {
+          const prevBal = Number(destBank.balance || 0);
+          const newBal = Math.round((prevBal + cbAmt) * 100) / 100;
+          updatedCashbackBank = { ...destBank, balance: newBal, updatedAt: now, lastUpdated: now };
+          cashbackBalanceHists.push({
+            id: generateId('hist'),
+            entityType: 'bank',
+            entityId: destBank.id,
+            entityName: destBank.name,
+            previousBalance: prevBal,
+            newBalance: newBal,
+            changeAmount: cbAmt,
+            notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+            timestamp: now,
+          });
+        }
+        cashbackDetails = {
+          enabled: true,
+          amount: cbAmt,
+          destinationType: 'bank',
+          destinationId: destBank.id,
+          destinationName: destBank.displayName || destBank.name,
+          notes: input.cashbackDetails.notes?.trim() || undefined,
+          linkedTransactionId: transactionId,
+          createdAt: now,
+        };
+      } else if (destType === 'cash') {
+        const destCash = await db.cashHoldings.get(destId);
+        if (!destCash || (destCash.status !== 'active' && destCash.status !== 'ACTIVE')) {
+          throw new Error('Selected cashback cash vault is invalid or inactive');
+        }
+        if (input.paymentSourceType !== 'cash' || input.paymentSourceId !== destId) {
+          const prevBal = Number(destCash.balance || 0);
+          const newBal = Math.round((prevBal + cbAmt) * 100) / 100;
+          updatedCashbackCash = { ...destCash, balance: newBal, updatedAt: now, lastUpdated: now };
+          cashbackBalanceHists.push({
+            id: generateId('hist'),
+            entityType: 'cash',
+            entityId: destCash.id,
+            entityName: destCash.name,
+            previousBalance: prevBal,
+            newBalance: newBal,
+            changeAmount: cbAmt,
+            notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+            timestamp: now,
+          });
+        }
+        cashbackDetails = {
+          enabled: true,
+          amount: cbAmt,
+          destinationType: 'cash',
+          destinationId: destCash.id,
+          destinationName: destCash.displayName || destCash.name,
+          notes: input.cashbackDetails.notes?.trim() || undefined,
+          linkedTransactionId: transactionId,
+          createdAt: now,
+        };
+      } else if (destType === 'wallet') {
+        const destWallet = await db.wallets.get(destId);
+        if (!destWallet || (destWallet.status !== 'active' && destWallet.status !== 'ACTIVE')) {
+          throw new Error('Selected cashback digital wallet is invalid or inactive');
+        }
+        if (input.paymentSourceType !== 'wallet' || input.paymentSourceId !== destId) {
+          const prevBal = Number(destWallet.balance || 0);
+          const newBal = Math.round((prevBal + cbAmt) * 100) / 100;
+          updatedCashbackWallet = { ...destWallet, balance: newBal, updatedAt: now, lastUpdated: now };
+          cashbackWalletTx = {
+            id: generateId('wtx'),
+            walletId: destWallet.id,
+            type: 'CASHBACK',
+            amount: cbAmt,
+            direction: 'in',
+            previousBalance: prevBal,
+            newBalance: newBal,
+            reason: `Cashback for purchase: ${input.merchant || subcategory.name}`,
+            date: input.date,
+            createdAt: now,
+          };
+          cashbackBalanceHists.push({
+            id: generateId('hist'),
+            entityType: 'wallet',
+            entityId: destWallet.id,
+            entityName: destWallet.name,
+            previousBalance: prevBal,
+            newBalance: newBal,
+            changeAmount: cbAmt,
+            notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+            timestamp: now,
+          });
+        }
+        cashbackDetails = {
+          enabled: true,
+          amount: cbAmt,
+          destinationType: 'wallet',
+          destinationId: destWallet.id,
+          destinationName: destWallet.displayName || destWallet.name,
+          notes: input.cashbackDetails.notes?.trim() || undefined,
+          linkedTransactionId: transactionId,
+          createdAt: now,
+        };
+      } else {
+        throw new Error('Credit cards cannot be a cashback destination. Select a Bank, Cash, or Digital Wallet.');
+      }
+
+      if (cashbackDetails) {
+        cashbackAuditEvents.push({
+          id: generateId('audit'),
+          type: 'CASHBACK_EARNED',
+          entityType: cashbackDetails.destinationType,
+          entityId: cashbackDetails.destinationId,
+          entityName: cashbackDetails.destinationName,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            cashbackAmount: cbAmt,
+            destinationType: cashbackDetails.destinationType,
+            merchant: input.merchant,
+          },
+        });
+
+        cashbackTransfer = {
+          id: generateId('trf'),
+          fromEntityType: 'cashback',
+          fromEntityId: transactionId,
+          fromEntityName: input.merchant || subcategory.name || 'Expense Purchase',
+          toEntityType: cashbackDetails.destinationType,
+          toEntityId: cashbackDetails.destinationId,
+          toEntityName: cashbackDetails.destinationName,
+          amount: cbAmt,
+          timestamp: now,
+          transferType: 'cashback_credit',
+          notes: `[CASHBACK] ₹${cbAmt} received into ${cashbackDetails.destinationName} for ${input.merchant || subcategory.name}`,
+        };
+      }
+    }
+
+    const rwTables = [
+      db.bankAccounts,
+      db.cashHoldings,
+      db.wallets,
+      db.walletTransactions,
+      db.creditCards,
+      cfTable,
+      db.khatabookEntries,
+      db.balanceHistory,
+      db.auditEvents,
+      db.transfers,
+    ];
+
+    if (input.paymentSourceType === 'bank') {
+      const bank = await db.bankAccounts.get(input.paymentSourceId);
+      if (!bank || (bank.status !== 'active' && bank.status !== 'ACTIVE')) {
+        throw new Error('Selected bank account is invalid or inactive');
+      }
+      paymentSourceName = bank.displayName || bank.name;
+      paymentSourceDetails = bank.last4 ? `•••• ${bank.last4}` : bank.bankName || '';
+
+      const isSameBankCashback = Boolean(cashbackDetails && input.cashbackDetails?.destinationType === 'bank' && input.paymentSourceId === input.cashbackDetails?.destinationId);
+      const sameBankCashbackAmt = isSameBankCashback ? (cashbackDetails?.amount || 0) : 0;
+
+      const previousBalance = Number(bank.balance || 0);
+      const newBalance = Math.round((previousBalance - totalDeductionFromSource + sameBankCashbackAmt) * 100) / 100;
+
+      const updatedBank: BankAccount = {
+        ...bank,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'bank',
+        entityId: bank.id,
+        entityName: bank.name,
+        previousBalance,
+        newBalance: isSameBankCashback ? Math.round((previousBalance - totalDeductionFromSource) * 100) / 100 : newBalance,
+        changeAmount: -totalDeductionFromSource,
+        notes: isSplit
+          ? input.merchant
+            ? `${splitNotesPrefix}: ${input.merchant}`
+            : `${splitNotesPrefix}: ${subcategory.name}`
+          : input.merchant
+          ? `Expense: ${input.merchant}`
+          : `Expense: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      if (isSameBankCashback) {
+        cashbackBalanceHists.push({
+          id: generateId('hist'),
+          entityType: 'bank',
+          entityId: bank.id,
+          entityName: bank.name,
+          previousBalance: Math.round((previousBalance - totalDeductionFromSource) * 100) / 100,
+          newBalance,
+          changeAmount: sameBankCashbackAmt,
+          notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+          timestamp: now,
+        });
+      }
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'EXPENSE',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: personalExpenseAmount,
+        totalAmount: isSplit ? totalDeductionFromSource : undefined,
+        date: input.date,
+        paymentSourceType: 'bank',
+        paymentSourceId: bank.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.merchant?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        isSplit,
+        splitDetails: isSplit
+          ? {
+              isSplit: true,
+              totalAmount: totalDeductionFromSource,
+              myShare: personalExpenseAmount,
+              theirShare: resolvedParticipants.length === 1 ? resolvedParticipants[0].share : totalOtherShares,
+              personName: resolvedParticipants.map((p) => p.personName).join(', '),
+              khatabookEntryId: resolvedParticipants.length === 1 ? resolvedParticipants[0].khatabookEntryId : undefined,
+              participants: resolvedParticipants,
+            }
+          : undefined,
+        cashbackDetails,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', rwTables, async () => {
+        await db.bankAccounts.put(updatedBank);
+        if (updatedCashbackBank) await db.bankAccounts.put(updatedCashbackBank);
+        if (updatedCashbackCash) await db.cashHoldings.put(updatedCashbackCash);
+        if (updatedCashbackWallet) await db.wallets.put(updatedCashbackWallet);
+        if (cashbackWalletTx) await db.walletTransactions.add(cashbackWalletTx);
+        if (cashbackTransfer) await db.transfers.add(cashbackTransfer);
+
+        await cfTable.add(transaction);
+        for (const entry of khatabookEntries) {
+          await db.khatabookEntries.add(entry);
+        }
+        await db.balanceHistory.add(balanceHist);
+        for (const khHist of khataBalanceHists) {
+          await db.balanceHistory.add(khHist);
+        }
+        for (const cbHist of cashbackBalanceHists) {
+          await db.balanceHistory.add(cbHist);
+        }
+
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'BALANCE_UPDATED',
+          entityType: 'bank',
+          entityId: bank.id,
+          entityName: bank.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'EXPENSE',
+            amount: personalExpenseAmount,
+            totalDeducted: totalDeductionFromSource,
+            isSplit,
+            theirShare: totalOtherShares,
+            participantsCount: resolvedParticipants.length,
+            category: category.name,
+            subcategory: subcategory.name,
+            merchant: input.merchant,
+          },
+        });
+        for (const khAudit of khataAuditEvents) {
+          await db.auditEvents.add(khAudit);
+        }
+        for (const cbAudit of cashbackAuditEvents) {
+          await db.auditEvents.add(cbAudit);
+        }
+      });
+
+      return transaction;
+    } else if (input.paymentSourceType === 'cash') {
+      const cash = await db.cashHoldings.get(input.paymentSourceId);
+      if (!cash || (cash.status !== 'active' && cash.status !== 'ACTIVE')) {
+        throw new Error('Selected cash vault is invalid or inactive');
+      }
+      paymentSourceName = cash.displayName || cash.name;
+      paymentSourceDetails = cash.location || 'Physical Cash';
+
+      const isSameCashCashback = Boolean(cashbackDetails && input.cashbackDetails?.destinationType === 'cash' && input.paymentSourceId === input.cashbackDetails?.destinationId);
+      const sameCashCashbackAmt = isSameCashCashback ? (cashbackDetails?.amount || 0) : 0;
+
+      const previousBalance = Number(cash.balance || 0);
+      const newBalance = Math.round((previousBalance - totalDeductionFromSource + sameCashCashbackAmt) * 100) / 100;
+
+      const updatedCash: CashHoldingAccount = {
+        ...cash,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'cash',
+        entityId: cash.id,
+        entityName: cash.name,
+        previousBalance,
+        newBalance: isSameCashCashback ? Math.round((previousBalance - totalDeductionFromSource) * 100) / 100 : newBalance,
+        changeAmount: -totalDeductionFromSource,
+        notes: isSplit
+          ? input.merchant
+            ? `${splitNotesPrefix}: ${input.merchant}`
+            : `${splitNotesPrefix}: ${subcategory.name}`
+          : input.merchant
+          ? `Expense: ${input.merchant}`
+          : `Expense: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      if (isSameCashCashback) {
+        cashbackBalanceHists.push({
+          id: generateId('hist'),
+          entityType: 'cash',
+          entityId: cash.id,
+          entityName: cash.name,
+          previousBalance: Math.round((previousBalance - totalDeductionFromSource) * 100) / 100,
+          newBalance,
+          changeAmount: sameCashCashbackAmt,
+          notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+          timestamp: now,
+        });
+      }
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'EXPENSE',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: personalExpenseAmount,
+        totalAmount: isSplit ? totalDeductionFromSource : undefined,
+        date: input.date,
+        paymentSourceType: 'cash',
+        paymentSourceId: cash.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.merchant?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        isSplit,
+        splitDetails: isSplit
+          ? {
+              isSplit: true,
+              totalAmount: totalDeductionFromSource,
+              myShare: personalExpenseAmount,
+              theirShare: resolvedParticipants.length === 1 ? resolvedParticipants[0].share : totalOtherShares,
+              personName: resolvedParticipants.map((p) => p.personName).join(', '),
+              khatabookEntryId: resolvedParticipants.length === 1 ? resolvedParticipants[0].khatabookEntryId : undefined,
+              participants: resolvedParticipants,
+            }
+          : undefined,
+        cashbackDetails,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', rwTables, async () => {
+        await db.cashHoldings.put(updatedCash);
+        if (updatedCashbackBank) await db.bankAccounts.put(updatedCashbackBank);
+        if (updatedCashbackCash) await db.cashHoldings.put(updatedCashbackCash);
+        if (updatedCashbackWallet) await db.wallets.put(updatedCashbackWallet);
+        if (cashbackWalletTx) await db.walletTransactions.add(cashbackWalletTx);
+        if (cashbackTransfer) await db.transfers.add(cashbackTransfer);
+
+        await cfTable.add(transaction);
+        for (const entry of khatabookEntries) {
+          await db.khatabookEntries.add(entry);
+        }
+        await db.balanceHistory.add(balanceHist);
+        for (const khHist of khataBalanceHists) {
+          await db.balanceHistory.add(khHist);
+        }
+        for (const cbHist of cashbackBalanceHists) {
+          await db.balanceHistory.add(cbHist);
+        }
+
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'BALANCE_UPDATED',
+          entityType: 'cash',
+          entityId: cash.id,
+          entityName: cash.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'EXPENSE',
+            amount: personalExpenseAmount,
+            totalDeducted: totalDeductionFromSource,
+            isSplit,
+            theirShare: totalOtherShares,
+            participantsCount: resolvedParticipants.length,
+            category: category.name,
+            subcategory: subcategory.name,
+            merchant: input.merchant,
+          },
+        });
+        for (const khAudit of khataAuditEvents) {
+          await db.auditEvents.add(khAudit);
+        }
+        for (const cbAudit of cashbackAuditEvents) {
+          await db.auditEvents.add(cbAudit);
+        }
+      });
+
+      return transaction;
+    } else if (input.paymentSourceType === 'wallet') {
+      const wallet = await db.wallets.get(input.paymentSourceId);
+      if (!wallet || (wallet.status !== 'active' && wallet.status !== 'ACTIVE')) {
+        throw new Error('Selected digital wallet is invalid or inactive');
+      }
+      paymentSourceName = wallet.displayName || wallet.name;
+      paymentSourceDetails = wallet.provider ? wallet.provider.toUpperCase() : 'Wallet';
+
+      const isSameWalletCashback = Boolean(cashbackDetails && input.cashbackDetails?.destinationType === 'wallet' && input.paymentSourceId === input.cashbackDetails?.destinationId);
+      const sameWalletCashbackAmt = isSameWalletCashback ? (cashbackDetails?.amount || 0) : 0;
+
+      const previousBalance = Number(wallet.balance || 0);
+      const newBalance = Math.round((previousBalance - totalDeductionFromSource + sameWalletCashbackAmt) * 100) / 100;
+
+      const updatedWallet: DigitalWallet = {
+        ...wallet,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const walletTx: WalletTransaction = {
+        id: generateId('wtx'),
+        walletId: wallet.id,
+        type: 'SPEND',
+        amount: totalDeductionFromSource,
+        direction: 'out',
+        previousBalance,
+        newBalance: Math.round((previousBalance - totalDeductionFromSource) * 100) / 100,
+        reason: isSplit
+          ? input.merchant
+            ? `${splitNotesPrefix}: ${input.merchant}`
+            : `${splitNotesPrefix}: ${subcategory.name}`
+          : input.merchant
+          ? `Expense: ${input.merchant}`
+          : `Expense: ${subcategory.name}`,
+        date: input.date,
+        createdAt: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'wallet',
+        entityId: wallet.id,
+        entityName: wallet.name,
+        previousBalance,
+        newBalance: isSameWalletCashback ? Math.round((previousBalance - totalDeductionFromSource) * 100) / 100 : newBalance,
+        changeAmount: -totalDeductionFromSource,
+        notes: isSplit
+          ? input.merchant
+            ? `${splitNotesPrefix}: ${input.merchant}`
+            : `${splitNotesPrefix}: ${subcategory.name}`
+          : input.merchant
+          ? `Expense: ${input.merchant}`
+          : `Expense: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      if (isSameWalletCashback) {
+        cashbackBalanceHists.push({
+          id: generateId('hist'),
+          entityType: 'wallet',
+          entityId: wallet.id,
+          entityName: wallet.name,
+          previousBalance: Math.round((previousBalance - totalDeductionFromSource) * 100) / 100,
+          newBalance,
+          changeAmount: sameWalletCashbackAmt,
+          notes: `Cashback reward for purchase: ${input.merchant || subcategory.name}`,
+          timestamp: now,
+        });
+
+        cashbackWalletTx = {
+          id: generateId('wtx'),
+          walletId: wallet.id,
+          type: 'CASHBACK',
+          amount: sameWalletCashbackAmt,
+          direction: 'in',
+          previousBalance: Math.round((previousBalance - totalDeductionFromSource) * 100) / 100,
+          newBalance,
+          reason: `Cashback for purchase: ${input.merchant || subcategory.name}`,
+          date: input.date,
+          createdAt: now,
+        };
+      }
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'EXPENSE',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: personalExpenseAmount,
+        totalAmount: isSplit ? totalDeductionFromSource : undefined,
+        date: input.date,
+        paymentSourceType: 'wallet',
+        paymentSourceId: wallet.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.merchant?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        isSplit,
+        splitDetails: isSplit
+          ? {
+              isSplit: true,
+              totalAmount: totalDeductionFromSource,
+              myShare: personalExpenseAmount,
+              theirShare: resolvedParticipants.length === 1 ? resolvedParticipants[0].share : totalOtherShares,
+              personName: resolvedParticipants.map((p) => p.personName).join(', '),
+              khatabookEntryId: resolvedParticipants.length === 1 ? resolvedParticipants[0].khatabookEntryId : undefined,
+              participants: resolvedParticipants,
+            }
+          : undefined,
+        cashbackDetails,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', rwTables, async () => {
+        await db.wallets.put(updatedWallet);
+        await db.walletTransactions.add(walletTx);
+
+        if (updatedCashbackBank) await db.bankAccounts.put(updatedCashbackBank);
+        if (updatedCashbackCash) await db.cashHoldings.put(updatedCashbackCash);
+        if (updatedCashbackWallet) await db.wallets.put(updatedCashbackWallet);
+        if (cashbackWalletTx) await db.walletTransactions.add(cashbackWalletTx);
+        if (cashbackTransfer) await db.transfers.add(cashbackTransfer);
+
+        await cfTable.add(transaction);
+        for (const entry of khatabookEntries) {
+          await db.khatabookEntries.add(entry);
+        }
+        await db.balanceHistory.add(balanceHist);
+        for (const khHist of khataBalanceHists) {
+          await db.balanceHistory.add(khHist);
+        }
+        for (const cbHist of cashbackBalanceHists) {
+          await db.balanceHistory.add(cbHist);
+        }
+
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'WALLET_BALANCE_UPDATED',
+          entityType: 'wallet',
+          entityId: wallet.id,
+          entityName: wallet.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'EXPENSE',
+            amount: personalExpenseAmount,
+            totalDeducted: totalDeductionFromSource,
+            isSplit,
+            theirShare: totalOtherShares,
+            participantsCount: resolvedParticipants.length,
+            category: category.name,
+            subcategory: subcategory.name,
+            merchant: input.merchant,
+          },
+        });
+        for (const khAudit of khataAuditEvents) {
+          await db.auditEvents.add(khAudit);
+        }
+        for (const cbAudit of cashbackAuditEvents) {
+          await db.auditEvents.add(cbAudit);
+        }
+      });
+
+      return transaction;
+    } else if (input.paymentSourceType === 'credit_card') {
+      const card = await db.creditCards.get(input.paymentSourceId);
+      if (!card || (card.status !== 'active' && card.status !== 'ACTIVE')) {
+        throw new Error('Selected credit card is invalid or inactive');
+      }
+      paymentSourceName = card.cardNickname || card.cardName;
+      paymentSourceDetails = card.lastFourDigits ? `•••• ${card.lastFourDigits}` : card.issuer || 'Credit Card';
+
+      const previousOutstanding = Number(
+        card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0
+      );
+      const newOutstanding = Math.round((previousOutstanding + totalDeductionFromSource) * 100) / 100;
+
+      const updatedCard: CreditCard = {
+        ...card,
+        outstanding: newOutstanding,
+        outstandingBalance: newOutstanding,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'credit_card',
+        entityId: card.id,
+        entityName: card.cardName,
+        previousBalance: previousOutstanding,
+        newBalance: newOutstanding,
+        changeAmount: totalDeductionFromSource, // Liability increase of full bill
+        notes: isSplit
+          ? input.merchant
+            ? `${splitNotesPrefix}: ${input.merchant}`
+            : `${splitNotesPrefix}: ${subcategory.name}`
+          : input.merchant
+          ? `Expense: ${input.merchant}`
+          : `Expense: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'EXPENSE',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: personalExpenseAmount,
+        totalAmount: isSplit ? totalDeductionFromSource : undefined,
+        date: input.date,
+        paymentSourceType: 'credit_card',
+        paymentSourceId: card.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.merchant?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        isSplit,
+        splitDetails: isSplit
+          ? {
+              isSplit: true,
+              totalAmount: totalDeductionFromSource,
+              myShare: personalExpenseAmount,
+              theirShare: resolvedParticipants.length === 1 ? resolvedParticipants[0].share : totalOtherShares,
+              personName: resolvedParticipants.map((p) => p.personName).join(', '),
+              khatabookEntryId: resolvedParticipants.length === 1 ? resolvedParticipants[0].khatabookEntryId : undefined,
+              participants: resolvedParticipants,
+            }
+          : undefined,
+        cashbackDetails,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', rwTables, async () => {
+        await db.creditCards.put(updatedCard);
+
+        if (updatedCashbackBank) await db.bankAccounts.put(updatedCashbackBank);
+        if (updatedCashbackCash) await db.cashHoldings.put(updatedCashbackCash);
+        if (updatedCashbackWallet) await db.wallets.put(updatedCashbackWallet);
+        if (cashbackWalletTx) await db.walletTransactions.add(cashbackWalletTx);
+        if (cashbackTransfer) await db.transfers.add(cashbackTransfer);
+
+        await cfTable.add(transaction);
+        for (const entry of khatabookEntries) {
+          await db.khatabookEntries.add(entry);
+        }
+        await db.balanceHistory.add(balanceHist);
+        for (const khHist of khataBalanceHists) {
+          await db.balanceHistory.add(khHist);
+        }
+        for (const cbHist of cashbackBalanceHists) {
+          await db.balanceHistory.add(cbHist);
+        }
+
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'CREDIT_CARD_BALANCE_ADJUSTED',
+          entityType: 'credit_card',
+          entityId: card.id,
+          entityName: card.cardName,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'EXPENSE',
+            amount: personalExpenseAmount,
+            totalDeducted: totalDeductionFromSource,
+            isSplit,
+            theirShare: totalOtherShares,
+            participantsCount: resolvedParticipants.length,
+            category: category.name,
+            subcategory: subcategory.name,
+            merchant: input.merchant,
+          },
+        });
+        for (const khAudit of khataAuditEvents) {
+          await db.auditEvents.add(khAudit);
+        }
+        for (const cbAudit of cashbackAuditEvents) {
+          await db.auditEvents.add(cbAudit);
+        }
+      });
+
+      return transaction;
+    } else {
+      throw new Error(`Unsupported payment source type: ${input.paymentSourceType}`);
+    }
+  }
+
+  /**
+   * Records a refund for an existing Cashflow expense (Task 8)
+   */
+  async recordExpenseRefund(input: RecordExpenseRefundInput): Promise<CashflowTransaction> {
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    const tx = await cfTable.get(input.transactionId);
+    if (!tx) {
+      throw new Error('Originating expense transaction not found');
+    }
+    if (tx.type !== 'EXPENSE') {
+      throw new Error('Only expense transactions can be refunded');
+    }
+
+    const totalBill = Number(tx.totalAmount || tx.amount || 0);
+    const currentRefunded = Number(tx.refundDetails?.totalRefunded || 0);
+    const remainingRefundable = Math.max(0, Math.round((totalBill - currentRefunded) * 100) / 100);
+
+    const refundAmount = Math.round(Number(input.amount) * 100) / 100;
+    if (isNaN(refundAmount) || refundAmount <= 0) {
+      throw new Error('Refund amount must be greater than ₹0');
+    }
+
+    if (refundAmount > remainingRefundable) {
+      throw new Error(
+        `Refund amount (₹${refundAmount}) exceeds remaining refundable amount (₹${remainingRefundable})`
+      );
+    }
+
+    // Determine personal refund share for Smart Split
+    let myRefundShare = refundAmount;
+    if (tx.isSplit) {
+      const personalExpense = Number(tx.splitDetails?.myShare || tx.amount || 0);
+      const currentMyRefunded = Number(tx.refundDetails?.myTotalRefundShare || 0);
+      const remainingMyShare = Math.max(0, Math.round((personalExpense - currentMyRefunded) * 100) / 100);
+
+      if (input.myRefundShare !== undefined) {
+        myRefundShare = Math.round(Number(input.myRefundShare) * 100) / 100;
+        if (myRefundShare < 0) {
+          throw new Error('My refund share cannot be negative');
+        }
+        if (myRefundShare > refundAmount) {
+          throw new Error('My refund share cannot exceed total refund amount');
+        }
+        if (myRefundShare > remainingMyShare) {
+          throw new Error(
+            `My refund share (₹${myRefundShare}) exceeds your remaining personal expense share (₹${remainingMyShare})`
+          );
+        }
+      } else {
+        myRefundShare = Math.min(refundAmount, remainingMyShare);
+      }
+    }
+
+    const now = new Date().toISOString();
+    const refundId = generateId('ref');
+
+    let destinationName = '';
+    let updatedBank: BankAccount | null = null;
+    let updatedCash: CashHoldingAccount | null = null;
+    let updatedWallet: DigitalWallet | null = null;
+    let walletTx: WalletTransaction | null = null;
+    let balanceHist: BalanceHistoryRecord | null = null;
+
+    if (input.destinationType === 'bank') {
+      const bank = await db.bankAccounts.get(input.destinationId);
+      if (!bank || (bank.status !== 'active' && bank.status !== 'ACTIVE')) {
+        throw new Error('Selected receiving bank account is invalid or inactive');
+      }
+      destinationName = bank.displayName || bank.name;
+      const prevBal = Number(bank.balance || 0);
+      const newBal = Math.round((prevBal + refundAmount) * 100) / 100;
+      updatedBank = { ...bank, balance: newBal, updatedAt: now, lastUpdated: now };
+      balanceHist = {
+        id: generateId('hist'),
+        entityType: 'bank',
+        entityId: bank.id,
+        entityName: bank.name,
+        previousBalance: prevBal,
+        newBalance: newBal,
+        changeAmount: refundAmount,
+        notes: `Refund received for: ${tx.merchant || tx.subcategoryName || 'Expense'}`,
+        timestamp: now,
+      };
+    } else if (input.destinationType === 'cash') {
+      const cash = await db.cashHoldings.get(input.destinationId);
+      if (!cash || (cash.status !== 'active' && cash.status !== 'ACTIVE')) {
+        throw new Error('Selected receiving cash vault is invalid or inactive');
+      }
+      destinationName = cash.displayName || cash.name;
+      const prevBal = Number(cash.balance || 0);
+      const newBal = Math.round((prevBal + refundAmount) * 100) / 100;
+      updatedCash = { ...cash, balance: newBal, updatedAt: now, lastUpdated: now };
+      balanceHist = {
+        id: generateId('hist'),
+        entityType: 'cash',
+        entityId: cash.id,
+        entityName: cash.name,
+        previousBalance: prevBal,
+        newBalance: newBal,
+        changeAmount: refundAmount,
+        notes: `Refund received for: ${tx.merchant || tx.subcategoryName || 'Expense'}`,
+        timestamp: now,
+      };
+    } else if (input.destinationType === 'wallet') {
+      const wallet = await db.wallets.get(input.destinationId);
+      if (!wallet || (wallet.status !== 'active' && wallet.status !== 'ACTIVE')) {
+        throw new Error('Selected receiving digital wallet is invalid or inactive');
+      }
+      destinationName = wallet.displayName || wallet.name;
+      const prevBal = Number(wallet.balance || 0);
+      const newBal = Math.round((prevBal + refundAmount) * 100) / 100;
+      updatedWallet = { ...wallet, balance: newBal, updatedAt: now, lastUpdated: now };
+      walletTx = {
+        id: generateId('wtx'),
+        walletId: wallet.id,
+        type: 'BALANCE_ADJUSTMENT',
+        amount: refundAmount,
+        direction: 'in',
+        previousBalance: prevBal,
+        newBalance: newBal,
+        reason: `Refund for: ${tx.merchant || tx.subcategoryName || 'Expense'}`,
+        date: input.date,
+        createdAt: now,
+      };
+      balanceHist = {
+        id: generateId('hist'),
+        entityType: 'wallet',
+        entityId: wallet.id,
+        entityName: wallet.name,
+        previousBalance: prevBal,
+        newBalance: newBal,
+        changeAmount: refundAmount,
+        notes: `Refund received for: ${tx.merchant || tx.subcategoryName || 'Expense'}`,
+        timestamp: now,
+      };
+    } else {
+      throw new Error('Invalid refund destination type. Select Bank, Cash, or Digital Wallet.');
+    }
+
+    const refundRecord: CashflowRefundRecord = {
+      id: refundId,
+      amount: refundAmount,
+      myRefundShare: tx.isSplit ? myRefundShare : undefined,
+      destinationType: input.destinationType,
+      destinationId: input.destinationId,
+      destinationName,
+      date: input.date,
+      notes: input.notes?.trim() || undefined,
+      createdAt: now,
+      originalTransactionId: tx.id,
+    };
+
+    const newRefunds = [...(tx.refundDetails?.refunds || []), refundRecord];
+    const newTotalRefunded = Math.round((currentRefunded + refundAmount) * 100) / 100;
+    const newMyTotalRefundShare = Math.round(((tx.refundDetails?.myTotalRefundShare || 0) + myRefundShare) * 100) / 100;
+    const newRemainingRefundable = Math.max(0, Math.round((totalBill - newTotalRefunded) * 100) / 100);
+
+    const updatedTx: CashflowTransaction = {
+      ...tx,
+      refundDetails: {
+        totalRefunded: newTotalRefunded,
+        myTotalRefundShare: tx.isSplit ? newMyTotalRefundShare : newTotalRefunded,
+        remainingRefundable: newRemainingRefundable,
+        refunds: newRefunds,
+      },
+      updatedAt: now,
+    };
+
+    const auditEvent: AuditEvent = {
+      id: generateId('audit'),
+      type: 'EXPENSE_REFUNDED' as AuditEventType,
+      entityType: input.destinationType,
+      entityId: input.destinationId,
+      entityName: destinationName,
+      timestamp: now,
+      metadata: {
+        originalTransactionId: tx.id,
+        refundId,
+        refundAmount,
+        myRefundShare,
+        totalRefunded: newTotalRefunded,
+        remainingRefundable: newRemainingRefundable,
+        merchant: tx.merchant,
+      },
+    };
+
+    const transferRecord: InternalTransferRecord = {
+      id: generateId('trf'),
+      fromEntityType: 'expense',
+      fromEntityId: tx.id,
+      fromEntityName: tx.merchant || tx.subcategoryName || 'Expense Purchase',
+      toEntityType: input.destinationType,
+      toEntityId: input.destinationId,
+      toEntityName: destinationName,
+      amount: refundAmount,
+      timestamp: now,
+      transferType: 'refund_credit',
+      notes: `[REFUND] ₹${refundAmount} refunded into ${destinationName} for ${tx.merchant || tx.subcategoryName || 'Expense'}`,
+    };
+
+    await db.transaction(
+      'rw',
+      [
+        db.bankAccounts,
+        db.cashHoldings,
+        db.wallets,
+        db.walletTransactions,
+        cfTable,
+        db.balanceHistory,
+        db.auditEvents,
+        db.transfers,
+      ],
+      async () => {
+        if (updatedBank) await db.bankAccounts.put(updatedBank);
+        if (updatedCash) await db.cashHoldings.put(updatedCash);
+        if (updatedWallet) await db.wallets.put(updatedWallet);
+        if (walletTx) await db.walletTransactions.add(walletTx);
+        if (balanceHist) await db.balanceHistory.add(balanceHist);
+        await db.auditEvents.add(auditEvent);
+        await db.transfers.add(transferRecord);
+        await cfTable.put(updatedTx);
+      }
+    );
+
+    return updatedTx;
+  }
+
+  async addCashflowIncome(input: CreateIncomeTransactionInput): Promise<CashflowTransaction> {
+    const amount = Number(input.amount);
+    if (!amount || isNaN(amount) || amount <= 0) {
+      throw new Error('Income amount must be greater than ₹0');
+    }
+    if (!input.categoryId) {
+      throw new Error('Income category is required');
+    }
+    if (!input.subcategoryId) {
+      throw new Error('Income subcategory is required');
+    }
+    if (!input.date) {
+      throw new Error('Transaction date is required');
+    }
+    if (!input.paymentSourceType || !input.paymentSourceId) {
+      throw new Error('Destination account is required');
+    }
+    if ((input.paymentSourceType as string) === 'credit_card') {
+      throw new Error('Credit cards cannot be used as an income destination');
+    }
+
+    // 1. Validate Category and Subcategory
+    const catTable = db.transactionCategories || db.table('transactionCategories');
+    const category = await catTable.get(input.categoryId);
+    if (!category || (category.status !== 'active' && category.status !== 'ACTIVE')) {
+      throw new Error('Selected category is invalid or archived');
+    }
+    if (category.type !== 'INCOME') {
+      throw new Error('Selected category must be an Income category');
+    }
+
+    const subcategory = (category.subcategories || []).find((s) => s.id === input.subcategoryId);
+    if (!subcategory || (subcategory.status !== 'active' && subcategory.status !== 'ACTIVE')) {
+      throw new Error('Selected subcategory is invalid or archived');
+    }
+
+    const now = new Date().toISOString();
+    const transactionId = generateId('cf_tx');
+
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    let paymentSourceName = '';
+    let paymentSourceDetails = '';
+
+    if (input.paymentSourceType === 'bank') {
+      const bank = await db.bankAccounts.get(input.paymentSourceId);
+      if (!bank || (bank.status !== 'active' && bank.status !== 'ACTIVE')) {
+        throw new Error('Selected bank account is invalid or inactive');
+      }
+      paymentSourceName = bank.displayName || bank.name;
+      paymentSourceDetails = bank.last4 ? `•••• ${bank.last4}` : bank.bankName || '';
+
+      const previousBalance = Number(bank.balance || 0);
+      const newBalance = Math.round((previousBalance + amount) * 100) / 100;
+
+      const updatedBank: BankAccount = {
+        ...bank,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'bank',
+        entityId: bank.id,
+        entityName: bank.name,
+        previousBalance,
+        newBalance,
+        changeAmount: amount, // Positive inflow
+        notes: input.description ? `Income: ${input.description}` : `Income: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'INCOME',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount,
+        date: input.date,
+        paymentSourceType: 'bank',
+        paymentSourceId: bank.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.description?.trim() || undefined,
+        description: input.description?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        goalContributionDetails: input.goalContributionDetails,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', [db.bankAccounts, cfTable, db.balanceHistory, db.auditEvents], async () => {
+        await db.bankAccounts.put(updatedBank);
+        await cfTable.add(transaction);
+        await db.balanceHistory.add(balanceHist);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'BALANCE_UPDATED',
+          entityType: 'bank',
+          entityId: bank.id,
+          entityName: bank.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'INCOME',
+            amount,
+            category: category.name,
+            subcategory: subcategory.name,
+            description: input.description,
+            goalContributionDetails: input.goalContributionDetails,
+          },
+        });
+      });
+
+      return transaction;
+    } else if (input.paymentSourceType === 'cash') {
+      const cash = await db.cashHoldings.get(input.paymentSourceId);
+      if (!cash || (cash.status !== 'active' && cash.status !== 'ACTIVE')) {
+        throw new Error('Selected cash vault is invalid or inactive');
+      }
+      paymentSourceName = cash.displayName || cash.name;
+      paymentSourceDetails = cash.location || 'Physical Cash';
+
+      const previousBalance = Number(cash.balance || 0);
+      const newBalance = Math.round((previousBalance + amount) * 100) / 100;
+
+      const updatedCash: CashHoldingAccount = {
+        ...cash,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'cash',
+        entityId: cash.id,
+        entityName: cash.name,
+        previousBalance,
+        newBalance,
+        changeAmount: amount, // Positive inflow
+        notes: input.description ? `Income: ${input.description}` : `Income: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'INCOME',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount,
+        date: input.date,
+        paymentSourceType: 'cash',
+        paymentSourceId: cash.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.description?.trim() || undefined,
+        description: input.description?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        goalContributionDetails: input.goalContributionDetails,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', [db.cashHoldings, cfTable, db.balanceHistory, db.auditEvents], async () => {
+        await db.cashHoldings.put(updatedCash);
+        await cfTable.add(transaction);
+        await db.balanceHistory.add(balanceHist);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'BALANCE_UPDATED',
+          entityType: 'cash',
+          entityId: cash.id,
+          entityName: cash.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'INCOME',
+            amount,
+            category: category.name,
+            subcategory: subcategory.name,
+            description: input.description,
+            goalContributionDetails: input.goalContributionDetails,
+          },
+        });
+      });
+
+      return transaction;
+    } else if (input.paymentSourceType === 'wallet') {
+      const wallet = await db.wallets.get(input.paymentSourceId);
+      if (!wallet || (wallet.status !== 'active' && wallet.status !== 'ACTIVE')) {
+        throw new Error('Selected digital wallet is invalid or inactive');
+      }
+      paymentSourceName = wallet.displayName || wallet.name;
+      paymentSourceDetails = wallet.provider ? wallet.provider.toUpperCase() : 'Wallet';
+
+      const previousBalance = Number(wallet.balance || 0);
+      const newBalance = Math.round((previousBalance + amount) * 100) / 100;
+
+      const updatedWallet: DigitalWallet = {
+        ...wallet,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      const walletTx: WalletTransaction = {
+        id: generateId('wtx'),
+        walletId: wallet.id,
+        type: 'BALANCE_ADJUSTMENT',
+        amount,
+        direction: 'in', // Inflow
+        previousBalance,
+        newBalance,
+        reason: input.description ? `Income: ${input.description}` : `Income: ${subcategory.name}`,
+        date: input.date,
+        createdAt: now,
+      };
+
+      const balanceHist: BalanceHistoryRecord = {
+        id: generateId('hist'),
+        entityType: 'wallet',
+        entityId: wallet.id,
+        entityName: wallet.name,
+        previousBalance,
+        newBalance,
+        changeAmount: amount, // Positive inflow
+        notes: input.description ? `Income: ${input.description}` : `Income: ${subcategory.name}`,
+        timestamp: now,
+      };
+
+      const transaction: CashflowTransaction = {
+        id: transactionId,
+        type: 'INCOME',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount,
+        date: input.date,
+        paymentSourceType: 'wallet',
+        paymentSourceId: wallet.id,
+        paymentSourceName,
+        paymentSourceDetails,
+        merchant: input.description?.trim() || undefined,
+        description: input.description?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        recurringCommitmentId: input.recurringCommitmentId,
+        financialCalendarEventId: input.financialCalendarEventId,
+        scheduledEventId: input.scheduledEventId,
+        occurrenceDate: input.occurrenceDate,
+        goalContributionDetails: input.goalContributionDetails,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.transaction('rw', [db.wallets, db.walletTransactions, cfTable, db.balanceHistory, db.auditEvents], async () => {
+        await db.wallets.put(updatedWallet);
+        await db.walletTransactions.add(walletTx);
+        await cfTable.add(transaction);
+        await db.balanceHistory.add(balanceHist);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'WALLET_BALANCE_UPDATED',
+          entityType: 'wallet',
+          entityId: wallet.id,
+          entityName: wallet.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'INCOME',
+            amount,
+            category: category.name,
+            subcategory: subcategory.name,
+            description: input.description,
+            goalContributionDetails: input.goalContributionDetails,
+          },
+        });
+      });
+
+      return transaction;
+    } else {
+      throw new Error(`Unsupported destination account type: ${input.paymentSourceType}`);
+    }
+  }
+
+  /**
+   * Cashflow Transfer Money (Task 9)
+   * Moves money between own financial accounts (Bank, Cash, Wallet).
+   * Credit Cards are strictly disallowed.
+   * Atomically updates source and destination balances, creates InternalTransferRecord,
+   * creates BalanceHistory records, creates AuditEvent, and creates linked CashflowTransaction.
+   * Pure money movement: Income, Expenses, Surplus, and Net Worth remain UNCHANGED.
+   */
+  async executeCashflowTransfer(input: CreateTransferTransactionInput): Promise<{
+    transfer: InternalTransferRecord;
+    cashflowTransaction: CashflowTransaction;
+  }> {
+    const { fromEntityType, fromEntityId, toEntityType, toEntityId, amount, date, notes } = input;
+
+    const numAmount = Number(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      throw new Error('Transfer amount must be greater than ₹0');
+    }
+
+    if (fromEntityType === toEntityType && fromEntityId === toEntityId) {
+      throw new Error('Source and destination accounts cannot be identical');
+    }
+
+    const validTypes = ['bank', 'cash', 'wallet'];
+    if (!validTypes.includes(fromEntityType) || !validTypes.includes(toEntityType)) {
+      throw new Error('Credit Cards cannot be used as transfer sources or destinations. Use Pay Card for credit card settlements.');
+    }
+
+    const now = new Date().toISOString();
+    const txDate = date || now.split('T')[0];
+
+    // 1. Source Account Resolution & Balance Validation
+    let fromName = '';
+    let fromBalance = 0;
+    let updatedFromBank: BankAccount | undefined;
+    let updatedFromCash: CashHoldingAccount | undefined;
+    let updatedFromWallet: DigitalWallet | undefined;
+
+    if (fromEntityType === 'bank') {
+      const bank = await db.bankAccounts.get(fromEntityId);
+      if (!bank || bank.status === 'archived' || bank.status === 'closed') {
+        throw new Error('Active source bank account not found');
+      }
+      fromName = bank.name;
+      fromBalance = Number(bank.balance || 0);
+      const overdraftLimit = Number(bank.overdraftLimit || 0);
+      if (!bank.allowNegativeBalance && fromBalance - numAmount < -overdraftLimit) {
+        throw new Error(
+          `Insufficient funds in bank account ${bank.name}. Available balance: ₹${(fromBalance + overdraftLimit).toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((fromBalance - numAmount) * 100) / 100;
+      updatedFromBank = {
+        ...bank,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (fromEntityType === 'cash') {
+      const cash = await db.cashHoldings.get(fromEntityId);
+      if (!cash || cash.status === 'archived' || cash.status === 'closed') {
+        throw new Error('Active source cash vault not found');
+      }
+      fromName = cash.displayName || cash.name;
+      fromBalance = Number(cash.balance || 0);
+      if (fromBalance - numAmount < 0) {
+        throw new Error(
+          `Insufficient cash in vault ${fromName}. Available balance: ₹${fromBalance.toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((fromBalance - numAmount) * 100) / 100;
+      updatedFromCash = {
+        ...cash,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (fromEntityType === 'wallet') {
+      const wallet = await db.wallets.get(fromEntityId);
+      if (!wallet || wallet.status === 'archived' || wallet.status === 'closed') {
+        throw new Error('Active source digital wallet not found');
+      }
+      fromName = wallet.name;
+      fromBalance = Number(wallet.balance || 0);
+      if (fromBalance - numAmount < 0) {
+        throw new Error(
+          `Insufficient balance in wallet ${wallet.name}. Available balance: ₹${fromBalance.toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((fromBalance - numAmount) * 100) / 100;
+      updatedFromWallet = {
+        ...wallet,
+        balance: newBalance,
+        updatedAt: now,
+      };
+    }
+
+    // 2. Destination Account Resolution
+    let toName = '';
+    let toBalance = 0;
+    let updatedToBank: BankAccount | undefined;
+    let updatedToCash: CashHoldingAccount | undefined;
+    let updatedToWallet: DigitalWallet | undefined;
+
+    if (toEntityType === 'bank') {
+      const bank = await db.bankAccounts.get(toEntityId);
+      if (!bank || bank.status === 'archived' || bank.status === 'closed') {
+        throw new Error('Active destination bank account not found');
+      }
+      toName = bank.name;
+      toBalance = Number(bank.balance || 0);
+      const newBalance = Math.round((toBalance + numAmount) * 100) / 100;
+      updatedToBank = {
+        ...bank,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (toEntityType === 'cash') {
+      const cash = await db.cashHoldings.get(toEntityId);
+      if (!cash || cash.status === 'archived' || cash.status === 'closed') {
+        throw new Error('Active destination cash vault not found');
+      }
+      toName = cash.displayName || cash.name;
+      toBalance = Number(cash.balance || 0);
+      const newBalance = Math.round((toBalance + numAmount) * 100) / 100;
+      updatedToCash = {
+        ...cash,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (toEntityType === 'wallet') {
+      const wallet = await db.wallets.get(toEntityId);
+      if (!wallet || wallet.status === 'archived' || wallet.status === 'closed') {
+        throw new Error('Active destination digital wallet not found');
+      }
+      toName = wallet.name;
+      toBalance = Number(wallet.balance || 0);
+      const newBalance = Math.round((toBalance + numAmount) * 100) / 100;
+      updatedToWallet = {
+        ...wallet,
+        balance: newBalance,
+        updatedAt: now,
+      };
+    }
+
+    // 3. Balance History Records
+    const historyRecords: BalanceHistoryRecord[] = [
+      {
+        id: generateId('hist'),
+        entityType: fromEntityType,
+        entityId: fromEntityId,
+        entityName: fromName,
+        previousBalance: fromBalance,
+        newBalance: Math.round((fromBalance - numAmount) * 100) / 100,
+        changeAmount: -numAmount,
+        timestamp: now,
+        notes: notes || `Transfer to ${toName}`,
+      },
+      {
+        id: generateId('hist'),
+        entityType: toEntityType,
+        entityId: toEntityId,
+        entityName: toName,
+        previousBalance: toBalance,
+        newBalance: Math.round((toBalance + numAmount) * 100) / 100,
+        changeAmount: numAmount,
+        timestamp: now,
+        notes: notes || `Transfer from ${fromName}`,
+      },
+    ];
+
+    // 4. Internal Transfer Record
+    const transferTypeMap: Record<string, string> = {
+      'bank_to_bank': 'bank_to_bank',
+      'bank_to_cash': 'bank_to_cash',
+      'cash_to_bank': 'cash_to_bank',
+      'bank_to_wallet': 'bank_to_wallet',
+      'wallet_to_bank': 'wallet_to_bank',
+      'wallet_to_wallet': 'wallet_to_wallet',
+      'cash_to_wallet': 'cash_to_wallet',
+      'wallet_to_cash': 'wallet_to_cash',
+    };
+    const transferTypeKey = `${fromEntityType}_to_${toEntityType}`;
+    const transferRecord: InternalTransferRecord = {
+      id: generateId('trf'),
+      fromEntityType,
+      fromEntityId,
+      fromEntityName: fromName,
+      toEntityType,
+      toEntityId,
+      toEntityName: toName,
+      amount: numAmount,
+      timestamp: now,
+      transferType: (transferTypeMap[transferTypeKey] || transferTypeKey) as any,
+      notes: notes || `Internal Transfer: ${fromName} → ${toName}`,
+    };
+
+    // 5. Cashflow Transaction
+    const cashflowTx: CashflowTransaction = {
+      id: generateId('ctx'),
+      type: 'TRANSFER',
+      categoryId: 'cat_transfer',
+      categoryName: 'Transfer',
+      subcategoryId: 'sub_transfer',
+      subcategoryName: `${fromName} → ${toName}`,
+      amount: numAmount,
+      date: txDate,
+      paymentSourceType: fromEntityType as CashflowPaymentSourceType,
+      paymentSourceId: fromEntityId,
+      paymentSourceName: fromName,
+      paymentSourceDetails: `${fromEntityType.toUpperCase()}: ${fromName}`,
+      destinationType: toEntityType as CashflowPaymentSourceType,
+      destinationId: toEntityId,
+      destinationName: toName,
+      destinationDetails: `${toEntityType.toUpperCase()}: ${toName}`,
+      description: `${fromName} → ${toName}`,
+      notes: notes?.trim() || undefined,
+      linkedTransferId: transferRecord.id,
+      recurringCommitmentId: input.recurringCommitmentId,
+      financialCalendarEventId: input.financialCalendarEventId,
+      scheduledEventId: input.scheduledEventId,
+      occurrenceDate: input.occurrenceDate,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // 6. Audit Event
+    const auditRecord: AuditEvent = {
+      id: generateId('audit'),
+      type: 'CASHFLOW_TRANSFER',
+      entityType: fromEntityType,
+      entityId: fromEntityId,
+      entityName: fromName,
+      timestamp: now,
+      metadata: {
+        amount: numAmount,
+        fromEntityType,
+        fromEntityId,
+        fromName,
+        toEntityType,
+        toEntityId,
+        toName,
+        notes,
+        date: txDate,
+        transferId: transferRecord.id,
+        cashflowTxId: cashflowTx.id,
+      },
+    };
+
+    // 7. Optional Wallet Transactions
+    let fromWalletTx: WalletTransaction | undefined;
+    let toWalletTx: WalletTransaction | undefined;
+
+    if (updatedFromWallet) {
+      fromWalletTx = {
+        id: generateId('wtx'),
+        walletId: fromEntityId,
+        type: 'TRANSFER',
+        amount: numAmount,
+        direction: 'out',
+        previousBalance: fromBalance,
+        newBalance: updatedFromWallet.balance,
+        date: txDate,
+        reason: notes || `Transfer to ${toName}`,
+        createdAt: now,
+      };
+    }
+
+    if (updatedToWallet) {
+      toWalletTx = {
+        id: generateId('wtx'),
+        walletId: toEntityId,
+        type: 'TRANSFER',
+        amount: numAmount,
+        direction: 'in',
+        previousBalance: toBalance,
+        newBalance: updatedToWallet.balance,
+        date: txDate,
+        reason: notes || `Transfer from ${fromName}`,
+        createdAt: now,
+      };
+    }
+
+    // 8. Atomic Dexie Transaction
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    await db.transaction(
+      'rw',
+      [
+        db.bankAccounts,
+        db.cashHoldings,
+        db.wallets,
+        db.walletTransactions,
+        db.transfers,
+        db.balanceHistory,
+        db.auditEvents,
+        cfTable,
+      ],
+      async () => {
+        if (updatedFromBank) await db.bankAccounts.put(updatedFromBank);
+        if (updatedFromCash) await db.cashHoldings.put(updatedFromCash);
+        if (updatedFromWallet) await db.wallets.put(updatedFromWallet);
+
+        if (updatedToBank) await db.bankAccounts.put(updatedToBank);
+        if (updatedToCash) await db.cashHoldings.put(updatedToCash);
+        if (updatedToWallet) await db.wallets.put(updatedToWallet);
+
+        if (fromWalletTx) await db.walletTransactions.add(fromWalletTx);
+        if (toWalletTx) await db.walletTransactions.add(toWalletTx);
+
+        await db.transfers.add(transferRecord);
+        await db.balanceHistory.bulkAdd(historyRecords);
+        await db.auditEvents.add(auditRecord);
+        await cfTable.add(cashflowTx);
+      }
+    );
+
+    return {
+      transfer: transferRecord,
+      cashflowTransaction: cashflowTx,
+    };
+  }
+
+  // ==================== TASK 14: CASHFLOW ↔ INVESTMENTS & SIP INTEGRATION ====================
+
+  /**
+   * Atomically records an Investment Contribution or SIP installment deduction.
+   * 
+   * ACCOUNTING INTEGRITY GUARANTEES:
+   * 1. Pure Asset-to-Asset Capital Transfer:
+   *    Liquid Assets (Bank/Cash/Wallet) −₹Amount → Investment Portfolio +₹Amount
+   * 2. Net Worth Invariance: Net Worth impact is strictly ₹0 at the transaction event.
+   * 3. Zero Consumption / Budget Impact: Excluded from living expenses, Net Cashflow, and Budgets.
+   * 4. Audit & Double-Entry Safe: Records BalanceHistory, AuditEvent, and cross-referenced CashflowTransaction.
+   */
+  async recordInvestmentContribution(input: RecordInvestmentContributionInput): Promise<{
+    cashflowTransaction: CashflowTransaction;
+    holding: InvestmentHolding;
+    sip?: SIPRecord;
+  }> {
+    const {
+      sourceType,
+      sourceId,
+      investmentId,
+      investmentName,
+      investmentType,
+      sipId,
+      amount,
+      date,
+      notes,
+      unitsPurchased,
+      purchaseNav,
+      recurringCommitmentId,
+      financialCalendarEventId,
+      scheduledEventId,
+      occurrenceDate,
+    } = input;
+
+    const numAmount = Number(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      throw new Error('Investment contribution amount must be greater than ₹0');
+    }
+
+    const validTypes = ['bank', 'cash', 'wallet'];
+    if (!validTypes.includes(sourceType)) {
+      throw new Error('Invalid source account type. Must be bank, cash, or wallet.');
+    }
+
+    const now = new Date().toISOString();
+    const txDate = date || now.split('T')[0];
+
+    // 1. Source Account Validation & Balance Deduction
+    let sourceName = '';
+    let sourcePrevBalance = 0;
+    let updatedBank: BankAccount | undefined;
+    let updatedCash: CashHoldingAccount | undefined;
+    let updatedWallet: DigitalWallet | undefined;
+
+    if (sourceType === 'bank') {
+      const bank = await db.bankAccounts.get(sourceId);
+      if (!bank || bank.status === 'archived' || bank.status === 'closed') {
+        throw new Error('Active source bank account not found');
+      }
+      sourceName = bank.name;
+      sourcePrevBalance = Number(bank.balance || 0);
+      const overdraftLimit = Number(bank.overdraftLimit || 0);
+      if (!bank.allowNegativeBalance && sourcePrevBalance - numAmount < -overdraftLimit) {
+        throw new Error(
+          `Insufficient funds in bank account ${bank.name}. Available balance: ₹${(sourcePrevBalance + overdraftLimit).toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((sourcePrevBalance - numAmount) * 100) / 100;
+      updatedBank = {
+        ...bank,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (sourceType === 'cash') {
+      const cash = await db.cashHoldings.get(sourceId);
+      if (!cash || cash.status === 'archived' || cash.status === 'closed') {
+        throw new Error('Active source cash holding account not found');
+      }
+      sourceName = cash.name;
+      sourcePrevBalance = Number(cash.balance || 0);
+      if (sourcePrevBalance - numAmount < 0) {
+        throw new Error(
+          `Insufficient funds in cash account ${cash.name}. Available balance: ₹${sourcePrevBalance.toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((sourcePrevBalance - numAmount) * 100) / 100;
+      updatedCash = {
+        ...cash,
+        balance: newBalance,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+    } else if (sourceType === 'wallet') {
+      const wallet = await db.wallets.get(sourceId);
+      if (!wallet || wallet.status === 'archived' || wallet.status === 'closed') {
+        throw new Error('Active source digital wallet not found');
+      }
+      sourceName = wallet.name;
+      sourcePrevBalance = Number(wallet.balance || 0);
+      if (sourcePrevBalance - numAmount < 0) {
+        throw new Error(
+          `Insufficient funds in digital wallet ${wallet.name}. Available balance: ₹${sourcePrevBalance.toLocaleString('en-IN')}`
+        );
+      }
+      const newBalance = Math.round((sourcePrevBalance - numAmount) * 100) / 100;
+      updatedWallet = {
+        ...wallet,
+        balance: newBalance,
+        updatedAt: now,
+      };
+    }
+
+    // 2. Resolve Linked SIP (if applicable)
+    let updatedSIP: SIPRecord | undefined;
+    if (sipId) {
+      const sip = await db.sips.get(sipId);
+      if (sip) {
+        updatedSIP = {
+          ...sip,
+          lastDeductionDate: txDate,
+          updatedAt: now,
+        };
+      }
+    }
+
+    // 3. Resolve & Update Target Investment Holding
+    let targetHolding: InvestmentHolding | undefined;
+    const allHoldings = await db.investmentHoldings.toArray();
+
+    if (investmentId) {
+      targetHolding = allHoldings.find((h) => h.id === investmentId);
+    } else if (updatedSIP?.holdingId) {
+      targetHolding = allHoldings.find((h) => h.id === updatedSIP!.holdingId);
+    } else if (updatedSIP) {
+      targetHolding = allHoldings.find(
+        (h) =>
+          (updatedSIP!.schemeCode && h.schemeCode === updatedSIP!.schemeCode) ||
+          h.name.toLowerCase() === updatedSIP!.fundName.toLowerCase()
+      );
+    } else if (investmentName) {
+      targetHolding = allHoldings.find(
+        (h) => h.name.toLowerCase() === investmentName.trim().toLowerCase()
+      );
+    }
+
+    let holdingPrevVal = 0;
+    let holdingNewVal = 0;
+    let resultingHolding: InvestmentHolding;
+
+    if (targetHolding) {
+      holdingPrevVal = Number(targetHolding.currentValue || 0);
+      const prevInvested = Number(targetHolding.investedAmount || 0);
+      const prevQty = Number(targetHolding.quantity ?? targetHolding.unitsHeld ?? 0);
+      const currPrice = Number(targetHolding.currentPrice || 0);
+
+      let unitsAdded = 0;
+      if (unitsPurchased !== undefined && Number(unitsPurchased) > 0) {
+        unitsAdded = Number(unitsPurchased);
+      } else if (purchaseNav !== undefined && Number(purchaseNav) > 0) {
+        unitsAdded = Math.round((numAmount / Number(purchaseNav)) * 1000) / 1000;
+      } else if (currPrice > 0) {
+        unitsAdded = Math.round((numAmount / currPrice) * 1000) / 1000;
+      }
+
+      const newQty = prevQty + unitsAdded;
+      const newInvestedAmount = Math.round((prevInvested + numAmount) * 100) / 100;
+      holdingNewVal = Math.round((holdingPrevVal + numAmount) * 100) / 100;
+
+      const newAvgBuy = newQty > 0 ? Math.round((newInvestedAmount / newQty) * 100) / 100 : (targetHolding.averageBuyPrice || 0);
+      const unrealizedProfitLoss = Math.round((holdingNewVal - newInvestedAmount) * 100) / 100;
+      const unrealizedProfitLossPercentage =
+        newInvestedAmount > 0 ? Math.round((unrealizedProfitLoss / newInvestedAmount) * 10000) / 100 : 0;
+
+      resultingHolding = {
+        ...targetHolding,
+        investedAmount: newInvestedAmount,
+        currentValue: holdingNewVal,
+        quantity: newQty,
+        unitsHeld: newQty,
+        averageBuyPrice: newAvgBuy,
+        unrealizedProfitLoss,
+        unrealizedProfitLossPercentage,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      if (updatedSIP && !updatedSIP.holdingId) {
+        updatedSIP.holdingId = targetHolding.id;
+      }
+    } else {
+      const resolvedName = investmentName?.trim() || updatedSIP?.fundName || 'Investment Holding';
+      const resolvedAssetType = (investmentType as any) || 'MUTUAL_FUND';
+      holdingPrevVal = 0;
+      holdingNewVal = numAmount;
+
+      const nav = purchaseNav && purchaseNav > 0 ? purchaseNav : 0;
+      const qty = unitsPurchased || (nav > 0 ? Math.round((numAmount / nav) * 1000) / 1000 : 0);
+
+      resultingHolding = {
+        id: generateId('inv'),
+        name: resolvedName,
+        assetType: resolvedAssetType,
+        type: resolvedAssetType,
+        broker: updatedSIP?.platform || (sourceName.toLowerCase().includes('groww') ? 'Groww' : 'Direct'),
+        platform: updatedSIP?.platform || (sourceName.toLowerCase().includes('groww') ? 'Groww' : 'Direct'),
+        schemeCode: updatedSIP?.schemeCode,
+        symbol: updatedSIP?.symbol,
+        quantity: qty,
+        unitsHeld: qty,
+        averageBuyPrice: nav > 0 ? nav : 0,
+        investedAmount: numAmount,
+        currentPrice: nav > 0 ? nav : 0,
+        currentValue: numAmount,
+        unrealizedProfitLoss: 0,
+        unrealizedProfitLossPercentage: 0,
+        includeInNetWorth: true,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+        lastUpdated: now,
+      };
+
+      if (updatedSIP && !updatedSIP.holdingId) {
+        updatedSIP.holdingId = resultingHolding.id;
+      }
+    }
+
+    // 4. Create BalanceHistory records
+    const historyRecords: BalanceHistoryRecord[] = [
+      {
+        id: generateId('hist'),
+        entityType: sourceType,
+        entityId: sourceId,
+        entityName: sourceName,
+        previousBalance: sourcePrevBalance,
+        newBalance: Math.round((sourcePrevBalance - numAmount) * 100) / 100,
+        changeAmount: -numAmount,
+        timestamp: now,
+        notes: notes || `Investment contribution to ${resultingHolding.name}`,
+      },
+      {
+        id: generateId('hist'),
+        entityType: 'investment',
+        entityId: resultingHolding.id,
+        entityName: resultingHolding.name,
+        previousBalance: holdingPrevVal,
+        newBalance: holdingNewVal,
+        changeAmount: numAmount,
+        timestamp: now,
+        notes: notes || `Capital inflow from ${sourceName}`,
+      },
+    ];
+
+    // 5. Create CashflowTransaction
+    const cashflowTx: CashflowTransaction = {
+      id: generateId('ctx'),
+      type: 'INVESTMENT',
+      categoryId: 'cat_investment',
+      categoryName: 'Investments',
+      subcategoryId: 'sub_investment_contribution',
+      subcategoryName: resultingHolding.name,
+      amount: numAmount,
+      date: txDate,
+      paymentSourceType: sourceType as CashflowPaymentSourceType,
+      paymentSourceId: sourceId,
+      paymentSourceName: sourceName,
+      paymentSourceDetails: `${sourceType.toUpperCase()}: ${sourceName}`,
+      destinationType: 'bank',
+      destinationId: resultingHolding.id,
+      destinationName: resultingHolding.name,
+      destinationDetails: `Investment Holding: ${resultingHolding.name} (${resultingHolding.assetType || 'Asset'})`,
+      description: updatedSIP ? `SIP: ${resultingHolding.name}` : `Investment: ${resultingHolding.name}`,
+      notes: notes?.trim() || undefined,
+      investmentDetails: {
+        investmentId: resultingHolding.id,
+        investmentName: resultingHolding.name,
+        investmentType: String(resultingHolding.assetType || 'MUTUAL_FUND'),
+        sipId,
+        amount: numAmount,
+        unitsPurchased,
+        purchaseNav,
+      },
+      recurringCommitmentId: recurringCommitmentId || (sipId ? `rc_sip_${sipId}` : undefined),
+      financialCalendarEventId,
+      scheduledEventId: scheduledEventId || (sipId ? `rc_sip_${sipId}_${txDate}` : undefined),
+      occurrenceDate: occurrenceDate || txDate,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    // 6. Create AuditEvent
+    const auditRecord: AuditEvent = {
+      id: generateId('audit'),
+      type: 'INVESTMENT_CONTRIBUTION',
+      entityType: sourceType,
+      entityId: sourceId,
+      entityName: sourceName,
+      timestamp: now,
+      metadata: {
+        amount: numAmount,
+        sourceType,
+        sourceId,
+        sourceName,
+        investmentId: resultingHolding.id,
+        investmentName: resultingHolding.name,
+        investmentType: resultingHolding.assetType,
+        sipId,
+        cashflowTxId: cashflowTx.id,
+        date: txDate,
+        notes,
+        unitsPurchased,
+        purchaseNav,
+      },
+    };
+
+    // 7. Optional Wallet Transaction
+    let walletTx: WalletTransaction | undefined;
+    if (updatedWallet) {
+      walletTx = {
+        id: generateId('wtx'),
+        walletId: sourceId,
+        type: 'TRANSFER',
+        amount: numAmount,
+        direction: 'out',
+        previousBalance: sourcePrevBalance,
+        newBalance: updatedWallet.balance,
+        date: txDate,
+        reason: notes || `Investment contribution to ${resultingHolding.name}`,
+        createdAt: now,
+      };
+    }
+
+    // 8. Atomic Dexie Transaction
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    await db.transaction(
+      'rw',
+      [
+        db.bankAccounts,
+        db.cashHoldings,
+        db.wallets,
+        db.walletTransactions,
+        db.investmentHoldings,
+        db.sips,
+        db.balanceHistory,
+        db.auditEvents,
+        cfTable,
+      ],
+      async () => {
+        if (updatedBank) await db.bankAccounts.put(updatedBank);
+        if (updatedCash) await db.cashHoldings.put(updatedCash);
+        if (updatedWallet) await db.wallets.put(updatedWallet);
+        if (walletTx) await db.walletTransactions.add(walletTx);
+
+        await db.investmentHoldings.put(resultingHolding);
+        if (updatedSIP) await db.sips.put(updatedSIP);
+
+        await db.balanceHistory.bulkAdd(historyRecords);
+        await db.auditEvents.add(auditRecord);
+        await cfTable.add(cashflowTx);
+      }
+    );
+
+    return {
+      cashflowTransaction: cashflowTx,
+      holding: resultingHolding,
+      sip: updatedSIP,
+    };
+  }
+
   // ==================== USER SETTINGS ====================
 
   async getSettings(): Promise<UserSettings> {
@@ -4034,156 +7121,51 @@ class RepositoryService {
     return updated;
   }
 
-  // ==================== BACKUP EXPORT & IMPORT ====================
+  // ==================== BACKUP EXPORT & IMPORT (Hardened Disaster Recovery) ====================
 
   async exportAllData(): Promise<ExportedBackupData> {
-    const [
-      banks,
-      bankAccounts,
-      fixedDeposits,
-      cashHoldings,
-      wallets,
-      walletTransactions,
-      creditCards,
-      creditLimitGroups,
-      creditCardPayments,
-      investmentHoldings,
-      ipoApplications,
-      khatabookEntries,
-      sips,
-      transfers,
-      snapshots,
-      balanceHistory,
-      auditEvents,
-      settings,
-    ] = await Promise.all([
-      db.banks.toArray(),
-      db.bankAccounts.toArray(),
-      db.fixedDeposits.toArray(),
-      db.cashHoldings.toArray(),
-      db.wallets.toArray(),
-      db.walletTransactions.toArray(),
-      db.creditCards.toArray(),
-      db.creditLimitGroups.toArray(),
-      db.creditCardPayments.toArray(),
-      db.investmentHoldings.toArray(),
-      db.ipoApplications.toArray(),
-      db.khatabookEntries.toArray(),
-      db.sips.toArray(),
-      db.transfers.toArray(),
-      db.snapshots.toArray(),
-      db.balanceHistory.toArray(),
-      db.auditEvents.toArray(),
-      this.getSettings(),
-    ]);
-
-    return {
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      dataVersion: 2,
-      banks,
-      bankAccounts,
-      fixedDeposits,
-      cashHoldings,
-      wallets,
-      walletTransactions,
-      creditCards,
-      creditLimitGroups,
-      creditCardPayments,
-      investmentHoldings,
-      ipoApplications,
-      khatabookEntries,
-      sips,
-      transfers,
-      snapshots,
-      balanceHistory,
-      auditEvents,
-      settings,
-    };
+    const { createHardenedBackup } = await import('./backupRestoreService');
+    const { backup } = await createHardenedBackup();
+    return backup;
   }
 
   async importAllData(backup: ExportedBackupData): Promise<boolean> {
-    if (!backup || (!backup.dataVersion && !backup.version)) {
-      throw new Error('Invalid Afinity backup JSON payload');
-    }
+    const { executeAtomicRestore } = await import('./backupRestoreService');
+    const result = await executeAtomicRestore(backup);
+    return result.success;
+  }
 
-    await db.transaction(
-      'rw',
-      [
-        db.banks,
-        db.bankAccounts,
-        db.fixedDeposits,
-        db.cashHoldings,
-        db.wallets,
-        db.walletTransactions,
-        db.creditCards,
-        db.creditLimitGroups,
-        db.creditCardPayments,
-        db.investmentHoldings,
-        db.ipoApplications,
-        db.khatabookEntries,
-        db.sips,
-        db.transfers,
-        db.snapshots,
-        db.balanceHistory,
-        db.auditEvents,
-        db.settings,
-      ],
-      async () => {
-        // Clear current data
-        await Promise.all([
-          db.banks.clear(),
-          db.bankAccounts.clear(),
-          db.fixedDeposits.clear(),
-          db.cashHoldings.clear(),
-          db.wallets.clear(),
-          db.walletTransactions.clear(),
-          db.creditCards.clear(),
-          db.creditLimitGroups.clear(),
-          db.creditCardPayments.clear(),
-          db.investmentHoldings.clear(),
-          db.ipoApplications.clear(),
-          db.khatabookEntries.clear(),
-          db.sips.clear(),
-          db.transfers.clear(),
-          db.snapshots.clear(),
-          db.balanceHistory.clear(),
-          db.auditEvents.clear(),
-        ]);
+  async recordRecurringSkip(occurrenceId: string, reason?: string): Promise<UserSettings> {
+    const currentSettings = await this.getSettings();
+    const skipped = { ...(currentSettings.skippedOccurrences || {}) };
+    const now = new Date().toISOString();
+    skipped[occurrenceId] = {
+      skippedAt: now,
+      reason: reason || 'Occurrence skipped by user',
+    };
 
-        // Bulk restore
-        if (backup.banks?.length) await db.banks.bulkPut(backup.banks);
-        if (backup.bankAccounts?.length) await db.bankAccounts.bulkPut(backup.bankAccounts);
-        if (backup.fixedDeposits?.length) await db.fixedDeposits.bulkPut(backup.fixedDeposits);
-        if (backup.cashHoldings?.length) await db.cashHoldings.bulkPut(backup.cashHoldings);
-        if (backup.wallets?.length) await db.wallets.bulkPut(backup.wallets);
-        if (backup.walletTransactions?.length) await db.walletTransactions.bulkPut(backup.walletTransactions);
-        if (backup.creditCards?.length) await db.creditCards.bulkPut(backup.creditCards);
-        if (backup.creditLimitGroups?.length) await db.creditLimitGroups.bulkPut(backup.creditLimitGroups);
-        if (backup.creditCardPayments?.length) await db.creditCardPayments.bulkPut(backup.creditCardPayments);
-        if (backup.investmentHoldings?.length) await db.investmentHoldings.bulkPut(backup.investmentHoldings);
-        if (backup.ipoApplications?.length) await db.ipoApplications.bulkPut(backup.ipoApplications);
-        if (backup.khatabookEntries?.length) await db.khatabookEntries.bulkPut(backup.khatabookEntries);
-        if (backup.sips?.length) await db.sips.bulkPut(backup.sips);
-        if (backup.transfers?.length) await db.transfers.bulkPut(backup.transfers);
-        if (backup.snapshots?.length) await db.snapshots.bulkPut(backup.snapshots);
-        if (backup.balanceHistory?.length) await db.balanceHistory.bulkPut(backup.balanceHistory);
-        if (backup.auditEvents?.length) await db.auditEvents.bulkPut(backup.auditEvents);
-        if (backup.settings) await db.settings.put(backup.settings);
+    const updated = await this.updateSettings({ skippedOccurrences: skipped });
 
-        await db.auditEvents.add({
-          id: generateId('audit'),
-          type: 'DATA_IMPORTED',
-          entityType: 'system',
-          entityId: 'vault',
-          entityName: 'Backup Restored',
-          timestamp: new Date().toISOString(),
-          metadata: { exportedAt: backup.exportedAt },
-        });
-      }
-    );
+    await db.auditEvents.add({
+      id: generateId('audit'),
+      type: 'RECURRING_COMMITMENT_SKIPPED',
+      entityType: 'recurring_commitment',
+      entityId: occurrenceId,
+      entityName: 'Scheduled Event Skipped',
+      timestamp: now,
+      metadata: { occurrenceId, reason: reason || 'Occurrence skipped by user' },
+    });
 
-    return true;
+    return updated;
+  }
+
+  async unskipRecurringOccurrence(occurrenceId: string): Promise<UserSettings> {
+    const currentSettings = await this.getSettings();
+    const skipped = { ...(currentSettings.skippedOccurrences || {}) };
+    delete skipped[occurrenceId];
+
+    const updated = await this.updateSettings({ skippedOccurrences: skipped });
+    return updated;
   }
 }
 

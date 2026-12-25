@@ -18,27 +18,71 @@ import {
   BalanceHistoryRecord,
   AuditEvent,
   UserSettings,
+  TransactionCategory,
+  CashflowTransaction,
 } from '../types';
 
 export class AfinityDatabase extends Dexie {
-  banks!: Table<Bank, string>;
-  bankAccounts!: Table<BankAccount, string>;
-  fixedDeposits!: Table<FixedDepositAccount, string>;
-  cashHoldings!: Table<CashHoldingAccount, string>;
-  wallets!: Table<DigitalWallet, string>;
-  walletTransactions!: Table<WalletTransaction, string>;
-  creditCards!: Table<CreditCard, string>;
-  creditLimitGroups!: Table<CreditLimitGroup, string>;
-  creditCardPayments!: Table<CreditCardPayment, string>;
-  investmentHoldings!: Table<InvestmentHolding, string>;
-  ipoApplications!: Table<IPOApplication, string>;
-  khatabookEntries!: Table<KhatabookEntry, string>;
-  sips!: Table<SIPRecord, string>;
-  transfers!: Table<InternalTransferRecord, string>;
-  snapshots!: Table<FinancialSnapshot, string>;
-  balanceHistory!: Table<BalanceHistoryRecord, string>;
-  auditEvents!: Table<AuditEvent, string>;
-  settings!: Table<UserSettings, string>;
+  get banks(): Table<Bank, string> {
+    return this.table('banks');
+  }
+  get bankAccounts(): Table<BankAccount, string> {
+    return this.table('bankAccounts');
+  }
+  get fixedDeposits(): Table<FixedDepositAccount, string> {
+    return this.table('fixedDeposits');
+  }
+  get cashHoldings(): Table<CashHoldingAccount, string> {
+    return this.table('cashHoldings');
+  }
+  get wallets(): Table<DigitalWallet, string> {
+    return this.table('wallets');
+  }
+  get walletTransactions(): Table<WalletTransaction, string> {
+    return this.table('walletTransactions');
+  }
+  get creditCards(): Table<CreditCard, string> {
+    return this.table('creditCards');
+  }
+  get creditLimitGroups(): Table<CreditLimitGroup, string> {
+    return this.table('creditLimitGroups');
+  }
+  get creditCardPayments(): Table<CreditCardPayment, string> {
+    return this.table('creditCardPayments');
+  }
+  get investmentHoldings(): Table<InvestmentHolding, string> {
+    return this.table('investmentHoldings');
+  }
+  get ipoApplications(): Table<IPOApplication, string> {
+    return this.table('ipoApplications');
+  }
+  get khatabookEntries(): Table<KhatabookEntry, string> {
+    return this.table('khatabookEntries');
+  }
+  get sips(): Table<SIPRecord, string> {
+    return this.table('sips');
+  }
+  get transfers(): Table<InternalTransferRecord, string> {
+    return this.table('transfers');
+  }
+  get snapshots(): Table<FinancialSnapshot, string> {
+    return this.table('snapshots');
+  }
+  get balanceHistory(): Table<BalanceHistoryRecord, string> {
+    return this.table('balanceHistory');
+  }
+  get auditEvents(): Table<AuditEvent, string> {
+    return this.table('auditEvents');
+  }
+  get settings(): Table<UserSettings, string> {
+    return this.table('settings');
+  }
+  get transactionCategories(): Table<TransactionCategory, string> {
+    return this.table('transactionCategories');
+  }
+  get cashflowTransactions(): Table<CashflowTransaction, string> {
+    return this.table('cashflowTransactions');
+  }
 
   constructor() {
     super('AfinityDB');
@@ -176,6 +220,16 @@ export class AfinityDatabase extends Dexie {
     // Version 9 (Step 10A: Systematic Investment Plan (SIP) Management & Payment Safety Engine)
     this.version(9).stores({
       sips: 'id, fundName, bankAccountId, sipStatus, status, deductionDay, frequency, createdAt, updatedAt',
+    });
+
+    // Version 10 (Step 11A: Money Manager Expense & Income Transaction Categories Foundation)
+    this.version(10).stores({
+      transactionCategories: 'id, type, name, status, order, createdAt, updatedAt',
+    });
+
+    // Version 11 (Task 3: Cashflow Expense Transactions & Ledger)
+    this.version(11).stores({
+      cashflowTransactions: 'id, type, categoryId, subcategoryId, date, paymentSourceType, paymentSourceId, createdAt, updatedAt',
     });
   }
 }

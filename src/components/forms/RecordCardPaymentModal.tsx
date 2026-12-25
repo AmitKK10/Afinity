@@ -24,11 +24,25 @@ import { useFinancialData } from '../../context/FinancialDataContext';
 import { CreditCard, CreditCardPaymentMethod } from '../../types';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
 
+export interface InitialCardPaymentValues {
+  cardId?: string;
+  amount?: number;
+  paymentDate?: string;
+  paymentMethod?: CreditCardPaymentMethod;
+  sourceAccountId?: string;
+  notes?: string;
+  recurringCommitmentId?: string;
+  financialCalendarEventId?: string;
+  scheduledEventId?: string;
+  occurrenceDate?: string;
+}
+
 interface RecordCardPaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   card: CreditCard | null;
   onSuccess?: (msg: string) => void;
+  initialValues?: InitialCardPaymentValues | null;
 }
 
 export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
@@ -36,11 +50,13 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
   onClose,
   card: initialCard,
   onSuccess,
+  initialValues,
 }) => {
   const {
     creditCards,
     bankAccounts,
     cashHoldings,
+    wallets,
     recordCreditCardPayment,
   } = useFinancialData();
 
@@ -56,6 +72,10 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
     () => cashHoldings.filter((c) => c.status === 'active'),
     [cashHoldings]
   );
+  const activeWallets = useMemo(
+    () => wallets.filter((w) => w.status === 'active'),
+    [wallets]
+  );
 
   const [selectedCardId, setSelectedCardId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
@@ -65,38 +85,58 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<CreditCardPaymentMethod>('bank_account');
   const [selectedBankId, setSelectedBankId] = useState<string>('');
   const [selectedCashId, setSelectedCashId] = useState<string>('');
+  const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Sync initial card when modal opens
+  // Sync initial card or pre-filled values when modal opens
   useEffect(() => {
     if (isOpen) {
-      const card = initialCard || activeCards[0] || null;
+      const card =
+        (initialValues?.cardId ? activeCards.find((c) => c.id === initialValues.cardId) : null) ||
+        initialCard ||
+        activeCards[0] ||
+        null;
+
       if (card) {
         setSelectedCardId(card.id);
         const cardOutstanding = Number(
           card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0
         );
-        // Pre-fill full dues if positive
-        if (cardOutstanding > 0) {
+
+        if (initialValues?.amount !== undefined) {
+          setAmount(String(initialValues.amount));
+        } else if (cardOutstanding > 0) {
           setAmount(String(cardOutstanding));
         } else {
           setAmount('');
         }
       }
-      setPaymentDate(new Date().toISOString().split('T')[0]);
-      setPaymentMethod('bank_account');
-      if (activeBanks.length > 0) {
-        setSelectedBankId(activeBanks[0].id);
+
+      setPaymentDate(initialValues?.paymentDate || new Date().toISOString().split('T')[0]);
+      setPaymentMethod(initialValues?.paymentMethod || 'bank_account');
+
+      if (initialValues?.sourceAccountId) {
+        setSelectedBankId(initialValues.sourceAccountId);
+        setSelectedCashId(initialValues.sourceAccountId);
+        setSelectedWalletId(initialValues.sourceAccountId);
+      } else {
+        if (activeBanks.length > 0) {
+          setSelectedBankId(activeBanks[0].id);
+        }
+        if (activeCashVaults.length > 0) {
+          setSelectedCashId(activeCashVaults[0].id);
+        }
+        if (activeWallets.length > 0) {
+          setSelectedWalletId(activeWallets[0].id);
+        }
       }
-      if (activeCashVaults.length > 0) {
-        setSelectedCashId(activeCashVaults[0].id);
-      }
-      setNotes('');
+
+      setNotes(initialValues?.notes || '');
       setErrorMessage(null);
     }
-  }, [isOpen, initialCard, activeCards, activeBanks, activeCashVaults]);
+  }, [isOpen, initialCard, initialValues, activeCards, activeBanks, activeCashVaults, activeWallets]);
 
   const currentCard = useMemo(() => {
     return creditCards.find((c) => c.id === selectedCardId) || initialCard || null;
@@ -109,6 +149,10 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
   const selectedCash = useMemo(() => {
     return cashHoldings.find((c) => c.id === selectedCashId) || null;
   }, [cashHoldings, selectedCashId]);
+
+  const selectedWallet = useMemo(() => {
+    return wallets.find((w) => w.id === selectedWalletId) || null;
+  }, [wallets, selectedWalletId]);
 
   const numAmount = parseFloat(amount) || 0;
   const currentOutstanding = currentCard
@@ -138,12 +182,21 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
           error: `Insufficient cash in ${selectedCash.name}. Available: ₹${cashBal.toLocaleString('en-IN')}`,
         };
       }
+    } else if (paymentMethod === 'wallet' && selectedWallet) {
+      const walletBal = Number(selectedWallet.balance || 0);
+      if (numAmount > walletBal) {
+        return {
+          valid: false,
+          error: `Insufficient funds in wallet ${selectedWallet.name}. Available: ₹${walletBal.toLocaleString('en-IN')}`,
+        };
+      }
     }
     return { valid: true, error: null };
-  }, [paymentMethod, selectedBank, selectedCash, numAmount]);
+  }, [paymentMethod, selectedBank, selectedCash, selectedWallet, numAmount]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
 
     if (!currentCard) {
@@ -166,6 +219,8 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
       sourceAccountId = selectedBankId || undefined;
     } else if (paymentMethod === 'cash') {
       sourceAccountId = selectedCashId || undefined;
+    } else if (paymentMethod === 'wallet') {
+      sourceAccountId = selectedWalletId || undefined;
     }
 
     setIsSubmitting(true);
@@ -177,6 +232,10 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
         paymentMethod,
         sourceAccountId,
         notes: notes.trim() || undefined,
+        recurringCommitmentId: initialValues?.recurringCommitmentId,
+        financialCalendarEventId: initialValues?.financialCalendarEventId,
+        scheduledEventId: initialValues?.scheduledEventId,
+        occurrenceDate: initialValues?.occurrenceDate,
       });
 
       onSuccess?.(
@@ -315,10 +374,11 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
             Paid From (Source Method) <span className="text-rose-400">*</span>
           </label>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
               { key: 'bank_account' as const, label: 'Bank Account', icon: Building2 },
               { key: 'cash' as const, label: 'Cash Vault', icon: Wallet },
+              { key: 'wallet' as const, label: 'Digital Wallet', icon: Wallet },
               { key: 'other' as const, label: 'Other / External', icon: Sparkles },
             ].map((m) => {
               const Icon = m.icon;
@@ -391,6 +451,30 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
             </div>
           )}
 
+          {/* If Wallet selected */}
+          {paymentMethod === 'wallet' && (
+            <div className="pt-1 animate-in fade-in">
+              {activeWallets.length === 0 ? (
+                <p className="text-amber-400 text-[11px]">No active digital wallets found.</p>
+              ) : (
+                <SelectField
+                  label="Digital Wallet to Deduct"
+                  required
+                  value={selectedWalletId}
+                  onChange={(val) => setSelectedWalletId(val)}
+                  options={activeWallets.map((w) => ({
+                    value: w.id,
+                    label: w.displayName || w.name,
+                    sublabel: w.provider ? w.provider.toUpperCase() : 'Digital Wallet',
+                    badge: `₹${Number(w.balance || 0).toLocaleString('en-IN')}`,
+                    badgeColor: 'emerald' as const,
+                    icon: <Wallet className="w-4 h-4 text-purple-400" />,
+                  }))}
+                />
+              )}
+            </div>
+          )}
+
           {/* If Other selected */}
           {paymentMethod === 'other' && (
             <p className="text-slate-400 text-[11px] bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80">
@@ -455,6 +539,19 @@ export const RecordCardPaymentModal: React.FC<RecordCardPaymentModalProps> = ({
                   <ArrowRight className="w-3 h-3 text-slate-500" />
                   <span className="text-emerald-400 font-bold">
                     ₹{(Number(selectedCash.balance || 0) - numAmount).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {paymentMethod === 'wallet' && selectedWallet && (
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-400">Digital Wallet ({selectedWallet.name}):</span>
+                <div className="flex items-center gap-1.5 font-mono">
+                  <span className="text-slate-400">₹{Number(selectedWallet.balance || 0).toLocaleString('en-IN')}</span>
+                  <ArrowRight className="w-3 h-3 text-slate-500" />
+                  <span className="text-emerald-400 font-bold">
+                    ₹{(Number(selectedWallet.balance || 0) - numAmount).toLocaleString('en-IN')}
                   </span>
                 </div>
               </div>

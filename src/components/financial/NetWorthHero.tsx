@@ -51,6 +51,9 @@ interface NetWorthHeroProps {
   creditCardDues?: number;
   receivablesDue?: number;
   payablesDue?: number;
+  liquidTotal?: number;
+  investmentTotal?: number;
+  receivablesTotal?: number;
   className?: string;
 }
 
@@ -77,6 +80,9 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
   creditCardDues = 68475,
   receivablesDue = 12000,
   payablesDue = 32000,
+  liquidTotal,
+  investmentTotal,
+  receivablesTotal,
   className,
 }) => {
   const [internalMode, setInternalMode] = useState<QuickSnapshotMode>('net_worth');
@@ -281,34 +287,68 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
             </div>
 
             {/* Bottom Summary Strip: Total Assets vs Total Liabilities */}
-            <div className="mt-6 pt-4 border-t border-slate-200/90 dark:border-slate-800/80 grid grid-cols-2 gap-3 sm:gap-4">
-              {/* Total Assets Pill */}
-              <div className="flex flex-col p-3 rounded-2xl bg-emerald-50/80 dark:bg-[#0c1424]/80 border border-emerald-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-slate-700 transition-colors">
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">
-                  <span className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-slate-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-                    Total Assets
+            <div className="mt-6 pt-4 border-t border-slate-200/90 dark:border-slate-800/80 space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                {/* Total Assets Pill */}
+                <div className="flex flex-col p-3 rounded-2xl bg-emerald-50/80 dark:bg-[#0c1424]/80 border border-emerald-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-slate-700 transition-colors">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">
+                    <span className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-slate-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                      Total Assets
+                    </span>
+                    <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">ASSETS</span>
+                  </div>
+                  <span className="text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-300 tabular-nums">
+                    {formatRupee(totalAssets)}
                   </span>
-                  <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">GROWING</span>
                 </div>
-                <span className="text-sm sm:text-base font-extrabold text-emerald-600 dark:text-emerald-300 tabular-nums">
-                  {formatRupee(totalAssets)}
-                </span>
+
+                {/* Total Liabilities Pill */}
+                <div className="flex flex-col p-3 rounded-2xl bg-rose-50/80 dark:bg-[#0c1424]/80 border border-rose-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-slate-700 transition-colors">
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">
+                    <span className="flex items-center gap-1.5 font-semibold text-rose-800 dark:text-slate-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
+                      Total Liabilities
+                    </span>
+                    <span className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">LIABILITIES</span>
+                  </div>
+                  <span className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-300 tabular-nums">
+                    {formatRupee(totalLiabilities)}
+                  </span>
+                </div>
               </div>
 
-              {/* Total Liabilities Pill */}
-              <div className="flex flex-col p-3 rounded-2xl bg-rose-50/80 dark:bg-[#0c1424]/80 border border-rose-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-slate-700 transition-colors">
-                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 text-xs mb-1 font-medium">
-                  <span className="flex items-center gap-1.5 font-semibold text-rose-800 dark:text-slate-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
-                    Total Liabilities
-                  </span>
-                  <span className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">DUES</span>
+              {/* Compact Asset Class Breakdown: Liquid, Investments, Receivables (Requirement 3) */}
+              {(liquidTotal !== undefined || investmentTotal !== undefined || receivablesTotal !== undefined) && (
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/60 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80">
+                    <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block font-heading">
+                      Liquid
+                    </span>
+                    <span className="text-xs sm:text-sm font-extrabold text-cyan-700 dark:text-cyan-300 font-mono mt-0.5 block truncate">
+                      {formatRupee(liquidTotal || 0)}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80">
+                    <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block font-heading">
+                      Investments
+                    </span>
+                    <span className="text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300 font-mono mt-0.5 block truncate">
+                      {formatRupee(investmentTotal || 0)}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80">
+                    <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block font-heading">
+                      Receivables
+                    </span>
+                    <span className="text-xs sm:text-sm font-extrabold text-amber-700 dark:text-amber-300 font-mono mt-0.5 block truncate">
+                      {formatRupee(receivablesTotal || 0)}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-300 tabular-nums">
-                  {formatRupee(totalLiabilities)}
-                </span>
-              </div>
+              )}
             </div>
           </motion.div>
         ) : (

@@ -76,7 +76,7 @@ export const SIPModal: React.FC<SIPModalProps> = ({
       setAmount(String(sipToEdit.amount || 5000));
       setDeductionDay(String(sipToEdit.deductionDay || 5));
       setBankAccountId(sipToEdit.bankAccountId || '');
-      setFrequency(sipToEdit.frequency || 'monthly');
+      setFrequency((sipToEdit.frequency as 'monthly' | 'quarterly' | 'weekly') || 'monthly');
       setStatus(sipToEdit.sipStatus || 'active');
       setCategory(sipToEdit.category || 'Equity Mutual Fund');
       setPlatform(sipToEdit.platform || 'Groww');

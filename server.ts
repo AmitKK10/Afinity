@@ -40,6 +40,13 @@ async function fetchYahooFinanceQuote(ticker: string): Promise<{
     const regularPrice = meta.regularMarketPrice ?? meta.chartPreviousClose;
     if (typeof regularPrice !== 'number' || regularPrice <= 0) return null;
 
+    // Strict symbol identity check: Ensure Yahoo returned data for the requested ticker
+    const returnedBase = (meta.symbol || ticker).replace(/\.NS$|\.BO$/, '').toUpperCase();
+    const requestedBase = ticker.replace(/\.NS$|\.BO$/, '').toUpperCase();
+    if (returnedBase !== requestedBase) {
+      return null;
+    }
+
     return {
       symbol: meta.symbol || ticker,
       price: regularPrice,
@@ -53,6 +60,43 @@ async function fetchYahooFinanceQuote(ticker: string): Promise<{
   }
 }
 
+// Known unlisted equities traded in private/grey markets without public exchange quotes
+const UNLISTED_TICKERS = new Set([
+  'SBIFML',
+  'SBIFM',
+  'SBIAMC',
+  'SBI-AMC',
+  'SBI_AMC',
+  'SBIFMPL',
+  'NSE_UNLISTED',
+  'HDBFS',
+  'HEROFINCORP',
+  'TATACAPITAL',
+  'RELRETAIL',
+]);
+
+function isUnlistedSymbolOrName(identifier: string, name?: string): boolean {
+  const sym = (identifier || '').toUpperCase().trim();
+  const n = (name || '').toUpperCase().trim();
+  if (UNLISTED_TICKERS.has(sym)) return true;
+  const combined = `${sym} ${n}`;
+  if (
+    combined.includes('SBI AMC') ||
+    combined.includes('SBI-AMC') ||
+    combined.includes('SBI_AMC') ||
+    combined.includes('SBI FUNDS MANAGEMENT') ||
+    combined.includes('SBI ASSET MANAGEMENT') ||
+    combined.includes('SBI MUTUAL FUND AMC') ||
+    combined.includes('SBI MF AMC') ||
+    combined.includes('PRE-IPO') ||
+    combined.includes('PREIPO') ||
+    combined.includes('UNLISTED')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 // 1. Health check
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -61,11 +105,40 @@ app.get('/api/health', (req, res) => {
 // 2. Single Stock/ETF Quote API
 app.get('/api/market-price/stock', async (req, res) => {
   const symbol = (req.query.symbol as string || '').trim().toUpperCase();
+  const name = (req.query.name as string || '').trim().toUpperCase();
   if (!symbol) {
     return res.status(400).json({ error: 'Symbol parameter is required' });
   }
 
   const cleanSymbol = symbol.replace(/\.NS$|\.BO$/, '');
+
+  // Protection for unlisted equities (e.g. SBI Funds Management Limited)
+  if (isUnlistedSymbolOrName(cleanSymbol, name)) {
+    return res.json({
+      symbolOrIdentifier: cleanSymbol,
+      price: 0,
+      currency: 'INR',
+      source: 'MANUAL',
+      timestamp: new Date().toISOString(),
+      isSuccess: false,
+      isUnlisted: true,
+      errorMessage: `${cleanSymbol} is an unlisted equity (Pre-IPO) traded in private/grey markets. Public exchange quote unavailable.`,
+    });
+  }
+
+  // Prevent ambiguous 'SBI' symbol from silently resolving to an arbitrary SBI company
+  if (cleanSymbol === 'SBI') {
+    return res.status(400).json({
+      symbolOrIdentifier: 'SBI',
+      price: 0,
+      currency: 'INR',
+      source: 'MANUAL',
+      timestamp: new Date().toISOString(),
+      isSuccess: false,
+      errorMessage: "Ambiguous symbol 'SBI'. Please specify exact ticker: SBIN for State Bank of India, SBICARD for SBI Cards, SBILIFE for SBI Life, or SBIFML for SBI Funds Management.",
+    });
+  }
+
   const tickersToTry = [`${cleanSymbol}.NS`, `${cleanSymbol}.BO`];
 
   for (const ticker of tickersToTry) {
@@ -179,6 +252,38 @@ app.post('/api/market-price/batch', async (req, res) => {
     items.map(async (item: { type: string; identifier: string; name?: string }) => {
       const type = (item.type || 'STOCK').toUpperCase();
       const id = (item.identifier || '').trim();
+      const cleanSym = id.replace(/\.NS$|\.BO$/, '').toUpperCase();
+
+      // Unlisted equity or IPO holding protection
+      if (
+        type === 'UNLISTED_EQUITY' ||
+        type === 'IPO' ||
+        isUnlistedSymbolOrName(cleanSym, item.name)
+      ) {
+        return {
+          identifier: id,
+          type,
+          price: 0,
+          currency: 'INR',
+          source: 'MANUAL',
+          isSuccess: false,
+          isUnlisted: true,
+          errorMessage: `${id} is an unlisted equity / pre-listing IPO. Public market quote unavailable.`,
+        };
+      }
+
+      // Ambiguous bare 'SBI' symbol
+      if (cleanSym === 'SBI') {
+        return {
+          identifier: 'SBI',
+          type,
+          price: 0,
+          currency: 'INR',
+          source: 'MANUAL',
+          isSuccess: false,
+          errorMessage: "Ambiguous symbol 'SBI'. Specify SBIN for State Bank of India, SBICARD for SBI Cards, SBILIFE for SBI Life, or SBIFML for SBI Funds Management.",
+        };
+      }
 
       if (type === 'MUTUAL_FUND' || type === 'MUTUAL_FUNDS') {
         if (/^\d{5,7}$/.test(id)) {

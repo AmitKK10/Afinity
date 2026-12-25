@@ -39,6 +39,7 @@ import {
   BankAverageBalanceRecord,
   BalanceHistoryRecord,
 } from '../types';
+import { resolveUnlistedSecurity } from './marketPrice/indianMarketDirectory';
 
 export interface CalculationInput {
   bankAccounts: BankAccount[];
@@ -49,6 +50,7 @@ export interface CalculationInput {
   creditCards: CreditCard[];
   creditLimitGroups?: CreditLimitGroup[];
   khatabookEntries: KhatabookEntry[];
+  ipoApplications?: IPOApplication[];
 }
 
 /**
@@ -65,10 +67,14 @@ export function calculateTotalAssets(input: CalculationInput): number {
   const activeCards = (input.creditCards || []).filter((c) => c.status === 'active');
 
   // Positive bank balances contribute to Assets (negative balances become liabilities/overdraft)
-  const bankAssetsTotal = activeBanks.reduce((sum, item) => {
-    const bal = Number(item.balance || 0);
-    return sum + (bal > 0 ? bal : 0);
-  }, 0);
+  // When an IPO is applied, available balance was reduced by blocked amount.
+  // That blocked amount remains the user's asset in the bank (held under ASBA lien), NOT an expense and does not reduce Net Worth.
+  const ipoBlockedFunds = calculateTotalIPOBlockedFunds(input.ipoApplications || []);
+  const bankAssetsTotal =
+    activeBanks.reduce((sum, item) => {
+      const bal = Number(item.balance || 0);
+      return sum + (bal > 0 ? bal : 0);
+    }, 0) + ipoBlockedFunds;
 
   // FDs contribute estimatedCurrentValue (if available) or principal balance
   const fdTotal = activeFds.reduce((sum, item) => {
@@ -189,6 +195,11 @@ export interface WalletPositionSummary {
   activeWalletCount: number;
   archivedWalletCount: number;
   distribution: WalletItemDistribution[];
+  totalBalance?: number;
+  includedInNetWorth?: number;
+  excludedFromNetWorth?: number;
+  negativeBalancesLiability?: number;
+  activeWalletsCount?: number;
 }
 
 export function calculateWalletPosition(wallets: DigitalWallet[]): WalletPositionSummary {
@@ -249,6 +260,11 @@ export function calculateWalletPosition(wallets: DigitalWallet[]): WalletPositio
     activeWalletCount: activeWallets.length,
     archivedWalletCount: archivedWallets.length,
     distribution,
+    totalBalance: Math.round(totalBal * 100) / 100,
+    includedInNetWorth: Math.round(includedBal * 100) / 100,
+    excludedFromNetWorth: Math.round(excludedBal * 100) / 100,
+    negativeBalancesLiability: Math.round(negativeLiabilities * 100) / 100,
+    activeWalletsCount: activeWallets.length,
   };
 }
 
@@ -973,6 +989,7 @@ export interface CardBillingCycleInfo {
   currentCycleStart?: string; // YYYY-MM-DD
   currentCycleEnd?: string; // YYYY-MM-DD
   currentDueDate?: string; // YYYY-MM-DD
+  nextDueDate?: string; // backwards compatibility alias for currentDueDate
   daysUntilStatement: number;
   daysUntilDue: number;
   isOverdue: boolean;
@@ -1400,7 +1417,7 @@ export function calculateTotalInvestmentProfitLoss(holdings: InvestmentHolding[]
  */
 export function normalizeAssetType(
   typeStr?: string
-): 'STOCK' | 'MUTUAL_FUND' | 'ETF' | 'UNLISTED_EQUITY' | 'GOLD' | 'SGB' | 'OTHER' {
+): 'STOCK' | 'MUTUAL_FUND' | 'ETF' | 'UNLISTED_EQUITY' | 'GOLD' | 'SGB' | 'IPO' | 'OTHER' {
   if (!typeStr) return 'OTHER';
   const raw = String(typeStr).trim();
   if (!raw) return 'OTHER';
@@ -1432,6 +1449,16 @@ export function normalizeAssetType(
     upper === 'UNLISTED_SHARES'
   ) {
     return 'UNLISTED_EQUITY';
+  }
+
+  // IPO matching
+  if (
+    upper === 'IPO' ||
+    upper === 'IPOS' ||
+    upper === 'IPO_APPLICATION' ||
+    upper === 'IPO_HOLDING'
+  ) {
+    return 'IPO';
   }
 
   // Mutual Fund matching
@@ -1498,7 +1525,7 @@ export function normalizeAssetType(
  */
 export function categorizeHolding(
   holding: InvestmentHolding
-): 'STOCK' | 'ETF' | 'MUTUAL_FUND' | 'GOLD' | 'SGB' | 'UNLISTED_EQUITY' | 'OTHER' {
+): 'STOCK' | 'ETF' | 'MUTUAL_FUND' | 'GOLD' | 'SGB' | 'UNLISTED_EQUITY' | 'IPO' | 'OTHER' {
   if (!holding) return 'OTHER';
   const raw =
     holding.assetType ||
@@ -1533,7 +1560,25 @@ export function categorizeHolding(
   const symbol = String(holding.symbol || (holding as any).ticker || '').toLowerCase();
   const schemeCode = holding.schemeCode || (holding as any).amfiSchemeCode;
 
-  if (schemeCode || /fund|growth|direct|regular|plan|amc|dividend|elss|index\s+fund/i.test(name)) {
+  // 1. Unlisted / SBI AMC check first
+  if (
+    /unlisted|pre-ipo|preipo/i.test(name) ||
+    /sbi\s*(funds|amc)/i.test(name) ||
+    symbol === 'sbifml' ||
+    symbol === 'sbiamc' ||
+    resolveUnlistedSecurity(holding.name || '') ||
+    resolveUnlistedSecurity(holding.symbol || '')
+  ) {
+    return 'UNLISTED_EQUITY';
+  }
+
+  // 2. IPO check
+  if (/^ipo\b|\bipo\b/i.test(name) || symbol.includes('IPO')) {
+    return 'OTHER';
+  }
+
+  // 3. Mutual Fund check (requires schemeCode or explicit mutual fund scheme phrasing, NOT bare 'amc'!)
+  if (schemeCode || /mutual\s+fund|direct.*growth|regular.*growth|growth\s+plan|index\s+fund|elss\s+tax/i.test(name)) {
     return 'MUTUAL_FUND';
   }
   if (/etf|bees/i.test(name) || /etf|bees/i.test(symbol)) {
@@ -2247,7 +2292,7 @@ export function calculateSnapshotCategoryBreakdown(input: CalculationInput): Cat
 
   let cash = activeCash.reduce((s, c) => s + Math.max(0, Number(c.balance || 0)), 0);
   
-  let banks = 0;
+  let banks = calculateTotalIPOBlockedFunds(input.ipoApplications || []);
   let overdrafts = 0;
   activeBanks.forEach((b) => {
     const bal = Number(b.balance || 0);
@@ -2336,7 +2381,7 @@ export function createSnapshotDataFromInput(
     year: 'numeric',
   });
 
-  const totalIPOBlocked = 0;
+  const totalIPOBlocked = calculateTotalIPOBlockedFunds(input.ipoApplications || []);
 
   const label = options?.label || (options?.snapshotType === 'monthly' ? 'Monthly' : 'Daily');
   const snapshotType = options?.snapshotType || 'daily';

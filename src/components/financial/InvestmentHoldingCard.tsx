@@ -25,6 +25,7 @@ import { Badge } from '../ui/Badge';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { formatRupee, formatPercentage, formatPriceUpdatedTime } from '../../utils/formatters';
 import { calculateInvestmentProfitLoss, calculateInvestmentReturnPercentage } from '../../services/calculations';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
 interface InvestmentHoldingCardProps {
@@ -53,10 +54,16 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
   const [showMenu, setShowMenu] = useState(false);
 
   const rawType = (holding.assetType || holding.type || 'other').toString().toUpperCase();
-  const isStock = rawType === 'STOCK' || rawType === 'STOCKS';
+  const isUnlisted =
+    rawType === 'UNLISTED_EQUITY' ||
+    holding.priceStatus === 'unlisted' ||
+    !!resolveUnlistedSecurity(holding.displayName || '') ||
+    !!resolveUnlistedSecurity(holding.name || '') ||
+    !!resolveUnlistedSecurity(holding.symbol || '');
+  const isStock = !isUnlisted && (rawType === 'STOCK' || rawType === 'STOCKS');
   const isMF = rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS';
   const isETF = rawType === 'ETF';
-  const isUnlisted = rawType === 'UNLISTED_EQUITY' || holding.priceStatus === 'unlisted';
+  const isIPO = rawType === 'IPO';
   const isGold = rawType === 'GOLD';
   const isSGB = rawType === 'SGB';
 
@@ -90,6 +97,8 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
     ? 'emerald'
     : isUnlisted
     ? 'purple'
+    : isIPO
+    ? 'blue'
     : isGold || isSGB
     ? 'gold'
     : 'default';
@@ -102,6 +111,8 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
     ? 'MUTUAL FUND'
     : isUnlisted
     ? 'UNLISTED EQUITY'
+    : isIPO
+    ? 'IPO'
     : isSGB
     ? 'SGB'
     : isGold
@@ -381,10 +392,10 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
 
           <div className="text-right">
             <span className="text-slate-400 block">
-              {isStock ? 'CMP (NSE)' : isETF ? 'CMP (NSE)' : isMF ? 'Current NAV' : isUnlisted ? 'Valuation' : 'Market Price'}
+              {isStock ? 'CMP (NSE)' : isETF ? 'CMP (NSE)' : isMF ? 'Current NAV' : isUnlisted ? 'Valuation' : isIPO ? 'Issue Price' : 'Market Price'}
             </span>
             <span className="text-cyan-300 font-bold font-mono">
-              ₹{currPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+              {currPrice > 0 ? `₹${currPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'Price unavailable'}
             </span>
           </div>
         </div>
@@ -400,7 +411,7 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
             ) : hasFailed ? (
               <span className="inline-flex items-center gap-1 text-rose-400 font-medium" title={holding.priceFailureReason}>
                 <AlertCircle className="w-3 h-3 text-rose-400" />
-                <span className="truncate max-w-[200px]">{holding.priceFailureReason || 'Quote unavailable'}</span>
+                <span className="truncate max-w-[200px]">{holding.priceFailureReason || 'Price unavailable'}</span>
               </span>
             ) : holding.priceAsOfDate ? (
               <span className="inline-flex items-center gap-1.5" title={`Fetched: ${priceTime}`}>

@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Clock,
   ArrowRightLeft,
+  Coins,
 } from 'lucide-react';
 import { SIPRecord, SIPSafetyEvaluation } from '../../types';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
@@ -27,6 +28,7 @@ interface SIPDetailModalProps {
   onToggleStatus: (sip: SIPRecord) => void;
   onDelete: (sip: SIPRecord) => void;
   onTransferFunds?: (bankId?: string) => void;
+  onRecordContribution?: (sip: SIPRecord) => void;
 }
 
 export const SIPDetailModal: React.FC<SIPDetailModalProps> = ({
@@ -38,6 +40,7 @@ export const SIPDetailModal: React.FC<SIPDetailModalProps> = ({
   onToggleStatus,
   onDelete,
   onTransferFunds,
+  onRecordContribution,
 }) => {
   if (!isOpen || !sip) return null;
 
@@ -266,6 +269,22 @@ export const SIPDetailModal: React.FC<SIPDetailModalProps> = ({
           </button>
 
           <div className="flex items-center gap-2">
+            {onRecordContribution && (
+              <button
+                type="button"
+                id={`btn-detail-record-sip-${sip.id}`}
+                onClick={() => {
+                  onClose();
+                  onRecordContribution(sip);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-300 hover:text-indigo-200 text-xs font-bold shadow-md transition-all cursor-pointer font-heading flex items-center gap-1.5"
+                title="Record deduction and update portfolio cost basis"
+              >
+                <Coins className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Record Deduction</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {

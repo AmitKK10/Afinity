@@ -369,6 +369,21 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                 );
               })}
             </div>
+
+            {/* Footer link to Data Integrity Center */}
+            <div className="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
+              <span className="text-[11px] font-mono text-slate-500">Comprehensive Diagnostics</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  navigate('/integrity');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 font-heading cursor-pointer"
+              >
+                <span>Full Reconciliation Center →</span>
+              </button>
+            </div>
           </div>
         </>
       )}

@@ -16,11 +16,14 @@ import {
   Database,
   History,
   ShieldCheck,
+  ShieldAlert,
   Lock,
   RefreshCw,
   UploadCloud,
   FileText,
   Calendar,
+  Tags,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { AfinityLogo } from '../brand/AfinityLogo';
 import { useSecurity } from '../../context/SecurityContext';
@@ -68,19 +71,23 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
   const mainNav = [
     { key: 'home', label: 'Home Dashboard', path: '/', icon: LayoutDashboard },
+    { key: 'health', label: 'Financial Health', path: '/health', icon: ShieldCheck },
     { key: 'accounts', label: 'Accounts & Cash', path: '/accounts', icon: WalletCards },
+    { key: 'cashflow', label: 'Cashflow', path: '/cashflow', icon: ArrowLeftRight },
     { key: 'investments', label: 'Investments & MFs', path: '/investments', icon: TrendingUp },
     { key: 'credit', label: 'Credit Cards', path: '/credit', icon: CreditCard },
     { key: 'analysis', label: 'Portfolio Analytics', path: '/analysis', icon: PieChart },
   ];
 
   const secondaryNav = [
+    { key: 'integrity', label: 'Data Integrity & Audits', path: '/integrity', icon: ShieldAlert },
     { key: 'sips', label: 'SIPs & Payment Safety', path: '/investments?tab=sips', icon: Calendar },
     { key: 'pdf_export', label: 'PDF Export Statement', icon: FileText },
     { key: 'cash', label: 'Cash Denominations', icon: Banknote },
     { key: 'khatabook', label: 'Dues & Receivables', icon: BookOpen },
     { key: 'ipo', label: 'IPO Tracker', icon: Sparkles },
     { key: 'widgets', label: 'Android Widgets', path: '/widgets', icon: Smartphone },
+    { key: 'categories', label: 'Cashflow Categories', icon: Tags },
     { key: 'snapshots', label: 'Historical Snapshots', icon: History },
     { key: 'import_data', label: 'Import Financial Data', icon: UploadCloud },
     { key: 'backup', label: 'Data & Backup', icon: Database },

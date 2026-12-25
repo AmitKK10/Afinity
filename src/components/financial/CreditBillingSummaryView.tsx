@@ -59,7 +59,7 @@ export const CreditBillingSummaryView: React.FC<CreditBillingSummaryViewProps> =
     (c) => !c.billing.isOverdue && c.billing.cycleStatus === 'due_soon' && c.outstanding > 0
   );
   const upcomingCards = cardsWithBilling.filter(
-    (c) => c.billing.cycleStatus === 'upcoming' && c.outstanding > 0
+    (c) => (c.billing.cycleStatus === 'current' || c.billing.cycleStatus === 'statement_generated') && c.outstanding > 0
   );
   const zeroDueCards = cardsWithBilling.filter((c) => c.outstanding <= 0);
 

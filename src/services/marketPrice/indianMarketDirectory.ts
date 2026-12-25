@@ -43,7 +43,8 @@ export const INDIAN_STOCKS_DIRECTORY: StockDirectoryItem[] = [
   { name: 'HDFC Bank Limited', symbol: 'HDFCBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1650, aliases: ['HDFC', 'HDFC BANK'] },
   { name: 'Infosys Limited', symbol: 'INFY', sector: 'Information Technology', exchange: 'NSE', benchmarkPrice: 1820, aliases: ['INFOSYS'] },
   { name: 'ICICI Bank Limited', symbol: 'ICICIBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1240, aliases: ['ICICI'] },
-  { name: 'State Bank of India', symbol: 'SBIN', sector: 'Public Sector Banking', exchange: 'NSE', benchmarkPrice: 830, aliases: ['SBI', 'STATE BANK', 'SBIN'] },
+  { name: 'State Bank of India', symbol: 'SBIN', sector: 'Public Sector Banking', exchange: 'NSE', benchmarkPrice: 830, aliases: ['STATE BANK OF INDIA', 'STATE BANK', 'SBIN'] },
+  { name: 'SBI Cards and Payment Services Limited', symbol: 'SBICARD', sector: 'Financial Services / Credit Cards', exchange: 'NSE', benchmarkPrice: 680, aliases: ['SBICARD', 'SBI CARD', 'SBI CARDS', 'SBI CARDS AND PAYMENT SERVICES'] },
   { name: 'Bharti Airtel Limited', symbol: 'BHARTIARTL', sector: 'Telecommunications', exchange: 'NSE', benchmarkPrice: 1540, aliases: ['AIRTEL', 'BHARTI'] },
   { name: 'Tata Motors Limited', symbol: 'TATAMOTORS', sector: 'Automobile', exchange: 'NSE', benchmarkPrice: 1025, aliases: ['TATA MOTORS', 'TATAMTR'] },
   { name: 'ITC Limited', symbol: 'ITC', sector: 'FMCG & Diversified', exchange: 'NSE', benchmarkPrice: 510, aliases: ['ITC LTD'] },
@@ -161,7 +162,38 @@ export const UNLISTED_EQUITY_DIRECTORY: UnlistedSecurityItem[] = [
     name: 'SBI Funds Management Limited (Pre-IPO Equity)',
     symbol: 'SBIFML',
     category: 'Asset Management / AMC (Unlisted Equity)',
-    aliases: ['SBIFML', 'SBI FUNDS MANAGEMENT LIMITED', 'SBI FUNDS MANAGEMENT LTD'],
+    aliases: [
+      'SBIFML',
+      'SBIFM',
+      'SBIAMC',
+      'SBI-AMC',
+      'SBI_AMC',
+      'SBIFMPL',
+      'SBI FUNDS MANAGEMENT LIMITED',
+      'SBI FUNDS MANAGEMENT LTD',
+      'SBI FUNDS MANAGEMENT',
+      'SBI FUNDS MANAGEMENT PRIVATE LIMITED',
+      'SBI FUNDS MANAGEMENT PVT LTD',
+      'SBI FUNDS MANAGEMENT PVT LIMITED',
+      'SBI AMC',
+      'SBI AMC STOCK',
+      'SBI AMC LIMITED',
+      'SBI AMC LTD',
+      'SBI AMC PRIVATE LIMITED',
+      'SBI AMC PVT LTD',
+      'SBI AMC SHARES',
+      'SBI AMC SHARE',
+      'SBI FUNDS MANAGEMENT SHARES',
+      'SBI FUNDS MANAGEMENT SHARE',
+      'SBI ASSET MANAGEMENT',
+      'SBI ASSET MANAGEMENT COMPANY',
+      'SBI ASSET MANAGEMENT LIMITED',
+      'SBI MUTUAL FUND AMC',
+      'SBI MF AMC',
+      'SBI AMC PRE-IPO',
+      'SBI FUNDS MANAGEMENT PRE-IPO',
+      'SBI AMC UNLISTED',
+    ],
     description: 'India\'s largest Mutual Fund AMC. Unlisted equity share (NOT mutual fund units).',
   },
   {
@@ -212,7 +244,7 @@ export const POPULAR_MUTUAL_FUNDS: MutualFundDirectoryItem[] = [
     amc: 'SBI Mutual Fund',
     category: 'Small Cap Fund',
     benchmarkNav: 182.4,
-    aliases: ['SBI SMALL CAP', 'SBI SMALLCAP', 'SBI MAGNUM SMALL CAP', 'SBI SMALL CAP DIRECT', 'SBI FUNDS SMALL CAP'],
+    aliases: ['SBI SMALL CAP', 'SBI SMALLCAP', 'SBI MAGNUM SMALL CAP', 'SBI SMALL CAP DIRECT'],
   },
   {
     name: 'SBI Contra Fund - Direct Plan - Growth',
@@ -220,7 +252,7 @@ export const POPULAR_MUTUAL_FUNDS: MutualFundDirectoryItem[] = [
     amc: 'SBI Mutual Fund',
     category: 'Contra Fund',
     benchmarkNav: 412.8,
-    aliases: ['SBI CONTRA', 'SBI CONTRA FUND', 'SBI CONTRA DIRECT', 'SBI FUNDS CONTRA'],
+    aliases: ['SBI CONTRA', 'SBI CONTRA FUND', 'SBI CONTRA DIRECT'],
   },
   {
     name: 'SBI Bluechip Fund - Direct Plan - Growth',
@@ -228,7 +260,7 @@ export const POPULAR_MUTUAL_FUNDS: MutualFundDirectoryItem[] = [
     amc: 'SBI Mutual Fund',
     category: 'Large Cap Fund',
     benchmarkNav: 98.6,
-    aliases: ['SBI BLUECHIP', 'SBI BLUE CHIP', 'SBI BLUECHIP DIRECT', 'SBI FUNDS BLUECHIP'],
+    aliases: ['SBI BLUECHIP', 'SBI BLUE CHIP', 'SBI BLUECHIP DIRECT'],
   },
   {
     name: 'SBI Focused Equity Fund - Direct Plan - Growth',
@@ -511,34 +543,84 @@ export const BENCHMARK_GOLD_PRICE_PER_GRAM = 8650.0;
 
 /**
  * Resolves a search input or holding identifier against Unlisted Equities.
- * STRICT MATCHING: Only matches exact unlisted ticker symbols or explicit private share names.
+ * STRICT MATCHING: Matches exact unlisted ticker symbols, exact private share names, or exact aliases.
  * Will NEVER match standard mutual funds, ETFs, or listed equities.
  */
 export function resolveUnlistedSecurity(input: string): UnlistedSecurityItem | undefined {
   if (!input) return undefined;
   const clean = input.trim().toUpperCase();
 
-  // If the query clearly looks like a mutual fund or ETF, do NOT match unlisted
+  // Fast disambiguation for SBI Funds Management / SBI AMC variations
+  const isSbiAmc =
+    clean === 'SBIFML' ||
+    clean === 'SBIFM' ||
+    clean === 'SBIAMC' ||
+    clean === 'SBI-AMC' ||
+    clean === 'SBI_AMC' ||
+    clean === 'SBIFMPL' ||
+    clean.includes('SBI AMC') ||
+    clean.includes('SBI-AMC') ||
+    clean.includes('SBI_AMC') ||
+    clean.includes('SBI FUNDS MANAGEMENT') ||
+    clean.includes('SBI ASSET MANAGEMENT') ||
+    clean.includes('SBI MUTUAL FUND AMC') ||
+    clean.includes('SBI MF AMC');
+
+  if (isSbiAmc) {
+    // If it explicitly names a specific mutual fund scheme (e.g. "SBI Small Cap Direct Growth") without AMC or unlisted/equity terms, allow MF resolution
+    const hasSchemeName =
+      (clean.includes('SMALL CAP') ||
+        clean.includes('BLUECHIP') ||
+        clean.includes('CONTRA') ||
+        clean.includes('MAGNUM') ||
+        clean.includes('FOCUSED EQUITY') ||
+        clean.includes('INDEX FUND') ||
+        clean.includes('TAX SAVER')) &&
+      !clean.includes('AMC') &&
+      !clean.includes('PRE-IPO') &&
+      !clean.includes('UNLISTED') &&
+      !clean.includes('EQUITY') &&
+      !clean.includes('SHARE');
+
+    if (!hasSchemeName) {
+      return UNLISTED_EQUITY_DIRECTORY[0];
+    }
+  }
+
+  // If the query clearly looks like a mutual fund scheme or ETF, do NOT match unlisted UNLESS it explicitly mentions AMC shares/equity
   if (
-    clean.includes('MUTUAL FUND') ||
-    clean.includes('DIRECT') ||
-    clean.includes('GROWTH') ||
-    clean.includes('PLAN') ||
-    clean.includes('ETF') ||
-    clean.includes('SCHEME') ||
-    clean.includes('CAP FUND') ||
-    clean.includes('INDEX FUND')
+    !clean.includes('AMC') &&
+    !clean.includes('MANAGEMENT') &&
+    !clean.includes('PRE-IPO') &&
+    !clean.includes('UNLISTED') &&
+    (clean.includes('DIRECT') ||
+      clean.includes('GROWTH') ||
+      clean.includes('PLAN') ||
+      clean.includes('ETF') ||
+      clean.includes('SCHEME') ||
+      clean.includes('CAP FUND') ||
+      clean.includes('INDEX FUND'))
   ) {
     return undefined;
   }
+
+  const normClean = clean.replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 
   return UNLISTED_EQUITY_DIRECTORY.find((item) => {
     // Exact symbol match
     if (item.symbol.toUpperCase() === clean) return true;
     // Exact full name match
     if (item.name.toUpperCase() === clean) return true;
-    // Exact alias match only (no loose substring inclusion)
-    if (item.aliases.some((alias) => alias.toUpperCase() === clean)) {
+    // Normalized name match
+    const normItemName = item.name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+    if (normItemName === normClean) return true;
+    // Exact alias match (case-insensitive & whitespace normalized)
+    if (
+      item.aliases.some((alias) => {
+        const normAlias = alias.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+        return alias.toUpperCase() === clean || normAlias === normClean;
+      })
+    ) {
       return true;
     }
     return false;
@@ -546,50 +628,84 @@ export function resolveUnlistedSecurity(input: string): UnlistedSecurityItem | u
 }
 
 /**
- * Resolves stock or ETF symbol to standard ticker
+ * Resolves stock or ETF symbol to standard ticker.
+ * Strict matching prevents unrelated securities from being mapped together.
  */
 export function resolveIndianStockSymbol(input: string): StockDirectoryItem | undefined {
   if (!input) return undefined;
   const clean = input.trim().toUpperCase();
 
-  // 1. Check ETFs first by exact symbol or alias
+  // 0. If it matches an unlisted security (such as SBI AMC), it is NEVER a listed stock
+  if (resolveUnlistedSecurity(clean)) {
+    return undefined;
+  }
+
+  // 0b. Disambiguation: Prevent confusing SBI AMC or ambiguous bare 'SBI' with SBIN
+  if (
+    clean === 'SBI' || // Ambiguous bare ticker; must use SBIN, SBICARD, SBILIFE, or SBIFML
+    clean === 'SBIFML' ||
+    clean === 'SBIFM' ||
+    clean === 'SBIAMC' ||
+    clean === 'SBI-AMC' ||
+    clean === 'SBI_AMC' ||
+    clean === 'SBIFMPL' ||
+    clean.includes('SBI AMC') ||
+    clean.includes('SBI-AMC') ||
+    clean.includes('SBI_AMC') ||
+    clean.includes('SBI FUNDS') ||
+    clean.includes('SBI FUNDS MANAGEMENT') ||
+    clean.includes('SBI ASSET MANAGEMENT') ||
+    clean.includes('SBI MUTUAL FUND AMC') ||
+    clean.includes('SBI MF AMC')
+  ) {
+    return undefined;
+  }
+
+  // 1. Check ETFs first by exact symbol
   const byEtfSymbol = INDIAN_ETFS_DIRECTORY.find((e) => e.symbol.toUpperCase() === clean);
   if (byEtfSymbol) return byEtfSymbol;
 
-  const byEtfName = INDIAN_ETFS_DIRECTORY.find((e) => e.name.toUpperCase() === clean);
-  if (byEtfName) return byEtfName;
-
-  const byEtfAlias = INDIAN_ETFS_DIRECTORY.find((e) =>
-    e.aliases?.some((a) => a.toUpperCase() === clean || clean.includes(a.toUpperCase()))
-  );
-  if (byEtfAlias) return byEtfAlias;
-
-  // 2. Check Equities Directory by exact symbol or name
+  // 2. Check Equities Directory by exact symbol
   const bySymbol = INDIAN_STOCKS_DIRECTORY.find((s) => s.symbol.toUpperCase() === clean);
   if (bySymbol) return bySymbol;
 
+  // 3. Check ETFs by exact name
+  const byEtfName = INDIAN_ETFS_DIRECTORY.find((e) => e.name.toUpperCase() === clean);
+  if (byEtfName) return byEtfName;
+
+  // 4. Check Equities Directory by exact name
   const byName = INDIAN_STOCKS_DIRECTORY.find((s) => s.name.toUpperCase() === clean);
   if (byName) return byName;
 
+  // 5. Check ETFs by EXACT alias only (NO loose substring matching)
+  const byEtfAlias = INDIAN_ETFS_DIRECTORY.find((e) =>
+    e.aliases?.some((a) => a.toUpperCase() === clean)
+  );
+  if (byEtfAlias) return byEtfAlias;
+
+  // 6. Check Equities by EXACT alias only (NO loose substring matching)
   const byAlias = INDIAN_STOCKS_DIRECTORY.find((s) =>
-    s.aliases?.some((a) => a.toUpperCase() === clean || clean.includes(a.toUpperCase()))
+    s.aliases?.some((a) => a.toUpperCase() === clean)
   );
   if (byAlias) return byAlias;
 
-  // 3. Substring search in ETFs
-  const etfSub = INDIAN_ETFS_DIRECTORY.find((e) => {
-    const eName = e.name.toUpperCase();
-    const eSym = e.symbol.toUpperCase();
-    return eName.includes(clean) || clean.includes(eSym);
-  });
-  if (etfSub) return etfSub;
+  // 7. Full normalized name match (e.g. ignoring 'Limited' or punctuation)
+  const normClean = clean.replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  if (normClean.length >= 4) {
+    const etfNorm = INDIAN_ETFS_DIRECTORY.find((e) => {
+      const n = e.name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+      return n === normClean || n.replace(/ LIMITED| LTD$/, '') === normClean;
+    });
+    if (etfNorm) return etfNorm;
 
-  // 4. Substring search in equities
-  return INDIAN_STOCKS_DIRECTORY.find((s) => {
-    const sName = s.name.toUpperCase();
-    const sSym = s.symbol.toUpperCase();
-    return sName.includes(clean) || clean.includes(sSym);
-  });
+    const stockNorm = INDIAN_STOCKS_DIRECTORY.find((s) => {
+      const n = s.name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+      return n === normClean || n.replace(/ LIMITED| LTD$/, '') === normClean;
+    });
+    if (stockNorm) return stockNorm;
+  }
+
+  return undefined;
 }
 
 /**
@@ -599,7 +715,22 @@ export function resolveMutualFundPreset(input: string): MutualFundDirectoryItem 
   if (!input) return undefined;
   const clean = input.trim().toUpperCase();
 
-  // Check scheme code directly
+  // If this matches an unlisted equity (like SBI AMC), do NOT match mutual funds
+  if (
+    resolveUnlistedSecurity(clean) ||
+    clean === 'SBIFML' ||
+    clean === 'SBIFM' ||
+    clean === 'SBIAMC' ||
+    clean === 'SBI-AMC' ||
+    clean === 'SBI_AMC' ||
+    clean.includes('SBI AMC') ||
+    clean.includes('SBI FUNDS MANAGEMENT') ||
+    clean.includes('SBI ASSET MANAGEMENT')
+  ) {
+    return undefined;
+  }
+
+  // Check scheme code directly (5-7 digits)
   const byCode = POPULAR_MUTUAL_FUNDS.find((f) => f.schemeCode === clean);
   if (byCode) return byCode;
 
@@ -607,16 +738,20 @@ export function resolveMutualFundPreset(input: string): MutualFundDirectoryItem 
   const byName = POPULAR_MUTUAL_FUNDS.find((f) => f.name.toUpperCase() === clean);
   if (byName) return byName;
 
-  // Check aliases
+  // Check exact alias
   const byAlias = POPULAR_MUTUAL_FUNDS.find((f) =>
-    f.aliases?.some((a) => a.toUpperCase() === clean || clean.includes(a.toUpperCase()))
+    f.aliases?.some((a) => a.toUpperCase() === clean)
   );
   if (byAlias) return byAlias;
 
-  // Keyword / Substring search
-  return POPULAR_MUTUAL_FUNDS.find((f) => {
-    const fName = f.name.toUpperCase();
-    const fAmc = f.amc.toUpperCase();
-    return fName.includes(clean) || clean.includes(fName) || fAmc.includes(clean);
-  });
+  // Normalized name match without punctuation
+  const normClean = clean.replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  if (normClean.length >= 8) {
+    return POPULAR_MUTUAL_FUNDS.find((f) => {
+      const fNameNorm = f.name.toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+      return fNameNorm === normClean || fNameNorm.startsWith(normClean);
+    });
+  }
+
+  return undefined;
 }

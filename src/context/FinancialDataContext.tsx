@@ -43,10 +43,28 @@ import {
   MonthOverMonthComparison,
   SnapshotLabel,
   SnapshotType,
+  TransactionCategory,
+  TransactionCategoryType,
+  CreateCategoryInput,
+  UpdateCategoryInput,
+  CreateSubcategoryInput,
+  UpdateSubcategoryInput,
+  CashflowTransaction,
+  CreateExpenseTransactionInput,
+  CreateIncomeTransactionInput,
+  RecordExpenseRefundInput,
+  CreateTransferTransactionInput,
+  RecurringCommitment,
+  CategoryBudget,
+  FinancialGoal,
+  RecordInvestmentContributionInput,
 } from '../types';
 import { repository } from '../services/repository';
 import { marketPriceService } from '../services/marketPrice/marketPriceService';
 import { sipSafetyService } from '../services/sipSafetyService';
+import { getEffectiveRecurringCommitments } from '../services/recurringCommitmentsService';
+import { getEffectiveCategoryBudgets, DEFAULT_CATEGORY_BUDGETS } from '../services/budgetService';
+import { getEffectiveFinancialGoals, DEFAULT_FINANCIAL_GOALS } from '../services/goalService';
 import {
   calculateTotalAssets,
   calculateTotalLiabilities,
@@ -111,6 +129,55 @@ interface FinancialDataContextType {
   // Step 9A: Comparison & Historical Analysis
   monthOverMonthComparison: MonthOverMonthComparison;
   getComparisonForPeriod: (period: ComparisonPeriod) => NetWorthComparisonResult;
+
+  // Money Manager Categories (Step 11A)
+  transactionCategories: TransactionCategory[];
+  expenseCategories: TransactionCategory[];
+  incomeCategories: TransactionCategory[];
+  refreshCategories: () => Promise<void>;
+  createCategory: (input: CreateCategoryInput) => Promise<TransactionCategory>;
+  updateCategory: (id: string, updates: UpdateCategoryInput) => Promise<TransactionCategory>;
+  archiveCategory: (id: string) => Promise<void>;
+  restoreCategory: (id: string) => Promise<void>;
+  reorderCategories: (orderedIds: string[]) => Promise<void>;
+  createSubcategory: (categoryId: string, input: CreateSubcategoryInput) => Promise<TransactionCategory>;
+  updateSubcategory: (categoryId: string, subcategoryId: string, updates: UpdateSubcategoryInput) => Promise<TransactionCategory>;
+  archiveSubcategory: (categoryId: string, subcategoryId: string) => Promise<void>;
+  restoreSubcategory: (categoryId: string, subcategoryId: string) => Promise<void>;
+  reorderSubcategories: (categoryId: string, orderedSubcategoryIds: string[]) => Promise<void>;
+
+  // Cashflow Transactions (Task 3 & 4)
+  cashflowTransactions: CashflowTransaction[];
+  refreshCashflowTransactions: () => Promise<void>;
+  addExpenseTransaction: (input: CreateExpenseTransactionInput) => Promise<CashflowTransaction>;
+  addIncomeTransaction: (input: CreateIncomeTransactionInput) => Promise<CashflowTransaction>;
+  recordExpenseRefund: (input: RecordExpenseRefundInput) => Promise<CashflowTransaction>;
+  executeCashflowTransfer: (input: CreateTransferTransactionInput) => Promise<{ transfer: InternalTransferRecord; cashflowTransaction: CashflowTransaction }>;
+  recordInvestmentContribution: (input: RecordInvestmentContributionInput) => Promise<{
+    cashflowTransaction: CashflowTransaction;
+    holding: InvestmentHolding;
+    sip?: SIPRecord;
+  }>;
+
+  // Recurring Commitments & Scheduled Calendar (Task 11)
+  recurringCommitments: RecurringCommitment[];
+  skippedOccurrences: Record<string, { skippedAt: string; reason?: string }>;
+  markOccurrenceSkipped: (occurrenceId: string, reason?: string) => Promise<void>;
+  unmarkOccurrenceSkipped: (occurrenceId: string) => Promise<void>;
+  saveRecurringCommitment: (commitment: RecurringCommitment) => Promise<void>;
+  deleteRecurringCommitment: (id: string) => Promise<void>;
+
+  // Category Budgets & Budget Command Center (Task 12)
+  categoryBudgets: CategoryBudget[];
+  saveCategoryBudget: (budget: CategoryBudget) => Promise<void>;
+  deleteCategoryBudget: (id: string) => Promise<void>;
+  resetCategoryBudgets: () => Promise<void>;
+
+  // Financial Goals & Goal Contributions (Task 13)
+  financialGoals: FinancialGoal[];
+  saveFinancialGoal: (goal: FinancialGoal) => Promise<void>;
+  deleteFinancialGoal: (id: string) => Promise<void>;
+  resetFinancialGoals: () => Promise<void>;
 
   // Bank & Account CRUD actions
   addBank: (data: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Bank>;
@@ -179,6 +246,10 @@ interface FinancialDataContextType {
     paymentMethod: CreditCardPaymentMethod;
     sourceAccountId?: string;
     notes?: string;
+    recurringCommitmentId?: string;
+    financialCalendarEventId?: string;
+    scheduledEventId?: string;
+    occurrenceDate?: string;
   }) => Promise<{
     card: CreditCard;
     payment: CreditCardPayment;
@@ -247,6 +318,7 @@ interface FinancialDataContextType {
   refreshAllData: () => Promise<void>;
   clearAllData: () => Promise<void>;
   resetToDemoData: () => Promise<void>;
+  resetAndSeedSmartSplitTestData: () => Promise<void>;
   exportBackup: () => Promise<ExportedBackupData>;
   importBackup: (backup: ExportedBackupData) => Promise<boolean>;
 }
@@ -288,6 +360,12 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [balanceHistory, setBalanceHistory] = useState<BalanceHistoryRecord[]>([]);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [transactionCategories, setTransactionCategories] = useState<TransactionCategory[]>([]);
+  const [cashflowTransactions, setCashflowTransactions] = useState<CashflowTransaction[]>([]);
+  const [recurringCommitments, setRecurringCommitments] = useState<RecurringCommitment[]>([]);
+  const [skippedOccurrences, setSkippedOccurrences] = useState<Record<string, { skippedAt: string; reason?: string }>>({});
+  const [categoryBudgets, setCategoryBudgets] = useState<CategoryBudget[]>(DEFAULT_CATEGORY_BUDGETS);
+  const [financialGoals, setFinancialGoals] = useState<FinancialGoal[]>(DEFAULT_FINANCIAL_GOALS);
   const [isPriceRefreshing, setIsPriceRefreshing] = useState<boolean>(false);
   const [lastPriceRefreshSummary, setLastPriceRefreshSummary] = useState<PortfolioPriceRefreshSummary | null>(null);
   const hasCheckedStartupRefreshRef = useRef<boolean>(false);
@@ -357,6 +435,8 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
         wTx,
         audits,
         userSettings,
+        catList,
+        cfList,
       ] = await Promise.all([
         repository.getAllBanks(),
         repository.getAllBankAccounts(),
@@ -376,6 +456,8 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
         repository.getWalletTransactions(),
         repository.getAuditEvents(),
         repository.getSettings(),
+        repository.getAllCategories(),
+        repository.getAllCashflowTransactions(),
       ]);
 
       setBanks(bList);
@@ -396,6 +478,12 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setWalletTransactions(wTx);
       setAuditEvents(audits);
       setSettings(userSettings);
+      setRecurringCommitments(getEffectiveRecurringCommitments(userSettings));
+      setSkippedOccurrences(userSettings.skippedOccurrences || {});
+      setCategoryBudgets(getEffectiveCategoryBudgets(userSettings));
+      setFinancialGoals(getEffectiveFinancialGoals(userSettings));
+      setTransactionCategories(catList);
+      setCashflowTransactions(cfList);
       setLastSyncedAt(new Date());
     } catch (err) {
       console.error('Error fetching financial data from repository:', err);
@@ -431,8 +519,9 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       creditCards,
       creditLimitGroups,
       khatabookEntries,
+      ipoApplications,
     }),
-    [bankAccounts, fixedDeposits, cashHoldings, wallets, investments, creditCards, creditLimitGroups, khatabookEntries]
+    [bankAccounts, fixedDeposits, cashHoldings, wallets, investments, creditCards, creditLimitGroups, khatabookEntries, ipoApplications]
   );
 
   const totalAssets = useMemo(() => calculateTotalAssets(calculationInput), [calculationInput]);
@@ -820,6 +909,10 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     paymentMethod: CreditCardPaymentMethod;
     sourceAccountId?: string;
     notes?: string;
+    recurringCommitmentId?: string;
+    financialCalendarEventId?: string;
+    scheduledEventId?: string;
+    occurrenceDate?: string;
   }) => {
     const result = await repository.recordCreditCardPayment(params);
     await refreshAllData();
@@ -1162,6 +1255,258 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     await refreshAllData();
   };
 
+  const resetAndSeedSmartSplitTestData = async () => {
+    await repository.resetAndSeedSmartSplitTestData();
+    await refreshAllData();
+  };
+
+  // Filtered categories
+  const expenseCategories = useMemo(
+    () =>
+      transactionCategories
+        .filter((c) => c.type === 'EXPENSE')
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
+    [transactionCategories]
+  );
+
+  const incomeCategories = useMemo(
+    () =>
+      transactionCategories
+        .filter((c) => c.type === 'INCOME')
+        .sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
+    [transactionCategories]
+  );
+
+  const refreshCategories = async () => {
+    try {
+      const list = await repository.getAllCategories();
+      setTransactionCategories(list);
+    } catch (err) {
+      console.error('Failed to refresh categories:', err);
+    }
+  };
+
+  const createCategory = async (input: CreateCategoryInput) => {
+    const created = await repository.createCategory(input);
+    await refreshCategories();
+    return created;
+  };
+
+  const updateCategory = async (id: string, updates: UpdateCategoryInput) => {
+    const updated = await repository.updateCategory(id, updates);
+    await refreshCategories();
+    return updated;
+  };
+
+  const archiveCategory = async (id: string) => {
+    await repository.archiveCategory(id);
+    await refreshCategories();
+  };
+
+  const restoreCategory = async (id: string) => {
+    await repository.restoreCategory(id);
+    await refreshCategories();
+  };
+
+  const reorderCategories = async (orderedIds: string[]) => {
+    await repository.reorderCategories(orderedIds);
+    await refreshCategories();
+  };
+
+  const createSubcategory = async (categoryId: string, input: CreateSubcategoryInput) => {
+    const result = await repository.createSubcategory(categoryId, input);
+    await refreshCategories();
+    return result;
+  };
+
+  const updateSubcategory = async (
+    categoryId: string,
+    subcategoryId: string,
+    updates: UpdateSubcategoryInput
+  ) => {
+    const result = await repository.updateSubcategory(categoryId, subcategoryId, updates);
+    await refreshCategories();
+    return result;
+  };
+
+  const archiveSubcategory = async (categoryId: string, subcategoryId: string) => {
+    await repository.archiveSubcategory(categoryId, subcategoryId);
+    await refreshCategories();
+  };
+
+  const restoreSubcategory = async (categoryId: string, subcategoryId: string) => {
+    await repository.restoreSubcategory(categoryId, subcategoryId);
+    await refreshCategories();
+  };
+
+  const reorderSubcategories = async (categoryId: string, orderedSubcategoryIds: string[]) => {
+    await repository.reorderSubcategories(categoryId, orderedSubcategoryIds);
+    await refreshCategories();
+  };
+
+  const refreshCashflowTransactions = async () => {
+    try {
+      const list = await repository.getAllCashflowTransactions();
+      setCashflowTransactions(list);
+    } catch (err) {
+      console.error('Failed to refresh cashflow transactions:', err);
+    }
+  };
+
+  const addExpenseTransaction = async (input: CreateExpenseTransactionInput): Promise<CashflowTransaction> => {
+    const tx = await repository.addCashflowExpense(input);
+    await refreshAllData();
+    return tx;
+  };
+
+  const addIncomeTransaction = async (input: CreateIncomeTransactionInput): Promise<CashflowTransaction> => {
+    const tx = await repository.addCashflowIncome(input);
+    await refreshAllData();
+    return tx;
+  };
+
+  const recordExpenseRefund = async (input: RecordExpenseRefundInput): Promise<CashflowTransaction> => {
+    const tx = await repository.recordExpenseRefund(input);
+    await refreshAllData();
+    return tx;
+  };
+
+  const executeCashflowTransfer = async (input: CreateTransferTransactionInput): Promise<{ transfer: InternalTransferRecord; cashflowTransaction: CashflowTransaction }> => {
+    const result = await repository.executeCashflowTransfer(input);
+    await refreshAllData();
+    return result;
+  };
+
+  const recordInvestmentContribution = async (input: RecordInvestmentContributionInput): Promise<{
+    cashflowTransaction: CashflowTransaction;
+    holding: InvestmentHolding;
+    sip?: SIPRecord;
+  }> => {
+    const result = await repository.recordInvestmentContribution(input);
+    await refreshAllData();
+    return result;
+  };
+
+  const markOccurrenceSkipped = async (occurrenceId: string, reason?: string) => {
+    const updated = await repository.recordRecurringSkip(occurrenceId, reason);
+    setSkippedOccurrences(updated.skippedOccurrences || {});
+    await refreshAllData();
+  };
+
+  const unmarkOccurrenceSkipped = async (occurrenceId: string) => {
+    const updated = await repository.unskipRecurringOccurrence(occurrenceId);
+    setSkippedOccurrences(updated.skippedOccurrences || {});
+    await refreshAllData();
+  };
+
+  const saveRecurringCommitment = async (commitment: RecurringCommitment) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveRecurringCommitments(current);
+    const idx = existing.findIndex((c) => c.id === commitment.id);
+    let updatedList: RecurringCommitment[];
+    if (idx >= 0) {
+      updatedList = [...existing];
+      updatedList[idx] = { ...commitment, updatedAt: new Date().toISOString() };
+    } else {
+      updatedList = [
+        ...existing,
+        {
+          ...commitment,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    }
+    const updated = await repository.updateSettings({ recurringCommitments: updatedList });
+    setRecurringCommitments(updated.recurringCommitments || []);
+    await refreshAllData();
+  };
+
+  const deleteRecurringCommitment = async (id: string) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveRecurringCommitments(current);
+    const updatedList = existing.filter((c) => c.id !== id);
+    const updated = await repository.updateSettings({ recurringCommitments: updatedList });
+    setRecurringCommitments(updated.recurringCommitments || []);
+    await refreshAllData();
+  };
+
+  const saveCategoryBudget = async (budget: CategoryBudget) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveCategoryBudgets(current);
+    const idx = existing.findIndex((b) => b.id === budget.id || b.categoryId === budget.categoryId);
+    let updatedList: CategoryBudget[];
+    if (idx >= 0) {
+      updatedList = [...existing];
+      updatedList[idx] = { ...budget, updatedAt: new Date().toISOString() };
+    } else {
+      updatedList = [
+        ...existing,
+        {
+          ...budget,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    }
+    const updated = await repository.updateSettings({ categoryBudgets: updatedList });
+    setCategoryBudgets(updated.categoryBudgets || []);
+    await refreshAllData();
+  };
+
+  const deleteCategoryBudget = async (id: string) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveCategoryBudgets(current);
+    const updatedList = existing.filter((b) => b.id !== id && b.categoryId !== id);
+    const updated = await repository.updateSettings({ categoryBudgets: updatedList });
+    setCategoryBudgets(updated.categoryBudgets || []);
+    await refreshAllData();
+  };
+
+  const resetCategoryBudgets = async () => {
+    const updated = await repository.updateSettings({ categoryBudgets: DEFAULT_CATEGORY_BUDGETS });
+    setCategoryBudgets(updated.categoryBudgets || []);
+    await refreshAllData();
+  };
+
+  const saveFinancialGoal = async (goal: FinancialGoal) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveFinancialGoals(current);
+    const idx = existing.findIndex((g) => g.id === goal.id);
+    let updatedList: FinancialGoal[];
+    if (idx >= 0) {
+      updatedList = [...existing];
+      updatedList[idx] = { ...goal, updatedAt: new Date().toISOString() };
+    } else {
+      updatedList = [
+        ...existing,
+        {
+          ...goal,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      ];
+    }
+    const updated = await repository.updateSettings({ financialGoals: updatedList });
+    setFinancialGoals(updated.financialGoals || []);
+    await refreshAllData();
+  };
+
+  const deleteFinancialGoal = async (id: string) => {
+    const current = await repository.getSettings();
+    const existing = getEffectiveFinancialGoals(current);
+    const updatedList = existing.filter((g) => g.id !== id);
+    const updated = await repository.updateSettings({ financialGoals: updatedList });
+    setFinancialGoals(updated.financialGoals || []);
+    await refreshAllData();
+  };
+
+  const resetFinancialGoals = async () => {
+    const updated = await repository.updateSettings({ financialGoals: DEFAULT_FINANCIAL_GOALS });
+    setFinancialGoals(updated.financialGoals || []);
+    await refreshAllData();
+  };
+
   const exportBackup = async () => {
     return await repository.exportAllData();
   };
@@ -1310,8 +1655,44 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
         isSyncing,
         clearAllData,
         resetToDemoData,
+        resetAndSeedSmartSplitTestData,
         exportBackup,
         importBackup,
+        transactionCategories,
+        expenseCategories,
+        incomeCategories,
+        refreshCategories,
+        createCategory,
+        updateCategory,
+        archiveCategory,
+        restoreCategory,
+        reorderCategories,
+        createSubcategory,
+        updateSubcategory,
+        archiveSubcategory,
+        restoreSubcategory,
+        reorderSubcategories,
+        cashflowTransactions,
+        refreshCashflowTransactions,
+        addExpenseTransaction,
+        addIncomeTransaction,
+        recordExpenseRefund,
+        executeCashflowTransfer,
+        recordInvestmentContribution,
+        recurringCommitments,
+        skippedOccurrences,
+        markOccurrenceSkipped,
+        unmarkOccurrenceSkipped,
+        saveRecurringCommitment,
+        deleteRecurringCommitment,
+        categoryBudgets,
+        saveCategoryBudget,
+        deleteCategoryBudget,
+        resetCategoryBudgets,
+        financialGoals,
+        saveFinancialGoal,
+        deleteFinancialGoal,
+        resetFinancialGoals,
       }}
     >
       {children}

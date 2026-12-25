@@ -51,6 +51,7 @@ import { SIPModal } from '../../components/investments/SIPModal';
 import { SIPDetailModal } from '../../components/investments/SIPDetailModal';
 import { DeleteSIPModal } from '../../components/investments/DeleteSIPModal';
 import { BankTransferModal } from '../../components/banks/BankTransferModal';
+import { RecordInvestmentModal, InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
 import { InvestmentHolding, IPOApplication, PortfolioPriceRefreshSummary, SIPRecord } from '../../types';
 import {
   calculateTotalInvestmentValue,
@@ -94,6 +95,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     isPriceRefreshing,
     lastPriceRefreshSummary,
     refreshInvestmentPrices,
+    addInvestment,
     updateInvestment,
     updateInvestmentPrice,
     archiveInvestment,
@@ -167,6 +169,23 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferDefaultBankId, setTransferDefaultBankId] = useState<string | undefined>();
 
+  // Investment & SIP Contribution Modal (Task 14)
+  const [isRecordInvestmentOpen, setIsRecordInvestmentOpen] = useState(false);
+  const [recordInvestmentInitialValues, setRecordInvestmentInitialValues] = useState<InitialInvestmentContributionValues | null>(null);
+
+  const handleOpenRecordSIPContribution = (sip: SIPRecord) => {
+    const linkedBank = bankAccounts.find((b) => b.id === sip.bankAccountId);
+    setRecordInvestmentInitialValues({
+      sipId: sip.id,
+      investmentName: sip.fundName,
+      investmentType: 'mutual_fund',
+      amount: sip.amount,
+      sourceAccountId: linkedBank ? linkedBank.id : undefined,
+      notes: `SIP installment contribution for ${sip.fundName}`,
+    });
+    setIsRecordInvestmentOpen(true);
+  };
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -190,6 +209,27 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       }
     } catch (err: any) {
       showToast(err?.message || 'Price refresh failed. Retaining current valuations.');
+    }
+  };
+
+  const handleConvertIPOToHolding = async (ipo: IPOApplication) => {
+    try {
+      const lots = ipo.lotsApplied || 1;
+      const sharesPerLot = ipo.sharesPerLot || 1;
+      const totalShares = ipo.allottedQuantity || lots * sharesPerLot;
+      const bidPrice = ipo.allottedPrice || ipo.bidPrice || 0;
+      const invested = ipo.allottedAmount || Math.round(totalShares * bidPrice * 100) / 100;
+
+      await updateIPOApplication(ipo.id, {
+        ipoStatus: 'allotted',
+        allottedQuantity: totalShares,
+        allottedPrice: bidPrice,
+        allottedAmount: invested,
+      });
+
+      showToast(`✓ Converted ${ipo.companyName || ipo.name} to Stock Holding (${totalShares} shares)`);
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to convert IPO to stock holding');
     }
   };
 
@@ -334,9 +374,11 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       const q = searchQuery.toLowerCase().trim();
       list = list.filter(
         (i) =>
-          i.companyName.toLowerCase().includes(q) ||
-          i.applicationNo?.toLowerCase().includes(q) ||
-          i.broker?.toLowerCase().includes(q)
+          (i.companyName || i.name || '').toLowerCase().includes(q) ||
+          (i.symbol || '').toLowerCase().includes(q) ||
+          (i.bankUsed || '').toLowerCase().includes(q) ||
+          (i.applicationNumber || (i as any).applicationNo || '').toLowerCase().includes(q) ||
+          (i.broker || '').toLowerCase().includes(q)
       );
     }
     return list;
@@ -390,6 +432,21 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
               <span>+ Track IPO</span>
+            </button>
+
+            {/* Record Investment / SIP Button (Task 14) */}
+            <button
+              type="button"
+              id="btn-hero-record-investment"
+              onClick={() => {
+                setRecordInvestmentInitialValues(null);
+                setIsRecordInvestmentOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-indigo-950/90 hover:bg-indigo-900 text-indigo-300 hover:text-indigo-200 border border-indigo-700/60 text-xs font-semibold shadow-md transition-all active:scale-98 cursor-pointer min-h-[42px]"
+              title="Record an investment or SIP contribution with double-entry accounting"
+            >
+              <Coins className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Record Contribution</span>
             </button>
           </div>
         </div>
@@ -823,6 +880,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                       ipo={ipo}
                       isArchived={holdingCategory === 'archived'}
                       onEdit={(item) => setEditingIpo(item)}
+                      onConvertToHolding={handleConvertIPOToHolding}
                       onArchive={async (id) => {
                         await archiveIPOApplication(id);
                         showToast(`✓ IPO application archived`);
@@ -869,6 +927,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
             setTransferDefaultBankId(bankId);
             setIsTransferModalOpen(true);
           }}
+          onRecordSIPContribution={handleOpenRecordSIPContribution}
         />
       )}
 
@@ -944,6 +1003,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           setTransferDefaultBankId(bankId);
           setIsTransferModalOpen(true);
         }}
+        onRecordContribution={handleOpenRecordSIPContribution}
       />
 
       {/* Holding Detail Modal */}
@@ -1062,6 +1122,19 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
         defaultDestinationBankId={transferDefaultBankId}
+      />
+
+      {/* Record Investment & SIP Contribution Modal (Task 14) */}
+      <RecordInvestmentModal
+        isOpen={isRecordInvestmentOpen}
+        onClose={() => {
+          setIsRecordInvestmentOpen(false);
+          setRecordInvestmentInitialValues(null);
+        }}
+        initialValues={recordInvestmentInitialValues}
+        onSuccess={(details) => {
+          showToast(`✓ Recorded ₹${formatRupee(details.amount)} contribution into ${details.investmentName}`);
+        }}
       />
 
       {/* Toast Notification */}

@@ -30,6 +30,7 @@ import {
   Download,
   Share,
   FileText,
+  Tags,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -49,6 +50,7 @@ interface SettingsModalProps {
   onOpenCsvModal?: () => void;
   onOpenImportModal?: () => void;
   onOpenPdfModal?: () => void;
+  onOpenCategories?: () => void;
   onOpenOnboarding: () => void;
   onSuccessToast: (msg: string) => void;
 }
@@ -60,6 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenCsvModal,
   onOpenImportModal,
   onOpenPdfModal,
+  onOpenCategories,
   onOpenOnboarding,
   onSuccessToast,
 }) => {
@@ -785,7 +788,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          {/* 6. Progressive Web App (PWA) & Offline Shell */}
+          {/* 6. Cashflow Categories */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
+              <Tags className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Cashflow Categories</span>
+            </h4>
+
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-950/20 via-slate-900 to-emerald-950/20 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-100 font-heading">Expense & Income Categories</span>
+                  <span className="text-[10px] font-bold text-cyan-400 px-2 py-0.5 rounded-md bg-cyan-950/60 border border-cyan-800/40 font-mono">
+                    2-Level System
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Manage dedicated Expense and Income categories, child subcategories, custom icons, accent colors, and priority ordering for Cashflow.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                id="open-category-management-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenCategories?.();
+                }}
+                className="py-2 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 via-cyan-600 to-teal-600 hover:from-blue-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md flex-shrink-0"
+              >
+                <Tags className="w-3.5 h-3.5" />
+                <span>Manage Categories</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 7. Progressive Web App (PWA) & Offline Shell */}
           <div className="space-y-2">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
               <Smartphone className="w-3.5 h-3.5 text-amber-400" />
@@ -971,7 +1009,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-1 text-xs">
               <span className="font-bold text-rose-200 block">Overwrite Notice</span>
               <p className="text-slate-300 leading-relaxed">
-                Loading sample data will replace current accounts, cards, investments, and Khatabook records with default sample figures. We recommend exporting a JSON backup first if you have real data.
+                Loading sample data will replace current accounts, cards, investments, Khatabook records, and Cashflow transactions with fresh demo data (including the Smart Split ₹1,000 multi-person restaurant bill and settlement test scenario). We recommend exporting a JSON backup first if you have real data.
               </p>
             </div>
           </div>

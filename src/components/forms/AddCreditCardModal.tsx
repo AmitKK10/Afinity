@@ -468,7 +468,7 @@ export const AddCreditCardModal: React.FC<AddCreditCardModalProps> = ({
                   label: b.displayName || b.name,
                   sublabel: `${b.institutionName || 'Bank'} • ${b.accountNumberMasked || `•••• ${b.last4 || ''}`} • Bal: ₹${(b.balance || 0).toLocaleString('en-IN')}`,
                   badge: (b.balance || 0) < 0 ? 'Overdraft' : 'Available',
-                  badgeColor: (b.balance || 0) >= 0 ? 'emerald' : 'rose',
+                  badgeColor: ((b.balance || 0) >= 0 ? 'emerald' : 'rose') as 'emerald' | 'rose',
                   icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
                 })),
               ]}

@@ -13,6 +13,7 @@ import {
   MoreVertical,
   Eye,
   ArrowRightLeft,
+  Coins,
 } from 'lucide-react';
 import { SIPRecord, SIPSafetyEvaluation, BankAccount } from '../../types';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
@@ -29,6 +30,7 @@ interface SIPCardProps {
   onDelete: (sip: SIPRecord) => void;
   onViewDetails?: (sip: SIPRecord) => void;
   onTransferFunds?: (bankId?: string) => void;
+  onRecordContribution?: (sip: SIPRecord) => void;
   className?: string;
 }
 
@@ -41,6 +43,7 @@ export const SIPCard: React.FC<SIPCardProps> = ({
   onDelete,
   onViewDetails,
   onTransferFunds,
+  onRecordContribution,
   className,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
@@ -316,6 +319,21 @@ export const SIPCard: React.FC<SIPCardProps> = ({
                         <span>View Details</span>
                       </button>
                     )}
+
+                    {onRecordContribution && (
+                      <button
+                        type="button"
+                        id={`btn-record-sip-${sip.id}`}
+                        onClick={() => {
+                          setShowMenu(false);
+                          onRecordContribution(sip);
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-indigo-300 hover:bg-indigo-950/40 flex items-center gap-2 font-medium transition-colors cursor-pointer"
+                      >
+                        <Coins className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>Record Deduction</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="py-1">
@@ -482,8 +500,23 @@ export const SIPCard: React.FC<SIPCardProps> = ({
         )}
       </div>
 
-      {/* Footer Action Buttons: Edit and Pause/Resume */}
+      {/* Footer Action Buttons: Record, Edit and Pause/Resume */}
       <div className="flex items-center justify-end gap-2 pt-3 mt-3 border-t border-slate-800/80">
+        {/* Record Deduction Button */}
+        {onRecordContribution && (
+          <button
+            type="button"
+            id={`btn-card-record-${sip.id}`}
+            onClick={() => onRecordContribution(sip)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-950/70 hover:bg-indigo-900/80 text-indigo-300 hover:text-indigo-200 border border-indigo-700/60 text-xs font-bold shadow-sm transition-all active:scale-95 cursor-pointer min-h-[36px]"
+            title="Record actual money movement into Investment holding"
+            aria-label="Record investment deduction"
+          >
+            <Coins className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span>Record</span>
+          </button>
+        )}
+
         {/* Pause / Resume Button */}
         <button
           type="button"

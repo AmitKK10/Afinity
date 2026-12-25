@@ -10,6 +10,8 @@ import {
   Database,
   History,
   Shield,
+  ShieldCheck,
+  ShieldAlert,
   Download,
   Info,
   ChevronRight,
@@ -17,6 +19,8 @@ import {
   UploadCloud,
   FileText,
   Calendar,
+  Tags,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { BottomSheet } from '../ui/BottomSheet';
 import { AfinityLogo } from '../brand/AfinityLogo';
@@ -30,6 +34,7 @@ interface SecondaryMenuSheetProps {
   onExportData?: () => void;
   onImportData?: () => void;
   onOpenPdfModal?: () => void;
+  onOpenCategories?: () => void;
 }
 
 export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
@@ -39,6 +44,7 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
   onExportData,
   onImportData,
   onOpenPdfModal,
+  onOpenCategories,
 }) => {
   const navigate = useNavigate();
   const { isPasscodeConfigured, lockVault } = useSecurity();
@@ -46,6 +52,12 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
   const handleItemClick = (key: string) => {
     onClose();
     switch (key) {
+      case 'health':
+        navigate('/health');
+        break;
+      case 'integrity':
+        navigate('/integrity');
+        break;
       case 'sips':
         navigate('/investments?tab=sips');
         break;
@@ -73,6 +85,16 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
       case 'snapshots':
         navigate('/analysis');
         break;
+      case 'cashflow':
+        navigate('/cashflow');
+        break;
+      case 'categories':
+        if (onOpenCategories) {
+          onOpenCategories();
+        } else {
+          navigate('/categories');
+        }
+        break;
       case 'import_data':
         onImportData?.();
         break;
@@ -89,6 +111,8 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
 
   const getIcon = (iconName: string) => {
     switch (iconName) {
+      case 'ShieldAlert': return <ShieldAlert className="w-5 h-5 text-cyan-400" />;
+      case 'ShieldCheck': return <ShieldCheck className="w-5 h-5 text-emerald-400" />;
       case 'Calendar': return <Calendar className="w-5 h-5 text-cyan-400" />;
       case 'FileText': return <FileText className="w-5 h-5 text-cyan-400" />;
       case 'Banknote': return <Banknote className="w-5 h-5 text-amber-400" />;
@@ -97,6 +121,8 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
       case 'BookOpen': return <BookOpen className="w-5 h-5 text-purple-400" />;
       case 'Sparkles': return <Sparkles className="w-5 h-5 text-emerald-400" />;
       case 'History': return <History className="w-5 h-5 text-teal-400" />;
+      case 'ArrowLeftRight': return <ArrowLeftRight className="w-5 h-5 text-cyan-400" />;
+      case 'Tags': return <Tags className="w-5 h-5 text-cyan-400" />;
       case 'UploadCloud': return <UploadCloud className="w-5 h-5 text-cyan-400" />;
       case 'Settings': return <Settings className="w-5 h-5 text-slate-300" />;
       case 'Database': return <Database className="w-5 h-5 text-indigo-400" />;

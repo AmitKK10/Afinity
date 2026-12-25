@@ -28,7 +28,7 @@ const gridContainerVariants = {
   },
 };
 
-const cardItemVariants = {
+const cardItemVariants: any = {
   hidden: { opacity: 0, y: 16 },
   visible: {
     opacity: 1,

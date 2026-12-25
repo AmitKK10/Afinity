@@ -24,6 +24,7 @@ import { PriceRefreshSummaryModal } from './PriceRefreshSummaryModal';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { formatRupee, formatRelativeTime } from '../../utils/formatters';
 import { marketPriceService } from '../../services/marketPrice/marketPriceService';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import {
   InvestmentHolding,
   MarketPriceResult,
@@ -176,6 +177,25 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
     try {
       const provider = marketPriceService.getProvider();
       const rawType = (selectedHolding.assetType || selectedHolding.type || 'STOCK').toString().toUpperCase();
+
+      const isUnlistedHolding =
+        rawType === 'UNLISTED_EQUITY' ||
+        rawType === 'IPO' ||
+        selectedHolding.priceStatus === 'unlisted' ||
+        !!resolveUnlistedSecurity(selectedHolding.displayName || '') ||
+        !!resolveUnlistedSecurity(selectedHolding.name || '') ||
+        !!resolveUnlistedSecurity(selectedHolding.symbol || '');
+
+      if (isUnlistedHolding) {
+        setErrorMessage(
+          rawType === 'IPO'
+            ? 'This IPO holding is awaiting secondary market listing. Live exchange quotes are unavailable.'
+            : `${selectedHolding.displayName || selectedHolding.name} is an unlisted equity (Pre-IPO) traded in private/grey markets. Public exchange quote is unavailable. Existing manual valuation retained.`
+        );
+        setIsFetchingSingleLive(false);
+        return;
+      }
+
       let res: MarketPriceResult;
 
       if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
@@ -192,6 +212,14 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
       setSingleLiveResult(res);
 
       if (res.isSuccess && res.price > 0) {
+        // Strict security identity & price safety validation
+        const validation = marketPriceService.validateSecurityPriceResult(selectedHolding, res);
+        if (!validation.isValid) {
+          setErrorMessage(validation.reason || 'Security validation rejected: Mismatched price received.');
+          setSingleLiveResult(null);
+          return;
+        }
+
         const qty = Number(selectedHolding.quantity !== undefined ? selectedHolding.quantity : selectedHolding.unitsHeld || 1);
         const calculatedVal = Math.round(qty * res.price * 100) / 100;
         setUpdatedAmount(String(calculatedVal));
@@ -739,7 +767,9 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
                     <div>
                       <span className="text-slate-400 text-[10px] block">Current Recorded Price</span>
                       <span className="font-mono font-bold text-white text-sm">
-                        ₹{Number(selectedHolding.currentPrice || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                        {Number(selectedHolding.currentPrice || 0) > 0
+                          ? `₹${Number(selectedHolding.currentPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                          : 'Price unavailable'}
                       </span>
                       <span className="text-[10px] text-slate-500 block">
                         Source: {selectedHolding.priceSource || 'MANUAL'}

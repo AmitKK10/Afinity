@@ -9,6 +9,7 @@ interface BankBrandBadgeProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   showName?: boolean;
+  showIconOnly?: boolean;
 }
 
 export const BankBrandBadge: React.FC<BankBrandBadgeProps> = ({
@@ -17,7 +18,9 @@ export const BankBrandBadge: React.FC<BankBrandBadgeProps> = ({
   size = 'md',
   className,
   showName = false,
+  showIconOnly = false,
 }) => {
+  const displayShowName = showIconOnly ? false : showName;
   const theme: BankBrandTheme = getBankBrandTheme(institutionName || bankName);
 
   const sizeMap = {
@@ -463,7 +466,7 @@ export const BankBrandBadge: React.FC<BankBrandBadgeProps> = ({
         {renderVectorEmblem()}
       </div>
 
-      {showName && (
+      {displayShowName && (
         <span className="text-xs font-bold text-white tracking-tight truncate">
           {theme.name}
         </span>

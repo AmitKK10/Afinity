@@ -9,6 +9,7 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { marketPriceService } from '../../services/marketPrice/marketPriceService';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
 interface UpdateInvestmentPriceModalProps {
@@ -71,6 +72,26 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
     try {
       const provider = marketPriceService.getProvider();
       const rawType = (holding.assetType || holding.type || 'STOCK').toString().toUpperCase();
+
+      // Unlisted equity and IPO check: Cannot fetch live exchange quotes
+      const isUnlistedHolding =
+        rawType === 'UNLISTED_EQUITY' ||
+        rawType === 'IPO' ||
+        holding.priceStatus === 'unlisted' ||
+        !!resolveUnlistedSecurity(holding.displayName || '') ||
+        !!resolveUnlistedSecurity(holding.name || '') ||
+        !!resolveUnlistedSecurity(holding.symbol || '');
+
+      if (isUnlistedHolding) {
+        setError(
+          rawType === 'IPO'
+            ? 'This IPO holding is awaiting secondary market listing. Live exchange quotes are unavailable.'
+            : `${holding.displayName || holding.name} is an unlisted equity (Pre-IPO) traded in private/grey markets. Live exchange quotes are unavailable. Please enter your transaction price manually.`
+        );
+        setIsFetchingLive(false);
+        return;
+      }
+
       let res: MarketPriceResult;
 
       if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
@@ -87,6 +108,14 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
       setLiveResult(res);
 
       if (res.isSuccess && res.price > 0) {
+        // Strict security identity & price safety validation
+        const validation = marketPriceService.validateSecurityPriceResult(holding, res);
+        if (!validation.isValid) {
+          setError(validation.reason || 'Security validation rejected: Mismatched price received.');
+          setLiveResult(null);
+          return;
+        }
+
         setNewPrice(res.price.toString());
         setSelectedSource(res.source);
       } else {

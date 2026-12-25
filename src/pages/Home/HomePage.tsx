@@ -48,7 +48,23 @@ import { AvailableCashCommitmentsCard } from '../../components/dashboard/Availab
 import { ActionRequiredAlerts } from '../../components/dashboard/ActionRequiredAlerts';
 import { UpcomingCommitmentsTimeline } from '../../components/dashboard/UpcomingCommitmentsTimeline';
 import { DataHealthIndicator } from '../../components/dashboard/DataHealthIndicator';
-import { KhatabookEntry, DashboardCardId, DashboardPresetKey } from '../../types';
+import { DailyMoneyOverviewCard } from '../../components/dashboard/DailyMoneyOverviewCard';
+import { LiquiditySnapshotCard } from '../../components/dashboard/LiquiditySnapshotCard';
+import { MonthlyCashflowCommandCard } from '../../components/dashboard/MonthlyCashflowCommandCard';
+import { BudgetHealthHomeCard } from '../../components/dashboard/BudgetHealthHomeCard';
+import { FinancialGoalsHomeCard } from '../../components/dashboard/FinancialGoalsHomeCard';
+import { RecentActivityHomeCard } from '../../components/dashboard/RecentActivityHomeCard';
+
+import { AddExpenseModal, InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
+import { AddIncomeModal, InitialIncomeValues } from '../../components/cashflow/AddIncomeModal';
+import { TransferMoneyModal, InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
+import { RecordInvestmentModal, InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
+import { RecordCardPaymentModal, InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
+import { TransactionAuditInspectorModal } from '../../components/cashflow/TransactionAuditInspectorModal';
+
+import { creditSafetyService } from '../../services/creditSafetyService';
+import { calculateBudgetVsActual, getBudgetPeriodDateRange } from '../../services/budgetService';
+import { KhatabookEntry, DashboardCardId, DashboardPresetKey, CashflowTransaction, type CreditCard as CreditCardType } from '../../types';
 import { formatRupee, formatFinancialDate, formatPercentage, formatPriceUpdatedTime, formatLastSyncedTime } from '../../utils/formatters';
 import {
   calculateCardBillingCycle,
@@ -77,7 +93,7 @@ const dashboardContainerVariants = {
   },
 };
 
-const dashboardItemVariants = {
+const dashboardItemVariants: any = {
   hidden: { opacity: 0, y: 22 },
   visible: {
     opacity: 1,
@@ -105,12 +121,29 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [snapshotHeroMode, setSnapshotHeroMode] = useState<'net_worth' | 'cashflow'>('net_worth');
 
+  // Fast action modal states for unified command center
+  const [isAddExpenseOpen, setIsAddExpenseOpen] = useState<boolean>(false);
+  const [isAddIncomeOpen, setIsAddIncomeOpen] = useState<boolean>(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState<boolean>(false);
+  const [isRecordCardPaymentOpen, setIsRecordCardPaymentOpen] = useState<boolean>(false);
+  const [isRecordInvestmentOpen, setIsRecordInvestmentOpen] = useState<boolean>(false);
+  const [inspectingTransaction, setInspectingTransaction] = useState<CashflowTransaction | null>(null);
+
+  // Pre-fill initial values for duplicate / copy transactions
+  const [expenseInitialValues, setExpenseInitialValues] = useState<InitialExpenseValues | null>(null);
+  const [incomeInitialValues, setIncomeInitialValues] = useState<InitialIncomeValues | null>(null);
+  const [transferInitialValues, setTransferInitialValues] = useState<InitialTransferValues | null>(null);
+  const [cardPaymentInitialValues, setCardPaymentInitialValues] = useState<InitialCardPaymentValues | null>(null);
+  const [initialInvestmentValues, setInitialInvestmentValues] = useState<InitialInvestmentContributionValues | null>(null);
+  const [selectedCardForPayment, setSelectedCardForPayment] = useState<CreditCardType | null>(null);
+
   const {
     isLoading,
     portfolioSummary,
     totalAssets,
     totalLiabilities,
     netWorth,
+    liquidAssets,
     bankAccounts,
     fixedDeposits,
     cashHoldings,
@@ -127,6 +160,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
     isSyncing,
     refreshAllData,
     updateUserSettings,
+    cashflowTransactions,
+    categoryBudgets,
+    transactionCategories,
+    financialGoals,
+    recurringCommitments,
+    auditEvents,
+    balanceHistory,
   } = useFinancialData();
 
   const showToast = (msg: string) => {
@@ -241,6 +281,146 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
     };
   }, [activeFds, receivablesTotal, creditCardTotal, payablesTotal]);
 
+  // Authoritative Current Month Cashflow Metrics (Requirement 5)
+  const currentMonthCashflowMetrics = React.useMemo(() => {
+    const now = new Date();
+    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let income = 0;
+    let expenses = 0;
+    let investments = 0;
+
+    for (const tx of (cashflowTransactions || [])) {
+      if (!tx.date || !tx.date.startsWith(currentMonthKey)) continue;
+      const amt = Number(tx.amount || 0);
+      if (tx.type === 'INCOME') {
+        income += amt;
+      } else if (tx.type === 'EXPENSE') {
+        expenses += amt;
+      } else if (tx.type === 'INVESTMENT') {
+        investments += amt;
+      }
+    }
+
+    const netCashflow = income - expenses; // Strictly income - expenses, NOT subtracting investments
+
+    return {
+      income,
+      expenses,
+      netCashflow,
+      investments,
+    };
+  }, [cashflowTransactions]);
+
+  // Authoritative Budget Health Metrics (Requirement 7)
+  const budgetHealthMetrics = React.useMemo(() => {
+    const activeBudgets = (categoryBudgets || []).filter((b) => b.status === 'ACTIVE');
+    const { startDate, endDate, periodLabel } = getBudgetPeriodDateRange('MONTHLY');
+    const results = calculateBudgetVsActual({
+      budgets: activeBudgets,
+      cashflowTransactions: cashflowTransactions || [],
+      categories: transactionCategories,
+      startDate,
+      endDate,
+      periodLabel,
+    });
+
+    let under = 0;
+    let nearLimit = 0;
+    let over = 0;
+    for (const r of results) {
+      if (r.status === 'OVER_BUDGET') over += 1;
+      else if (r.status === 'NEAR_LIMIT') nearLimit += 1;
+      else under += 1;
+    }
+
+    return {
+      active: results.length,
+      under,
+      nearLimit,
+      over,
+    };
+  }, [categoryBudgets, cashflowTransactions, transactionCategories]);
+
+  // Authoritative Upcoming Commitments & Obligations Metrics (Requirements 9 & 14)
+  const upcomingObligationsMetrics = React.useMemo(() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const currentDay = now.getDate();
+    let total30Days = 0;
+    let total7Days = 0;
+
+    // SIPs
+    (sips || [])
+      .filter((s) => s.sipStatus === 'active' && s.status !== 'archived')
+      .forEach((s) => {
+        const deductionDay = Number(s.deductionDay || 1);
+        let targetDate: Date;
+        if (deductionDay >= currentDay) {
+          const maxDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+          targetDate = new Date(currentYear, currentMonth, Math.min(deductionDay, maxDays), 10, 0, 0);
+        } else {
+          const nextMonthYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+          const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+          const maxDays = new Date(nextMonthYear, nextMonth + 1, 0).getDate();
+          targetDate = new Date(nextMonthYear, nextMonth, Math.min(deductionDay, maxDays), 10, 0, 0);
+        }
+        const daysUntil = Math.ceil((targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const amt = Number(s.amount || 0);
+        if (daysUntil >= 0 && daysUntil <= 30) total30Days += amt;
+        if (daysUntil >= 0 && daysUntil <= 7) total7Days += amt;
+      });
+
+    // Credit cards
+    activeCards.forEach((c) => {
+      const out = Number(c.outstanding !== undefined ? c.outstanding : c.outstandingBalance || 0);
+      if (out > 0) {
+        const billing = calculateCardBillingCycle(c, now);
+        if (billing.daysUntilDue >= -7 && billing.daysUntilDue <= 30) total30Days += out;
+        if (billing.daysUntilDue >= 0 && billing.daysUntilDue <= 7) total7Days += out;
+      }
+    });
+
+    // Recurring commitments
+    (recurringCommitments || [])
+      .filter((r) => r.status === 'ACTIVE')
+      .forEach((rc) => {
+        const day = Number(rc.dayOfMonth || 1);
+        let targetDate: Date;
+        if (day >= currentDay) {
+          const maxDays = new Date(currentYear, currentMonth + 1, 0).getDate();
+          targetDate = new Date(currentYear, currentMonth, Math.min(day, maxDays), 10, 0, 0);
+        } else {
+          const nextMonthYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+          const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+          const maxDays = new Date(nextMonthYear, nextMonth + 1, 0).getDate();
+          targetDate = new Date(nextMonthYear, nextMonth, Math.min(day, maxDays), 10, 0, 0);
+        }
+        const daysUntil = Math.ceil((targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const amt = Number(rc.amount || 0);
+        if (daysUntil >= 0 && daysUntil <= 30) total30Days += amt;
+        if (daysUntil >= 0 && daysUntil <= 7) total7Days += amt;
+      });
+
+    // Khatabook payables
+    (khatabookEntries || [])
+      .filter((k) => k.status === 'active' && !k.isSettled && k.dueDate && k.type === 'payable')
+      .forEach((due) => {
+        const dueDateObj = new Date(due.dueDate!);
+        const daysUntil = Math.ceil((dueDateObj.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        const amt = Number(due.amount || 0);
+        if (daysUntil >= -7 && daysUntil <= 30) total30Days += amt;
+        if (daysUntil >= 0 && daysUntil <= 7) total7Days += amt;
+      });
+
+    return { total30Days, total7Days };
+  }, [sips, activeCards, recurringCommitments, khatabookEntries]);
+
+  // Credit Card Payment Safety Report (Requirement 11)
+  const creditSafetyReport = React.useMemo(() => {
+    return creditSafetyService.evaluateCreditCardSafety(creditCards || [], bankAccounts || []);
+  }, [creditCards, bankAccounts]);
+
   // Comprehensive Financial Integrity & Reconciliation Audit (SSOT across all modules)
   const reconciliationReport = React.useMemo(() => {
     return auditFinancialDataIntegrity({
@@ -336,9 +516,192 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
     );
   }
 
+  // Quick Copy / Duplicate Transaction (Task 18)
+  const handleCopyTransaction = (tx: CashflowTransaction) => {
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    switch (tx.type) {
+      case 'EXPENSE': {
+        let cleanParticipants: { personName: string; share: number }[] | undefined;
+        if (tx.isSplit) {
+          if (tx.splitDetails?.participants && tx.splitDetails.participants.length > 0) {
+            cleanParticipants = tx.splitDetails.participants.map((p) => ({
+              personName: p.personName,
+              share: p.share,
+            }));
+          } else if (tx.splitDetails?.personName && tx.splitDetails?.theirShare) {
+            cleanParticipants = [
+              {
+                personName: tx.splitDetails.personName,
+                share: tx.splitDetails.theirShare,
+              },
+            ];
+          }
+        }
+
+        setExpenseInitialValues({
+          categoryId: tx.categoryId,
+          subcategoryId: tx.subcategoryId,
+          amount: tx.isSplit
+            ? (tx.totalAmount || tx.splitDetails?.totalAmount || tx.amount)
+            : tx.amount,
+          date: todayStr,
+          paymentSourceType: tx.paymentSourceType,
+          paymentSourceId: tx.paymentSourceId,
+          merchant: tx.merchant || tx.description || '',
+          notes: tx.notes || '',
+          isSplit: Boolean(tx.isSplit),
+          totalAmount: tx.totalAmount || tx.splitDetails?.totalAmount,
+          myShare: tx.isSplit
+            ? (tx.splitDetails?.myShare !== undefined ? tx.splitDetails.myShare : tx.amount)
+            : undefined,
+          participants: cleanParticipants,
+        });
+        setIsAddExpenseOpen(true);
+        break;
+      }
+
+      case 'INCOME': {
+        setIncomeInitialValues({
+          categoryId: tx.categoryId,
+          subcategoryId: tx.subcategoryId,
+          amount: tx.amount,
+          date: todayStr,
+          paymentSourceType: ((tx.destinationType === 'credit_card' ? 'bank' : tx.destinationType) || (tx.paymentSourceType === 'credit_card' ? 'bank' : tx.paymentSourceType) || 'bank') as 'wallet' | 'cash' | 'bank',
+          paymentSourceId: tx.destinationId || tx.paymentSourceId,
+          description: tx.description || tx.merchant || '',
+          notes: tx.notes || '',
+        });
+        setIsAddIncomeOpen(true);
+        break;
+      }
+
+      case 'TRANSFER': {
+        const fromType = (tx.paymentSourceType === 'credit_card' ? 'bank' : tx.paymentSourceType) as 'bank' | 'cash' | 'wallet';
+        const toType = (tx.destinationType === 'credit_card' ? 'bank' : (tx.destinationType || 'bank')) as 'bank' | 'cash' | 'wallet';
+
+        setTransferInitialValues({
+          fromEntityType: fromType,
+          fromEntityId: tx.paymentSourceId,
+          toEntityType: toType,
+          toEntityId: tx.destinationId || '',
+          amount: tx.amount,
+          date: todayStr,
+          notes: tx.notes || '',
+        });
+        setIsTransferModalOpen(true);
+        break;
+      }
+
+      case 'CARD_PAYMENT': {
+        const targetCard = (creditCards || []).find((c) => c.id === tx.destinationId);
+        setSelectedCardForPayment(targetCard || null);
+        setCardPaymentInitialValues({
+          cardId: tx.destinationId,
+          amount: tx.amount,
+          paymentDate: todayStr,
+          paymentMethod:
+            tx.paymentSourceType === 'cash'
+              ? 'cash'
+              : tx.paymentSourceType === 'wallet'
+              ? 'wallet'
+              : 'bank_account',
+          sourceAccountId: tx.paymentSourceId,
+          notes: tx.notes || '',
+        });
+        setIsRecordCardPaymentOpen(true);
+        break;
+      }
+
+      case 'INVESTMENT': {
+        setInitialInvestmentValues({
+          investmentId: tx.investmentDetails?.investmentId,
+          investmentName: tx.investmentDetails?.investmentName || tx.merchant || tx.description,
+          investmentType: tx.investmentDetails?.investmentType,
+          sipId: tx.investmentDetails?.sipId,
+          amount: tx.amount,
+          date: todayStr,
+          sourceType: (tx.paymentSourceType === 'credit_card' ? 'bank' : tx.paymentSourceType) as 'bank' | 'cash' | 'wallet',
+          sourceId: tx.paymentSourceId,
+          notes: tx.notes || '',
+        });
+        setIsRecordInvestmentOpen(true);
+        break;
+      }
+
+      default:
+        showToast('This transaction type cannot be duplicated.');
+        break;
+    }
+  };
+
   // Render individual card content by ID
   const renderCardContent = (cardId: DashboardCardId) => {
     switch (cardId) {
+      case 'daily_money_overview':
+        return (
+          <DailyMoneyOverviewCard
+            currentMonthNetCashflow={currentMonthCashflowMetrics.netCashflow}
+            currentMonthInvestments={currentMonthCashflowMetrics.investments}
+            overBudgetCount={budgetHealthMetrics.over}
+            nearLimitBudgetCount={budgetHealthMetrics.nearLimit}
+            upcomingObligationsAmount={upcomingObligationsMetrics.total30Days}
+            upcoming7DaysAmount={upcomingObligationsMetrics.total7Days}
+            onAddExpense={() => setIsAddExpenseOpen(true)}
+            onAddIncome={() => setIsAddIncomeOpen(true)}
+            onTransfer={() => setIsTransferModalOpen(true)}
+            onPayCard={() => setIsRecordCardPaymentOpen(true)}
+            onInvest={() => setIsRecordInvestmentOpen(true)}
+            onOpenBudgets={() => navigate('/cashflow')}
+            onOpenGoals={() => navigate('/cashflow')}
+          />
+        );
+
+      case 'liquidity_snapshot':
+        return (
+          <LiquiditySnapshotCard
+            bankTotal={bankTotal}
+            cashTotal={cashTotal}
+            walletTotal={walletTotal}
+            liquidTotal={cashTotal + bankTotal + walletTotal}
+            creditCardTotal={creditCardTotal}
+            bankCount={activeBanks.length + activeFds.length}
+            walletCount={activeWallets.length}
+            onOpenCashModal={() => setIsCashModalOpen(true)}
+          />
+        );
+
+      case 'monthly_cashflow':
+        return (
+          <MonthlyCashflowCommandCard
+            cashflowTransactions={cashflowTransactions || []}
+          />
+        );
+
+      case 'budget_health':
+        return (
+          <BudgetHealthHomeCard
+            onOpenBudgetCommandCenter={() => navigate('/cashflow')}
+            onOpenAddBudget={() => navigate('/cashflow')}
+          />
+        );
+
+      case 'financial_goals':
+        return (
+          <FinancialGoalsHomeCard
+            onOpenGoalsHub={() => navigate('/cashflow')}
+            onOpenCreateGoal={() => navigate('/cashflow')}
+          />
+        );
+
+      case 'recent_activity':
+        return (
+          <RecentActivityHomeCard
+            cashflowTransactions={cashflowTransactions || []}
+            onInspectTransaction={(tx) => setInspectingTransaction(tx)}
+          />
+        );
+
       case 'quick_financial_snapshot':
         return (
           <QuickFinancialSnapshot
@@ -382,6 +745,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             creditCardDues={creditCardTotal}
             receivablesDue={receivablesTotal}
             payablesDue={payablesTotal}
+            liquidTotal={cashTotal + bankTotal + walletTotal}
+            investmentTotal={investmentTotal}
+            receivablesTotal={receivablesTotal}
           />
         );
 
@@ -569,8 +935,47 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
           </div>
         );
 
-      case 'credit_cards_summary':
-        if (activeCards.length === 0) return null;
+      case 'credit_cards_summary': {
+        if (activeCards.length === 0) {
+          return (
+            <div className="space-y-3">
+              <SectionHeader
+                title="Credit Cards & Dues"
+                subtitle="Live exposure, overall utilization, and upcoming statement deadlines"
+                actionText="Add Card"
+                onActionClick={() => navigate('/credit')}
+              />
+              <div className="p-5 rounded-3xl bg-slate-900/60 border border-dashed border-slate-800 text-center space-y-2">
+                <p className="text-xs text-slate-400">
+                  No credit cards added yet. Track statement balances, limits, and payment deadlines.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/credit')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold font-heading cursor-pointer transition-colors"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Add Credit Card</span>
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        const availableCreditLimit = Math.max(0, creditPosition.totalCreditLimit - creditPosition.totalCreditLiability);
+        const safetyStatusLabel =
+          creditSafetyReport.overallStatus === 'safe'
+            ? 'Safe Coverage'
+            : creditSafetyReport.overallStatus === 'warning'
+            ? 'At Risk'
+            : 'Payment Deficit';
+        const safetyStatusClass =
+          creditSafetyReport.overallStatus === 'safe'
+            ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60'
+            : creditSafetyReport.overallStatus === 'warning'
+            ? 'bg-amber-950/70 text-amber-300 border-amber-800/60'
+            : 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+
         return (
           <div className="space-y-3">
             <SectionHeader
@@ -583,7 +988,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             {/* Compact Credit Summary Widget */}
             <div
               onClick={() => navigate('/credit')}
-              className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-rose-950/40 via-slate-900/90 to-slate-900 border border-rose-500/30 hover:border-rose-500/50 transition-all cursor-pointer shadow-lg group"
+              className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-rose-950/40 via-slate-900/90 to-slate-900 border border-rose-500/30 hover:border-rose-500/50 transition-all cursor-pointer shadow-lg group space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -597,6 +1002,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                       </span>
                       <span className={`text-[10px] px-2 py-0.2 rounded-md font-bold border ${utilInfo.badgeClass}`}>
                         {creditPosition.totalUtilization}% Utilized
+                      </span>
+                      <span className={`text-[10px] px-2 py-0.2 rounded-md font-bold font-mono border ${safetyStatusClass}`}>
+                        {safetyStatusLabel}
                       </span>
                     </div>
                     <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5">
@@ -612,7 +1020,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                     {nearestDueInfo ? (
                       <div className="text-xs font-bold text-slate-200 mt-0.5">
                         <span className={nearestDueInfo.cycle.daysUntilDue <= 3 ? 'text-amber-300 font-extrabold' : 'text-slate-200'}>
-                          {nearestDueInfo.cycle.currentDueDate ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate) : 'Due Soon'}
+                          ₹{formatRupee(nearestDueInfo.out)} due {nearestDueInfo.cycle.currentDueDate ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate) : 'Soon'}
                         </span>
                         <span className="text-slate-400 font-normal"> • {nearestDueInfo.card.displayName || nearestDueInfo.card.cardName}</span>
                       </div>
@@ -629,6 +1037,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                   </div>
                 </div>
               </div>
+
+              {/* Requirement 11: Total Available Credit Limit & Utilization */}
+              <div className="pt-2.5 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 font-sans block">Available Limit</span>
+                  <span className="font-bold text-cyan-300">₹{formatRupee(availableCreditLimit)}</span>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <span className="text-[10px] text-slate-400 font-sans block">Total Limit Pool</span>
+                  <span className="font-bold text-slate-200">₹{formatRupee(creditPosition.totalCreditLimit)}</span>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] text-slate-400 font-sans block">Payment Safety</span>
+                  <span className={cn('font-bold text-[11px]', creditSafetyReport.overallStatus === 'safe' ? 'text-emerald-400' : 'text-amber-400')}>
+                    {creditSafetyReport.overallStatus === 'safe' ? '✓ Fully Covered by Bank' : `Shortfall ₹${formatRupee(creditSafetyReport.totalShortfall)}`}
+                  </span>
+                </div>
+              </div>
             </div>
 
             {/* Top 2 Cards Visual */}
@@ -643,6 +1069,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             </div>
           </div>
         );
+      }
 
       case 'bank_accounts_summary':
         if (activeBanks.length === 0) return null;
@@ -943,6 +1370,76 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
       <AndroidWidgetModal
         isOpen={isWidgetModalOpen}
         onClose={() => setIsWidgetModalOpen(false)}
+      />
+
+      {/* Add Expense Modal */}
+      <AddExpenseModal
+        isOpen={isAddExpenseOpen}
+        onClose={() => {
+          setIsAddExpenseOpen(false);
+          setExpenseInitialValues(null);
+        }}
+        initialValues={expenseInitialValues}
+        onSuccess={(msg) => showToast(msg)}
+      />
+
+      {/* Add Income Modal */}
+      <AddIncomeModal
+        isOpen={isAddIncomeOpen}
+        onClose={() => {
+          setIsAddIncomeOpen(false);
+          setIncomeInitialValues(null);
+        }}
+        initialValues={incomeInitialValues}
+        onSuccess={(msg) => showToast(msg)}
+      />
+
+      {/* Transfer Money Modal */}
+      <TransferMoneyModal
+        isOpen={isTransferModalOpen}
+        onClose={() => {
+          setIsTransferModalOpen(false);
+          setTransferInitialValues(null);
+        }}
+        initialValues={transferInitialValues}
+        onSuccess={(msg) => showToast(msg)}
+      />
+
+      {/* Record Card Payment Modal */}
+      <RecordCardPaymentModal
+        isOpen={isRecordCardPaymentOpen}
+        onClose={() => {
+          setIsRecordCardPaymentOpen(false);
+          setCardPaymentInitialValues(null);
+          setSelectedCardForPayment(null);
+        }}
+        card={selectedCardForPayment}
+        initialValues={cardPaymentInitialValues}
+        onSuccess={(msg) => showToast(msg)}
+      />
+
+      {/* Record Investment Contribution Modal */}
+      <RecordInvestmentModal
+        isOpen={isRecordInvestmentOpen}
+        onClose={() => {
+          setIsRecordInvestmentOpen(false);
+          setInitialInvestmentValues(null);
+        }}
+        initialValues={initialInvestmentValues}
+        onSuccess={({ investmentName, amount }) => {
+          showToast(`✓ Recorded ${investmentName} contribution: ₹${formatRupee(amount)}`);
+        }}
+      />
+
+      {/* Transaction Audit Inspector Modal */}
+      <TransactionAuditInspectorModal
+        isOpen={!!inspectingTransaction}
+        transaction={inspectingTransaction}
+        onClose={() => setInspectingTransaction(null)}
+        auditEvents={auditEvents}
+        balanceHistory={balanceHistory}
+        khatabookEntries={khatabookEntries}
+        onCopyTransaction={handleCopyTransaction}
       />
 
       {/* Toast Notification */}

@@ -48,7 +48,7 @@ export const KhatabookHistoryModal: React.FC<KhatabookHistoryModalProps> = ({
   // Filter related transfers
   const relatedTransfers = (transfers || [])
     .filter((t) => t.notes?.includes(entry.id) || t.notes?.includes(entry.personName))
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .sort((a, b) => new Date(b.timestamp || (b as any).date || 0).getTime() - new Date(a.timestamp || (a as any).date || 0).getTime());
 
   return (
     <Modal
@@ -176,6 +176,38 @@ export const KhatabookHistoryModal: React.FC<KhatabookHistoryModalProps> = ({
                   </span>
                 </div>
               ))}
+              {relatedTransfers.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                  <span className="text-[11px] font-bold text-slate-400 block font-heading">
+                    Linked Account Transfers
+                  </span>
+                  {relatedTransfers.map((trf) => (
+                    <div
+                      key={trf.id}
+                      className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between text-[11px]"
+                    >
+                      <div className="space-y-0.5 min-w-0 pr-2">
+                        <div className="font-semibold text-slate-200 truncate">
+                          {isReceivable ? `Deposited into ${trf.toEntityName}` : `Paid from ${trf.fromEntityName}`}
+                        </div>
+                        {trf.notes && (
+                          <p className="text-[10px] text-slate-400 truncate">{trf.notes}</p>
+                        )}
+                      </div>
+                      <div className="text-right font-mono shrink-0">
+                        <span className="font-bold text-emerald-400">+{formatRupee(trf.amount)}</span>
+                        <span className="block text-[9.5px] text-slate-500">
+                          {new Date(trf.timestamp).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

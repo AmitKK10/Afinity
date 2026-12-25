@@ -315,7 +315,7 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
 
           <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
             <span>{activeInvs.length} holding{activeInvs.length === 1 ? '' : 's'}</span>
-            {investmentValuation.totalPnl !== 0 && (
+            {investmentValuation.profitLoss !== 0 && (
               <span
                 className={cn(
                   'text-[10px] font-mono font-bold',

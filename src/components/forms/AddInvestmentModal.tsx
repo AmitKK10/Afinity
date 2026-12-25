@@ -11,6 +11,7 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
 interface AddInvestmentModalProps {
@@ -102,8 +103,16 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
 
     setIsSubmitting(true);
     try {
+      const isUnlisted =
+        !!resolveUnlistedSecurity(name) ||
+        !!resolveUnlistedSecurity(symbol) ||
+        name.toUpperCase().includes('SBI AMC') ||
+        name.toUpperCase().includes('SBI FUNDS MANAGEMENT');
+
       const normAssetType =
-        type === 'stock'
+        isUnlisted
+          ? 'UNLISTED_EQUITY'
+          : type === 'stock'
           ? 'STOCK'
           : type === 'etf'
           ? 'ETF'
@@ -121,8 +130,8 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         symbol: symbol.toUpperCase().trim() || undefined,
         ticker: symbol.toUpperCase().trim() || undefined,
         assetType: normAssetType as any,
-        type,
-        category: type,
+        type: isUnlisted ? 'unlisted_equity' as any : type,
+        category: isUnlisted ? 'unlisted_equity' : type,
         broker,
         platform: broker,
         quantity: parsedUnits,
@@ -135,6 +144,8 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         unrealizedProfitLoss: pnl,
         unrealizedProfitLossPercentage: pnlPct,
         priceSource: 'MANUAL',
+        priceStatus: isUnlisted ? 'unlisted' : undefined,
+        priceFailureReason: isUnlisted ? 'Unlisted equity (Pre-IPO). Public market quote unavailable.' : undefined,
         priceUpdatedAt: new Date().toISOString(),
         includeInNetWorth,
         status: 'active',

@@ -10,6 +10,7 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
 interface EditInvestmentModalProps {
@@ -109,8 +110,18 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
     setIsSubmitting(true);
     setError(null);
     try {
+      const isUnlisted =
+        !!resolveUnlistedSecurity(name) ||
+        !!resolveUnlistedSecurity(symbol) ||
+        name.toUpperCase().includes('SBI AMC') ||
+        name.toUpperCase().includes('SBI FUNDS MANAGEMENT');
+
       const normAssetType =
-        type === 'stock'
+        isUnlisted
+          ? 'UNLISTED_EQUITY'
+          : holding.assetType === 'IPO' && type === 'other'
+          ? 'IPO'
+          : type === 'stock'
           ? 'STOCK'
           : type === 'etf'
           ? 'ETF'
@@ -126,8 +137,10 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
         symbol: symbol.toUpperCase().trim() || undefined,
         ticker: symbol.toUpperCase().trim() || undefined,
         assetType: normAssetType as any,
-        type,
-        category: type,
+        type: isUnlisted ? 'unlisted_equity' as any : type,
+        category: isUnlisted ? 'unlisted_equity' : type,
+        priceStatus: isUnlisted ? 'unlisted' : holding.priceStatus,
+        priceSource: isUnlisted ? 'MANUAL' : holding.priceSource,
         broker,
         platform: broker,
         quantity: parsedQty,

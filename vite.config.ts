@@ -7,11 +7,14 @@ export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
-      dedupe: ['react', 'react-dom'],
+      dedupe: [
+        'react',
+        'react-dom',
+        'react-router',
+        'react-router-dom',
+      ],
       alias: {
         '@': path.resolve(__dirname, '.'),
-        react: path.resolve(__dirname, 'node_modules/react'),
-        'react-dom': path.resolve(__dirname, 'node_modules/react-dom'),
       },
     },
     optimizeDeps: {
@@ -19,9 +22,14 @@ export default defineConfig(() => {
         'react',
         'react-dom',
         'react-dom/client',
-        'react/jsx-runtime',
-        'react/jsx-dev-runtime',
+        'react-router',
         'react-router-dom',
+        'motion/react',
+        'recharts',
+        'lucide-react',
+        'clsx',
+        'tailwind-merge',
+        'dexie',
       ],
     },
     server: {

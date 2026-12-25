@@ -51,7 +51,51 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
   }, [khatabookEntries]);
 
   if (khatabookEntries.length === 0) {
-    return null;
+    return (
+      <FinancialCard
+        variant="elevated"
+        padding="md"
+        className="relative overflow-hidden border-cyan-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-[#0a1526]"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white font-heading">Dues & Receivables</h3>
+                <span className="text-[10px] text-slate-400">Receivables & Payables Ledger</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              id="home-khatabook-view-all-btn"
+              onClick={onNavigateToKhatabook}
+              className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all border border-cyan-500/20"
+            >
+              <span>View All</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-slate-950/60 border border-dashed border-slate-800 text-center space-y-2">
+            <p className="text-xs text-slate-400">
+              No active dues or receivables recorded. Track loans given to friends or money owed.
+            </p>
+            <button
+              type="button"
+              id="home-khatabook-empty-add-btn"
+              onClick={onAddEntry}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold font-heading cursor-pointer transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Record First Due</span>
+            </button>
+          </div>
+        </div>
+      </FinancialCard>
+    );
   }
 
   return (

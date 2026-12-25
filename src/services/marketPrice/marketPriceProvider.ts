@@ -203,6 +203,16 @@ export class MutualFundNavProvider {
     if (!query || query.trim().length < 2) return [];
     const cleanQ = query.trim();
 
+    // Do NOT match mutual fund schemes for AMC corporate equity queries
+    if (
+      cleanQ.toUpperCase().includes('AMC') ||
+      cleanQ.toUpperCase().includes('MANAGEMENT LIMITED') ||
+      cleanQ.toUpperCase().includes('MANAGEMENT LTD') ||
+      resolveUnlistedSecurity(cleanQ)
+    ) {
+      return [];
+    }
+
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -226,12 +236,12 @@ export class MutualFundNavProvider {
     }
 
     const qLower = cleanQ.toLowerCase();
+    // Match only scheme name, scheme code, or exact alias; NEVER match AMC name alone
     return POPULAR_MUTUAL_FUNDS.filter(
       (f) =>
         f.name.toLowerCase().includes(qLower) ||
-        f.amc.toLowerCase().includes(qLower) ||
         f.schemeCode.includes(qLower) ||
-        f.aliases?.some((a) => a.toLowerCase().includes(qLower) || qLower.includes(a.toLowerCase()))
+        f.aliases?.some((a) => a.toLowerCase() === qLower)
     ).map((f) => ({
       schemeCode: f.schemeCode,
       schemeName: f.name,
@@ -263,6 +273,21 @@ export class StockPriceProvider {
         instrumentType: 'UNLISTED_EQUITY',
         providerName: 'Unlisted Equity Registry',
         errorMessage: `${unlisted.name} (${unlisted.symbol}) is an unlisted equity traded in private/grey markets. Current manual valuation retained.`,
+        latencyMs: Date.now() - startTime,
+      };
+    }
+
+    // 0b. Disambiguate bare 'SBI' symbol
+    if (rawInput.toUpperCase() === 'SBI') {
+      return {
+        symbolOrIdentifier: 'SBI',
+        price: 0,
+        currency: 'INR',
+        source: 'MANUAL',
+        timestamp: fetchedAt,
+        fetchedAt,
+        isSuccess: false,
+        errorMessage: "Ambiguous ticker 'SBI'. Specify SBIN for State Bank of India, SBICARD for SBI Cards, SBILIFE for SBI Life, or SBIFML for SBI Funds Management.",
         latencyMs: Date.now() - startTime,
       };
     }
@@ -369,6 +394,12 @@ export class StockPriceProvider {
           const regularPrice = meta?.regularMarketPrice ?? meta?.chartPreviousClose;
 
           if (typeof regularPrice === 'number' && regularPrice > 0) {
+            // Strict symbol verification
+            const returnedBase = (meta?.symbol || ticker).replace(/\.NS$|\.BO$/, '').toUpperCase();
+            if (returnedBase !== cleanSymbol) {
+              return null;
+            }
+
             const previousClose = meta?.chartPreviousClose ?? meta?.previousClose ?? regularPrice;
             const changeAmount = Math.round((regularPrice - previousClose) * 100) / 100;
             const changePercentage =

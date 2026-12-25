@@ -321,6 +321,8 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
     return null;
   }, [activeIndex, currentSlices]);
 
+  const PieAny = Pie as any;
+
   return (
     <div
       id="afinity-analysis-allocation-donut-card"
@@ -413,7 +415,7 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
             <div className="w-full h-[280px] sm:h-[310px] relative">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
+                  <PieAny
                     data={currentSlices}
                     cx="50%"
                     cy="50%"
@@ -423,9 +425,9 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
                     dataKey="value"
                     activeIndex={activeIndex !== null ? activeIndex : undefined}
                     activeShape={renderAnalysisActiveShape}
-                    onMouseEnter={(_, index) => setActiveIndex(index)}
+                    onMouseEnter={(_: any, index: number) => setActiveIndex(index)}
                     onMouseLeave={() => setActiveIndex(null)}
-                    onClick={(_, index) => setActiveIndex(activeIndex === index ? null : index)}
+                    onClick={(_: any, index: number) => setActiveIndex(activeIndex === index ? null : index)}
                     cursor="pointer"
                     animationDuration={600}
                   >
@@ -438,7 +440,7 @@ export const AnalysisAllocationDonut: React.FC<AnalysisAllocationDonutProps> = (
                         className="transition-all duration-200 outline-none"
                       />
                     ))}
-                  </Pie>
+                  </PieAny>
                 </PieChart>
               </ResponsiveContainer>
 

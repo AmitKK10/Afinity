@@ -29,6 +29,9 @@ import {
   UserSettings,
   ExportedBackupData,
   CashDenomination,
+  SIPRecord,
+  TransactionCategory,
+  CashflowTransaction,
 } from '../types';
 
 export type ImportStrategy = 'merge' | 'add_only' | 'replace';
@@ -93,6 +96,9 @@ export interface ParsedImportData {
   balanceHistory?: BalanceHistoryRecord[];
   auditEvents?: AuditEvent[];
   settings?: UserSettings;
+  sips?: SIPRecord[];
+  transactionCategories?: TransactionCategory[];
+  cashflowTransactions?: CashflowTransaction[];
 
   // Analysis result
   diffItems: RecordDiffItem[];
@@ -507,7 +513,7 @@ function sanitizeIpoApplication(raw: any, index: number): IPOApplication {
     bidPrice,
     blockedAmount,
     ipoStatus: ipoStatus as any,
-    includeInNetWorth: raw.includeInNetWorth !== false,
+    includeInNetWorth: raw.includeInNetWorth === true, // Default false to avoid double counting bank balance
     applicationDate: raw.applicationDate || now.slice(0, 10),
     allotmentDate: raw.allotmentDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     bankUsed: raw.bankUsed || 'Primary Bank',
@@ -669,6 +675,9 @@ async function parseJsonBackup(
   const rawSnapshots = extractArray(rootSource, ['snapshots', 'DEMO_HISTORICAL_SNAPSHOTS', 'financialSnapshots', 'snapshot_history']);
   const rawBalanceHistory = extractArray(rootSource, ['balanceHistory', 'balance_history']);
   const rawAuditEvents = extractArray(rootSource, ['auditEvents', 'audit_events']);
+  const rawSips = extractArray(rootSource, ['sips', 'DEMO_SIPS', 'sipRecords']);
+  const rawCategories = extractArray(rootSource, ['transactionCategories', 'DEMO_CATEGORIES', 'categories', 'transaction_categories']);
+  const rawCashflow = extractArray(rootSource, ['cashflowTransactions', 'DEMO_CASHFLOW_TRANSACTIONS', 'transactions', 'cashflow_transactions']);
 
   // Sanitize each item
   const bankAccounts = rawBankAccounts.map(sanitizeBankAccount);
@@ -727,6 +736,9 @@ async function parseJsonBackup(
     snapshots,
     balanceHistory: rawBalanceHistory,
     auditEvents: rawAuditEvents,
+    sips: rawSips,
+    transactionCategories: rawCategories,
+    cashflowTransactions: rawCashflow,
     settings: rootSource.settings || DEFAULT_USER_SETTINGS,
   };
 
@@ -1625,6 +1637,9 @@ async function buildParsedDataAndDiffs(
     balanceHistory: data.balanceHistory || [],
     auditEvents: data.auditEvents || [],
     settings: data.settings,
+    sips: data.sips || [],
+    transactionCategories: data.transactionCategories || [],
+    cashflowTransactions: data.cashflowTransactions || [],
     diffItems,
     counts: {
       total: totalCount,
@@ -1709,11 +1724,14 @@ export async function executeImport(
         investmentHoldings: parsed.investmentHoldings,
         ipoApplications: parsed.ipoApplications,
         khatabookEntries: parsed.khatabookEntries,
+        sips: parsed.sips,
         transfers: parsed.transfers,
         snapshots: parsed.snapshots,
         balanceHistory: parsed.balanceHistory || [],
         auditEvents: parsed.auditEvents || [],
         settings: parsed.settings || (await repository.getSettings()),
+        transactionCategories: parsed.transactionCategories,
+        cashflowTransactions: parsed.cashflowTransactions,
       });
 
       addedCount = parsed.totalRecordsCount;
@@ -1743,10 +1761,13 @@ export async function executeImport(
           db.investmentHoldings,
           db.ipoApplications,
           db.khatabookEntries,
+          db.sips,
           db.transfers,
           db.snapshots,
           db.auditEvents,
           db.settings,
+          db.transactionCategories,
+          db.cashflowTransactions,
         ],
         async () => {
           for (const diff of parsed.diffItems) {
@@ -1785,15 +1806,24 @@ export async function executeImport(
             await db.banks.bulkPut(parsed.banks);
           }
 
-          // Save auxiliary transactions / payments / transfers if available
+          // Save auxiliary transactions / payments / transfers / sips / categories / cashflow if available
           if (parsed.walletTransactions && parsed.walletTransactions.length > 0) {
             await db.walletTransactions.bulkPut(parsed.walletTransactions);
           }
           if (parsed.creditCardPayments && parsed.creditCardPayments.length > 0) {
             await db.creditCardPayments.bulkPut(parsed.creditCardPayments);
           }
+          if (parsed.sips && parsed.sips.length > 0) {
+            await db.sips.bulkPut(parsed.sips);
+          }
           if (parsed.transfers && parsed.transfers.length > 0) {
             await db.transfers.bulkPut(parsed.transfers);
+          }
+          if (parsed.transactionCategories && parsed.transactionCategories.length > 0) {
+            await db.transactionCategories.bulkPut(parsed.transactionCategories);
+          }
+          if (parsed.cashflowTransactions && parsed.cashflowTransactions.length > 0) {
+            await db.cashflowTransactions.bulkPut(parsed.cashflowTransactions);
           }
           if (strategy === 'merge' && parsed.settings) {
             await db.settings.put(parsed.settings);

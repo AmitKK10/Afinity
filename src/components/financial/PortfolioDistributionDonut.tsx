@@ -270,12 +270,14 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
     return null;
   }
 
+  const PieAny = Pie as any;
+
   return (
     <motion.div
       id="portfolio-distribution-donut-section"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as any }}
       className={cn(
         'p-5 sm:p-6 rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900/95 dark:via-slate-900/80 dark:to-slate-950/90 border border-slate-200/90 dark:border-slate-800/80 shadow-md shadow-slate-200/40 dark:shadow-xl backdrop-blur-sm space-y-5',
         className
@@ -342,7 +344,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
           <div className="w-full h-56 sm:h-64 relative flex items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
+                <PieAny
                   activeIndex={activeIndex !== null ? activeIndex : undefined}
                   activeShape={renderPortfolioActiveShape}
                   data={pieData}
@@ -353,7 +355,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
                   paddingAngle={3}
                   dataKey="value"
                   stroke="none"
-                  onMouseEnter={(_, index) => setActiveIndex(index)}
+                  onMouseEnter={(_: any, index: number) => setActiveIndex(index)}
                   onMouseLeave={() => setActiveIndex(null)}
                   onClick={(entry: any) => {
                     const route = entry?.payload?.route || entry?.route;
@@ -371,7 +373,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
                       className="transition-opacity duration-200"
                     />
                   ))}
-                </Pie>
+                </PieAny>
                 <Tooltip content={<PortfolioDistributionTooltip viewMode={viewMode} />} />
               </PieChart>
             </ResponsiveContainer>

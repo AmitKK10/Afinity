@@ -279,7 +279,7 @@ export const KhatabookPersonDetailModal: React.FC<KhatabookPersonDetailModalProp
                         }`}
                       >
                         <Coins className="w-3 h-3" />
-                        <span>{isReceivable ? 'Receive' : 'Pay'}</span>
+                        <span>{isReceivable ? 'Receive Payment' : 'Pay Money'}</span>
                       </button>
                     )}
                   </div>

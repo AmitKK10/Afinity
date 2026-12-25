@@ -20,6 +20,8 @@ export const PRIMARY_NAV_ITEMS: NavItemConfig[] = [
 ];
 
 export const SECONDARY_NAV_ITEMS = [
+  { key: 'health', label: 'Financial Health & Insights', iconName: 'ShieldCheck', desc: 'Factual diagnostics, cashflow trend & liquidity pressure' },
+  { key: 'integrity', label: 'Data Integrity & Reconciliation', iconName: 'ShieldAlert', desc: 'Audit consistency across all 13 subsystems & detect orphaned records' },
   { key: 'sips', label: 'SIPs & Payment Safety', iconName: 'Calendar', desc: 'Monthly SIP mandates & bank balance safety' },
   { key: 'pdf_export', label: 'PDF Export Statement', iconName: 'FileText', desc: 'Print-ready statements with P&L, tables & totals' },
   { key: 'cash', label: 'Cash & Denominations', iconName: 'Banknote', desc: 'Physical cash & notes in locker' },
@@ -29,6 +31,8 @@ export const SECONDARY_NAV_ITEMS = [
   { key: 'ipo', label: 'IPO Tracker', iconName: 'Sparkles', desc: 'Blocked amounts & allotment status' },
   { key: 'widgets', label: 'Android Home Widgets', iconName: 'Smartphone', desc: 'Live net worth & dues on your phone home screen' },
   { key: 'snapshots', label: 'Historical Snapshots', iconName: 'History', desc: 'Time-travel net worth logs' },
+  { key: 'cashflow', label: 'Cashflow Overview', iconName: 'ArrowLeftRight', desc: 'Income, expenses & money movement' },
+  { key: 'categories', label: 'Cashflow Categories', iconName: 'Tags', desc: 'Manage income & expense categories for Cashflow' },
   { key: 'import_data', label: 'Import Financial Data', iconName: 'UploadCloud', desc: 'Import JSON backups & CSV ledgers' },
   { key: 'backup', label: 'Data & Backup', iconName: 'Database', desc: 'Export JSON, master CSV backups' },
   { key: 'settings', label: 'Preferences & Security', iconName: 'Settings', desc: 'Currency, PIN lock, Theme' },

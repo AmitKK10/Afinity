@@ -16,6 +16,7 @@ import {
   ShieldAlert,
   Coins,
   ChevronRight,
+  Users,
 } from 'lucide-react';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
@@ -131,6 +132,12 @@ export const KhatabookEntryCard: React.FC<KhatabookEntryCardProps> = ({
                 {entry.includeInNetWorth === false && (
                   <Badge variant="slate" size="sm" className="text-[10px]">
                     Excluded from Net Worth
+                  </Badge>
+                )}
+                {(entry.isSmartSplit || entry.cashflowTransactionId) && (
+                  <Badge variant="amber" size="sm" className="text-[10px] flex items-center gap-1">
+                    <Users className="w-2.5 h-2.5" />
+                    <span>Smart Split</span>
                   </Badge>
                 )}
               </div>
@@ -312,7 +319,7 @@ export const KhatabookEntryCard: React.FC<KhatabookEntryCardProps> = ({
               }`}
             >
               <Coins className="w-3.5 h-3.5" />
-              <span>{isReceivable ? 'Receive Money' : 'Pay Money'}</span>
+              <span>{isReceivable ? 'Receive Payment' : 'Pay Money'}</span>
             </button>
           )}
 

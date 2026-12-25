@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Clock,
+  BookOpen,
 } from 'lucide-react';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -22,7 +23,7 @@ import { cn } from '../../utils/cn';
 export interface TimelineCommitmentItem {
   id: string;
   sourceId: string;
-  type: 'SIP' | 'CREDIT_CARD';
+  type: 'SIP' | 'CREDIT_CARD' | 'RECURRING' | 'DUE';
   title: string;
   subtitle?: string;
   amount: number;
@@ -50,8 +51,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
   className,
 }) => {
   const navigate = useNavigate();
-  const { bankAccounts, sips, creditCards } = useFinancialData();
-  const [typeFilter, setTypeFilter] = useState<'all' | 'sip' | 'credit'>('all');
+  const { bankAccounts, sips, creditCards, recurringCommitments, khatabookEntries } = useFinancialData();
+  const [typeFilter, setTypeFilter] = useState<'all' | 'sip' | 'credit' | 'recurring' | 'due'>('all');
 
   const timelineItems = useMemo<TimelineCommitmentItem[]>(() => {
     const items: TimelineCommitmentItem[] = [];
@@ -249,14 +250,96 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       }
     });
 
+    // 3. Process Recurring Commitments (Bills, Subscriptions, Rent)
+    const activeRecurring = (recurringCommitments || []).filter((r) => r.status === 'ACTIVE');
+    activeRecurring.forEach((rc) => {
+      const day = Number(rc.dayOfMonth || 1);
+      let targetDate: Date;
+      if (day >= currentDay) {
+        const maxDaysThisMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+        targetDate = new Date(currentYear, currentMonth, Math.min(day, maxDaysThisMonth), 10, 0, 0);
+      } else {
+        const nextMonthYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+        const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+        const maxDaysNextMonth = new Date(nextMonthYear, nextMonth + 1, 0).getDate();
+        targetDate = new Date(nextMonthYear, nextMonth, Math.min(day, maxDaysNextMonth), 10, 0, 0);
+      }
+      const diffMs = targetDate.getTime() - now.getTime();
+      const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      if (daysUntil >= 0 && daysUntil <= 30) {
+        const bank = rc.sourceId ? bankMap.get(rc.sourceId) : null;
+        const bankName = bank?.displayName || bank?.name || rc.sourceName || 'Bank Account';
+        const bankBalance = Number(bank?.balance ?? 0);
+        const amount = Number(rc.amount || 0);
+        const isCovered = !bank || bankBalance >= amount;
+        items.push({
+          id: `timeline-rc-${rc.id}`,
+          sourceId: rc.id,
+          type: 'RECURRING',
+          title: rc.name,
+          subtitle: `${rc.categoryName || 'Recurring'} • ${rc.frequency}`,
+          amount,
+          dateObj: targetDate,
+          dateFormatted: formatFinancialDate(targetDate.toISOString()),
+          daysUntil,
+          relativeText: daysUntil === 0 ? 'Due Today' : daysUntil === 1 ? 'Tomorrow' : `In ${daysUntil} days`,
+          isOverdue: false,
+          linkedBankId: bank?.id,
+          linkedBankName: bankName,
+          bankBalance,
+          isCovered,
+          shortfall: isCovered ? 0 : amount - bankBalance,
+          safetyStatus: isCovered ? 'SUFFICIENT' : 'INSUFFICIENT',
+          safetyLabel: isCovered ? 'Sufficient Balance' : `Shortfall ${formatRupee(amount - bankBalance)}`,
+          autoPay: false,
+          route: '/cashflow',
+        });
+      }
+    });
+
+    // 4. Process Khatabook Dues requiring attention
+    const activeDues = (khatabookEntries || []).filter((k) => k.status === 'active' && !k.isSettled && k.dueDate);
+    activeDues.forEach((due) => {
+      const dueDateObj = new Date(due.dueDate!);
+      const diffMs = dueDateObj.getTime() - now.getTime();
+      const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      if (daysUntil >= -7 && daysUntil <= 30) {
+        const isPayable = due.type === 'payable';
+        const amount = Number(due.amount || 0);
+        items.push({
+          id: `timeline-due-${due.id}`,
+          sourceId: due.id,
+          type: 'DUE',
+          title: `${isPayable ? 'Pay to' : 'Collect from'} ${due.personName}`,
+          subtitle: isPayable ? 'Payable Due' : 'Receivable Due',
+          amount,
+          dateObj: dueDateObj,
+          dateFormatted: formatFinancialDate(due.dueDate!),
+          daysUntil,
+          relativeText: daysUntil < 0 ? 'Overdue' : daysUntil === 0 ? 'Due Today' : daysUntil === 1 ? 'Tomorrow' : `In ${daysUntil} days`,
+          isOverdue: daysUntil < 0,
+          linkedBankName: isPayable ? 'Settlement Obligation' : 'Receivable Inflow',
+          bankBalance: 0,
+          isCovered: true,
+          shortfall: 0,
+          safetyStatus: 'SUFFICIENT',
+          safetyLabel: isPayable ? 'Payment Due' : 'To Collect',
+          autoPay: false,
+          route: '/accounts',
+        });
+      }
+    });
+
     // Sort combined timeline chronologically
     return items.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
-  }, [bankAccounts, sips, creditCards]);
+  }, [bankAccounts, sips, creditCards, recurringCommitments, khatabookEntries]);
 
   // Filter items based on selected tab
   const displayedItems = useMemo(() => {
     if (typeFilter === 'sip') return timelineItems.filter((i) => i.type === 'SIP');
     if (typeFilter === 'credit') return timelineItems.filter((i) => i.type === 'CREDIT_CARD');
+    if (typeFilter === 'recurring') return timelineItems.filter((i) => i.type === 'RECURRING');
+    if (typeFilter === 'due') return timelineItems.filter((i) => i.type === 'DUE');
     return timelineItems;
   }, [timelineItems, typeFilter]);
 
@@ -335,6 +418,30 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
           >
             Cards ({timelineItems.filter((i) => i.type === 'CREDIT_CARD').length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('recurring')}
+            className={cn(
+              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
+              typeFilter === 'recurring'
+                ? 'bg-cyan-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            )}
+          >
+            Bills ({timelineItems.filter((i) => i.type === 'RECURRING').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTypeFilter('due')}
+            className={cn(
+              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
+              typeFilter === 'due'
+                ? 'bg-cyan-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            )}
+          >
+            Dues ({timelineItems.filter((i) => i.type === 'DUE').length})
+          </button>
         </div>
       </div>
 
@@ -373,7 +480,7 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
           <p className="text-xs text-slate-500">
             {typeFilter !== 'all'
               ? 'Try switching filters to view other scheduled dues.'
-              : 'All active SIPs and card statements are up to date.'}
+              : 'All active SIPs, card statements, bills, and dues are up to date.'}
           </p>
         </div>
       ) : (
@@ -427,12 +534,24 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
                       <div
                         className={cn(
                           'p-2 rounded-xl border shrink-0',
-                          isSIP
+                          item.type === 'SIP'
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                            : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            : item.type === 'CREDIT_CARD'
+                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            : item.type === 'RECURRING'
+                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                            : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
                         )}
                       >
-                        {isSIP ? <Coins className="w-4 h-4" /> : <CreditCard className="w-4 h-4" />}
+                        {item.type === 'SIP' ? (
+                          <Coins className="w-4 h-4" />
+                        ) : item.type === 'CREDIT_CARD' ? (
+                          <CreditCard className="w-4 h-4" />
+                        ) : item.type === 'RECURRING' ? (
+                          <Calendar className="w-4 h-4" />
+                        ) : (
+                          <BookOpen className="w-4 h-4" />
+                        )}
                       </div>
 
                       <div className="min-w-0">
@@ -443,12 +562,22 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
                           <span
                             className={cn(
                               'text-[9px] px-1.5 py-0.2 rounded font-mono uppercase font-bold shrink-0',
-                              isSIP
+                              item.type === 'SIP'
                                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                                : 'bg-rose-950 text-rose-300 border border-rose-800'
+                                : item.type === 'CREDIT_CARD'
+                                ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                                : item.type === 'RECURRING'
+                                ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                                : 'bg-cyan-950 text-cyan-300 border border-cyan-800'
                             )}
                           >
-                            {isSIP ? 'SIP' : 'Credit Card'}
+                            {item.type === 'SIP'
+                              ? 'SIP'
+                              : item.type === 'CREDIT_CARD'
+                              ? 'Credit Card'
+                              : item.type === 'RECURRING'
+                              ? 'Bill'
+                              : 'Due'}
                           </span>
                         </div>
 

@@ -13,6 +13,7 @@ import {
 } from '../../types';
 import { MarketPriceProvider, RefreshPortfolioOptions } from './types';
 import { defaultMarketPriceProvider } from './marketPriceProvider';
+import { resolveUnlistedSecurity, resolveIndianStockSymbol } from './indianMarketDirectory';
 import { repository } from '../repository';
 
 // Default interval values in milliseconds
@@ -52,17 +53,25 @@ export class MarketPriceService {
     frequency: InvestmentPriceRefreshFrequency = 'twice_daily',
     force: boolean = false
   ): boolean {
-    if (force) return true;
-    if (frequency === 'manual_only') return false;
-
     // Never auto-refresh archived holdings
     if (holding.status === 'archived') return false;
 
-    // Unlisted equities do not have public exchange auto-refreshes
+    // Unlisted equities and IPO applications/holdings do not have public exchange auto-refreshes
     const rawType = (holding.assetType || holding.type || '').toString().toUpperCase();
-    if (rawType === 'UNLISTED_EQUITY' || holding.priceStatus === 'unlisted') {
+    const holdingName = (holding.displayName || holding.name || '').toUpperCase();
+    const holdingSymbol = (holding.symbol || '').toUpperCase();
+    if (
+      rawType === 'UNLISTED_EQUITY' ||
+      rawType === 'IPO' ||
+      holding.priceStatus === 'unlisted' ||
+      resolveUnlistedSecurity(holdingName) ||
+      resolveUnlistedSecurity(holdingSymbol)
+    ) {
       return false;
     }
+
+    if (force) return true;
+    if (frequency === 'manual_only') return false;
 
     const lastUpdated = holding.priceUpdatedAt || holding.updatedAt || holding.lastUpdated;
     if (!lastUpdated) return true;
@@ -101,7 +110,15 @@ export class MarketPriceService {
     frequency: InvestmentPriceRefreshFrequency = 'twice_daily'
   ): InvestmentPriceStatus {
     const rawType = (holding.assetType || holding.type || '').toString().toUpperCase();
-    if (rawType === 'UNLISTED_EQUITY' || holding.priceStatus === 'unlisted') {
+    const holdingName = (holding.displayName || holding.name || '').toUpperCase();
+    const holdingSymbol = (holding.symbol || '').toUpperCase();
+    if (
+      rawType === 'UNLISTED_EQUITY' ||
+      rawType === 'IPO' ||
+      holding.priceStatus === 'unlisted' ||
+      resolveUnlistedSecurity(holdingName) ||
+      resolveUnlistedSecurity(holdingSymbol)
+    ) {
       return 'unlisted';
     }
 
@@ -208,16 +225,25 @@ export class MarketPriceService {
 
       for (const holding of dueHoldings) {
         const rawType = (holding.assetType || holding.type || 'STOCK').toString().toUpperCase();
+        const holdingNameUpper = (holding.displayName || holding.name || '').toUpperCase();
+        const holdingSymUpper = (holding.symbol || '').toUpperCase();
         let key = '';
 
-        if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
+        if (
+          rawType === 'UNLISTED_EQUITY' ||
+          holding.priceStatus === 'unlisted' ||
+          resolveUnlistedSecurity(holdingNameUpper) ||
+          resolveUnlistedSecurity(holdingSymUpper)
+        ) {
+          key = `UNLISTED:${holding.symbol || holding.name}`;
+        } else if (rawType === 'IPO') {
+          key = `IPO:${holding.symbol || holding.name}`;
+        } else if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
           key = `MF:${holding.schemeCode || holding.symbol || holding.name}`;
         } else if (rawType === 'GOLD' || rawType === 'SGB') {
           key = `GOLD:${holding.unit || 'GRAM'}`;
         } else if (rawType === 'ETF') {
           key = `ETF:${holding.symbol || holding.name}`;
-        } else if (rawType === 'UNLISTED_EQUITY') {
-          key = `UNLISTED:${holding.symbol || holding.name}`;
         } else {
           key = `STOCK:${holding.symbol || holding.name}`;
         }
@@ -234,11 +260,44 @@ export class MarketPriceService {
         entries.map(async ([key, matchedHoldings]) => {
           const representative = matchedHoldings[0];
           const rawType = (representative.assetType || representative.type || 'STOCK').toString().toUpperCase();
+          const repNameUpper = (representative.displayName || representative.name || '').toUpperCase();
+          const repSymUpper = (representative.symbol || '').toUpperCase();
 
           try {
             let res: MarketPriceResult;
 
-            if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
+            if (
+              rawType === 'UNLISTED_EQUITY' ||
+              representative.priceStatus === 'unlisted' ||
+              resolveUnlistedSecurity(repNameUpper) ||
+              resolveUnlistedSecurity(repSymUpper)
+            ) {
+              const unlistedItem = resolveUnlistedSecurity(repSymUpper) || resolveUnlistedSecurity(repNameUpper);
+              res = {
+                symbolOrIdentifier: unlistedItem?.symbol || representative.symbol || representative.name,
+                price: 0,
+                currency: 'INR',
+                source: 'MANUAL',
+                timestamp: now,
+                fetchedAt: now,
+                isSuccess: false,
+                isUnlisted: true,
+                instrumentType: 'UNLISTED_EQUITY',
+                providerName: 'Unlisted Equity Registry',
+                errorMessage: `${unlistedItem?.name || representative.name} is an unlisted security. Live exchange quote unavailable.`,
+              };
+            } else if (rawType === 'IPO') {
+              res = {
+                symbolOrIdentifier: representative.symbol || representative.name,
+                price: 0,
+                currency: 'INR',
+                source: 'MANUAL',
+                timestamp: now,
+                fetchedAt: now,
+                isSuccess: false,
+                errorMessage: 'IPO holding awaiting public secondary listing. Secondary market quote unavailable.',
+              };
+            } else if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
               const codeOrName = representative.schemeCode || representative.symbol || representative.name;
               res = await this.provider.getMutualFundNAV(codeOrName, representative.name);
             } else if (rawType === 'GOLD' || rawType === 'SGB') {
@@ -256,6 +315,29 @@ export class MarketPriceService {
               const priceAsOf = res.asOfDate || res.dataAsOf || now;
 
               for (const h of matchedHoldings) {
+                // Strict Security Identity & Safety Validation
+                const validation = this.validateSecurityPriceResult(h, res);
+                if (!validation.isValid) {
+                  // REJECT THE PRICE! Do not save it.
+                  summary.totalFailed++;
+                  await repository.updateInvestment(h.id, {
+                    priceStatus: 'failed',
+                    priceFailureReason: validation.reason,
+                    lastPriceAttemptAt: now,
+                  });
+                  summary.failedHoldings.push({
+                    id: h.id,
+                    name: h.displayName || h.name,
+                    symbol: h.symbol,
+                    schemeCode: h.schemeCode,
+                    assetType: h.assetType || h.type,
+                    reason: validation.reason || 'Security identity validation failed: Price rejected.',
+                    lastKnownPrice: h.currentPrice,
+                    isUnlisted: false,
+                  });
+                  continue;
+                }
+
                 const oldPrice = Number(h.currentPrice || 0);
                 const newPrice = res.price;
 
@@ -361,7 +443,7 @@ export class MarketPriceService {
                 symbol: h.symbol,
                 schemeCode: h.schemeCode,
                 assetType: h.assetType || h.type,
-                reason: err?.message || 'Network error while querying price provider',
+                reason: err?.message || 'Failed to query market provider',
                 lastKnownPrice: h.currentPrice,
                 isUnlisted: false,
               });
@@ -409,6 +491,147 @@ export class MarketPriceService {
     } finally {
       this.isRefreshing = false;
     }
+  }
+
+  /**
+   * Strict Security Identity & Price Safety Validation (Requirement 6)
+   * Verifies symbol identity, exchange source, security name, unlisted protection,
+   * instrument type, and price validity. If mismatched, rejects the price to prevent corruption.
+   */
+  validateSecurityPriceResult(
+    holding: InvestmentHolding,
+    result: MarketPriceResult
+  ): { isValid: boolean; reason?: string } {
+    if (!result.isSuccess) {
+      return { isValid: false, reason: result.errorMessage || 'Price fetch was unsuccessful' };
+    }
+
+    if (result.price <= 0 || isNaN(result.price) || !isFinite(result.price)) {
+      return { isValid: false, reason: 'Invalid or non-positive price received from provider' };
+    }
+
+    const rawHoldingType = (holding.assetType || holding.type || '').toString().toUpperCase();
+    const holdingNameUpper = (holding.displayName || holding.name || '').toUpperCase();
+    const holdingSymUpper = (holding.symbol || '').toUpperCase();
+
+    // 1. Unlisted Equity Protection: Never accept public market quotes (e.g. SBIN for SBI AMC)
+    const isUnlistedHolding =
+      rawHoldingType === 'UNLISTED_EQUITY' ||
+      holding.priceStatus === 'unlisted' ||
+      !!resolveUnlistedSecurity(holdingNameUpper) ||
+      !!resolveUnlistedSecurity(holdingSymUpper);
+
+    if (isUnlistedHolding) {
+      if (
+        result.source === 'NSE' ||
+        result.source === 'BSE' ||
+        (result.symbolOrIdentifier || '').toUpperCase() === 'SBIN'
+      ) {
+        return {
+          isValid: false,
+          reason: 'Security is an unlisted equity. Public exchange quotes (e.g. SBIN) rejected.',
+        };
+      }
+    }
+
+    // 2. IPO Protection: Pre-listing IPO holdings cannot take secondary market quotes
+    if (rawHoldingType === 'IPO') {
+      return {
+        isValid: false,
+        reason: 'IPO holding awaiting public secondary listing. Secondary market quote rejected.',
+      };
+    }
+
+    // 3. SBI Disambiguation: Prevent confusing SBI AMC / SBI Funds Management with SBIN / SBICARD / SBILIFE / AMFI
+    const isSbiAmcHolding =
+      holdingNameUpper.includes('SBI AMC') ||
+      holdingNameUpper.includes('SBI FUNDS MANAGEMENT') ||
+      holdingNameUpper.includes('SBI ASSET MANAGEMENT') ||
+      holdingNameUpper.includes('SBI MUTUAL FUND AMC') ||
+      holdingSymUpper === 'SBIFML' ||
+      holdingSymUpper === 'SBIFM' ||
+      holdingSymUpper === 'SBIAMC' ||
+      holdingSymUpper === 'SBI-AMC' ||
+      holdingSymUpper === 'SBI_AMC' ||
+      holdingSymUpper === 'SBIFMPL' ||
+      resolveUnlistedSecurity(holdingNameUpper)?.symbol === 'SBIFML' ||
+      resolveUnlistedSecurity(holdingSymUpper)?.symbol === 'SBIFML';
+
+    if (isSbiAmcHolding) {
+      const resSym = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').toUpperCase();
+      if (
+        resSym === 'SBIN' ||
+        resSym === 'SBICARD' ||
+        resSym === 'SBILIFE' ||
+        resSym.startsWith('SETF') ||
+        result.source === 'AMFI' ||
+        result.source === 'NSE' ||
+        result.source === 'BSE'
+      ) {
+        return {
+          isValid: false,
+          reason: `Security mismatch: holding is SBI Funds Management Limited (Pre-IPO Equity), but provider returned public quote for ${resSym || result.source}. Rejected to prevent incorrect pricing.`,
+        };
+      }
+    }
+
+    // 4. Exact SBI Entity Matching
+    if (holdingSymUpper === 'SBICARD' || holdingNameUpper.includes('SBI CARD')) {
+      const resSym = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').toUpperCase();
+      if (resSym !== 'SBICARD') {
+        return { isValid: false, reason: `Expected SBICARD quote, received ${resSym}. Rejected.` };
+      }
+    }
+
+    if (holdingSymUpper === 'SBILIFE' || holdingNameUpper.includes('SBI LIFE')) {
+      const resSym = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').toUpperCase();
+      if (resSym !== 'SBILIFE') {
+        return { isValid: false, reason: `Expected SBILIFE quote, received ${resSym}. Rejected.` };
+      }
+    }
+
+    if (holdingSymUpper === 'SBIN' || holdingNameUpper === 'STATE BANK OF INDIA') {
+      const resSym = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').toUpperCase();
+      if (resSym !== 'SBIN') {
+        return { isValid: false, reason: `Expected SBIN quote, received ${resSym}. Rejected.` };
+      }
+    }
+
+    // 5. Instrument Type Matching
+    if (rawHoldingType === 'MUTUAL_FUND') {
+      if (result.source !== 'AMFI' && result.instrumentType !== 'MUTUAL_FUND') {
+        return {
+          isValid: false,
+          reason: 'Holding is a Mutual Fund, but non-AMFI quote was returned. Rejected.',
+        };
+      }
+    } else if (rawHoldingType === 'STOCK' || rawHoldingType === 'ETF') {
+      if (result.source === 'AMFI' || result.instrumentType === 'MUTUAL_FUND') {
+        return {
+          isValid: false,
+          reason: 'Holding is a Stock/ETF, but Mutual Fund NAV was returned. Rejected.',
+        };
+      }
+    }
+
+    // 6. Symbol Identity match for Stocks & ETFs
+    if (rawHoldingType === 'STOCK' || rawHoldingType === 'ETF') {
+      const holdingTicker = holdingSymUpper.replace(/\.NS$|\.BO$/, '').trim();
+      const resTicker = (result.symbolOrIdentifier || '').replace(/\.NS$|\.BO$/, '').trim().toUpperCase();
+
+      if (holdingTicker && resTicker && holdingTicker !== resTicker) {
+        // Also check if holding name resolved to a directory stock with that ticker
+        const resolved = resolveIndianStockSymbol(holdingNameUpper);
+        if (!resolved || resolved.symbol.toUpperCase() !== resTicker) {
+          return {
+            isValid: false,
+            reason: `Returned ticker ${resTicker} does not match holding symbol ${holdingTicker}. Rejected.`,
+          };
+        }
+      }
+    }
+
+    return { isValid: true };
   }
 }
 

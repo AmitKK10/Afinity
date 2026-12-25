@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, ArrowRight, Building2, Lock, ShieldCheck } from 'lucide-react';
+import { Layers, ArrowRight, Building2, Lock, ShieldCheck, CheckCircle2, RotateCcw } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { SelectField } from '../ui/SelectionSheet';
 import { IPOApplication } from '../../types';
 import { formatRupee } from '../../utils/formatters';
+import { useFinancialData } from '../../context/FinancialDataContext';
 
 interface AddIPOModalProps {
   isOpen: boolean;
@@ -20,17 +21,25 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
   initialData,
   onSuccess,
 }) => {
+  const { bankAccounts } = useFinancialData();
+  const activeBankAccounts = bankAccounts.filter((b) => b.status === 'active');
+
   const [companyName, setCompanyName] = useState('');
   const [symbol, setSymbol] = useState('');
   const [lotsApplied, setLotsApplied] = useState('1');
   const [sharesPerLot, setSharesPerLot] = useState('14');
   const [bidPrice, setBidPrice] = useState('1050');
+  const [bankAccountId, setBankAccountId] = useState('');
   const [bankUsed, setBankUsed] = useState('HDFC Bank');
   const [applicationDate, setApplicationDate] = useState(new Date().toISOString().slice(0, 10));
   const [allotmentDate, setAllotmentDate] = useState('');
   const [listingDate, setListingDate] = useState('');
-  const [ipoStatus, setIpoStatus] = useState<'applied' | 'allotted' | 'refunded' | 'cancelled'>('applied');
+  const [ipoStatus, setIpoStatus] = useState<'applied' | 'allotted' | 'listed' | 'refunded' | 'cancelled'>('applied');
   const [applicationNumber, setApplicationNumber] = useState('');
+
+  // Allotment specific controls
+  const [allottedLots, setAllottedLots] = useState('1');
+  const [allottedPrice, setAllottedPrice] = useState('1050');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +48,26 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
     if (initialData) {
       setCompanyName(initialData.companyName || initialData.name || '');
       setSymbol(initialData.symbol || '');
-      setLotsApplied((initialData.lotsApplied || 1).toString());
-      setSharesPerLot((initialData.sharesPerLot || 14).toString());
-      setBidPrice((initialData.bidPrice || 1000).toString());
-      setBankUsed(initialData.bankUsed || 'HDFC Bank');
+      const lots = (initialData.lotsApplied || 1).toString();
+      const perLot = (initialData.sharesPerLot || 14).toString();
+      const bPrice = (initialData.bidPrice || 1000).toString();
+      setLotsApplied(lots);
+      setSharesPerLot(perLot);
+      setBidPrice(bPrice);
+      setAllottedLots((initialData.allottedLots || initialData.lotsApplied || 1).toString());
+      setAllottedPrice((initialData.allottedPrice || initialData.bidPrice || 1000).toString());
+
+      const matchedBank = initialData.bankAccountId
+        ? activeBankAccounts.find((b) => b.id === initialData.bankAccountId)
+        : activeBankAccounts.find(
+            (b) =>
+              (b.displayName && initialData.bankUsed?.toLowerCase().includes(b.displayName.toLowerCase())) ||
+              (b.name && initialData.bankUsed?.toLowerCase().includes(b.name.toLowerCase())) ||
+              (b.institutionName && initialData.bankUsed?.toLowerCase().includes(b.institutionName.toLowerCase()))
+          );
+
+      setBankAccountId(matchedBank?.id || initialData.bankAccountId || activeBankAccounts[0]?.id || '');
+      setBankUsed(matchedBank?.displayName || matchedBank?.name || initialData.bankUsed || 'HDFC Bank');
       setApplicationDate(initialData.applicationDate || new Date().toISOString().slice(0, 10));
       setAllotmentDate(initialData.allotmentDate || '');
       setListingDate(initialData.listingDate || '');
@@ -55,7 +80,11 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
       setLotsApplied('1');
       setSharesPerLot('14');
       setBidPrice('1050');
-      setBankUsed('HDFC Bank');
+      setAllottedLots('1');
+      setAllottedPrice('1050');
+      const defaultBank = activeBankAccounts[0];
+      setBankAccountId(defaultBank?.id || '');
+      setBankUsed(defaultBank ? defaultBank.displayName || defaultBank.name || 'HDFC Bank' : 'HDFC Bank');
       setApplicationDate(new Date().toISOString().slice(0, 10));
       setAllotmentDate('');
       setListingDate('');
@@ -71,6 +100,29 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
   const totalShares = parsedLots * parsedSharesPerLot;
   const blockedAmount = Math.round(totalShares * parsedBidPrice * 100) / 100;
 
+  const parsedAllottedLots = parseInt(allottedLots, 10) || 0;
+  const parsedAllottedPrice = parseFloat(allottedPrice) || parsedBidPrice;
+  const totalAllottedShares = parsedAllottedLots * parsedSharesPerLot;
+  const allottedAmount = Math.round(totalAllottedShares * parsedAllottedPrice * 100) / 100;
+  const refundAmountOnAllotment = Math.max(0, Math.round((blockedAmount - allottedAmount) * 100) / 100);
+
+  const selectedBank = activeBankAccounts.find((b) => b.id === bankAccountId) || activeBankAccounts[0];
+
+  const bankOptions =
+    activeBankAccounts.length > 0
+      ? activeBankAccounts.map((b) => ({
+          value: b.id,
+          label: `${b.displayName || b.name} (${formatRupee(b.balance)} avail)`,
+          sublabel: `${b.institutionName || b.bankName || 'Bank'}${b.last4 ? ` •••• ${b.last4}` : ''}`,
+          badge: (b.institutionName || b.bankName || 'Bank').slice(0, 4).toUpperCase(),
+          badgeColor: 'blue' as const,
+        }))
+      : [
+          { value: 'default_hdfc', label: 'HDFC Bank (₹50,000 avail)', badge: 'HDFC', badgeColor: 'blue' as const },
+          { value: 'default_sbi', label: 'State Bank of India (₹35,000 avail)', badge: 'SBI', badgeColor: 'blue' as const },
+          { value: 'default_icici', label: 'ICICI Bank (₹25,000 avail)', badge: 'ICICI', badgeColor: 'amber' as const },
+        ];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyName.trim()) {
@@ -85,6 +137,9 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
     setIsSubmitting(true);
     setError(null);
     try {
+      const isAllotted = ipoStatus === 'allotted' || ipoStatus === 'listed';
+      const isRefunded = ipoStatus === 'refunded' || ipoStatus === 'cancelled';
+
       await onSave({
         companyName: companyName.trim(),
         name: companyName.trim(),
@@ -93,15 +148,21 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
         sharesPerLot: parsedSharesPerLot,
         bidPrice: parsedBidPrice,
         applicationAmount: blockedAmount,
-        blockedAmount,
-        bankUsed,
+        blockedAmount: isAllotted || isRefunded ? 0 : blockedAmount,
+        bankAccountId: selectedBank?.id || bankAccountId || undefined,
+        bankUsed: selectedBank ? selectedBank.displayName || selectedBank.name || selectedBank.bankName || bankUsed : bankUsed,
+        allottedLots: isAllotted ? parsedAllottedLots : undefined,
+        allottedQuantity: isAllotted ? totalAllottedShares : undefined,
+        allottedPrice: isAllotted ? parsedAllottedPrice : undefined,
+        allottedAmount: isAllotted ? allottedAmount : undefined,
+        refundAmount: isAllotted ? refundAmountOnAllotment : isRefunded ? blockedAmount : undefined,
         applicationDate,
         allotmentDate: allotmentDate || undefined,
         listingDate: listingDate || undefined,
         ipoStatus,
         status: 'active',
         applicationNumber: applicationNumber.trim() || undefined,
-        notes: `ASBA bid via ${bankUsed}`,
+        notes: `ASBA bid via ${selectedBank ? selectedBank.displayName || selectedBank.name : bankUsed}`,
       });
 
       onSuccess?.(`✓ Recorded IPO application: ${companyName}`);
@@ -161,7 +222,12 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
               min="1"
               required
               value={lotsApplied}
-              onChange={(e) => setLotsApplied(e.target.value)}
+              onChange={(e) => {
+                setLotsApplied(e.target.value);
+                if (ipoStatus !== 'allotted') {
+                  setAllottedLots(e.target.value);
+                }
+              }}
               className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
           </div>
@@ -186,7 +252,12 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
               min="1"
               required
               value={bidPrice}
-              onChange={(e) => setBidPrice(e.target.value)}
+              onChange={(e) => {
+                setBidPrice(e.target.value);
+                if (ipoStatus !== 'allotted') {
+                  setAllottedPrice(e.target.value);
+                }
+              }}
               className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
             />
           </div>
@@ -202,24 +273,25 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
           </div>
           <div className="text-right text-[11px] text-slate-400">
             <span>{totalShares} total shares</span>
-            <span className="block text-slate-300 font-semibold">Held via {bankUsed}</span>
+            <span className="block text-slate-300 font-semibold">
+              Held via {selectedBank ? selectedBank.displayName || selectedBank.name : bankUsed}
+            </span>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <SelectField
-              label="Bank Used for ASBA"
-              value={bankUsed}
-              onChange={(val) => setBankUsed(val)}
-              options={[
-                { value: 'HDFC Bank', label: 'HDFC Bank', badge: 'HDFC', badgeColor: 'blue' },
-                { value: 'ICICI Bank', label: 'ICICI Bank', badge: 'ICICI', badgeColor: 'amber' },
-                { value: 'State Bank of India', label: 'State Bank of India', badge: 'SBI', badgeColor: 'blue' },
-                { value: 'Axis Bank', label: 'Axis Bank', badge: 'Axis', badgeColor: 'purple' },
-                { value: 'Kotak Mahindra', label: 'Kotak Mahindra Bank', badge: 'Kotak', badgeColor: 'rose' },
-                { value: 'Other Bank', label: 'Other Bank' },
-              ]}
+              label="Bank Account for ASBA Blocking *"
+              value={bankAccountId || bankOptions[0]?.value}
+              onChange={(val) => {
+                setBankAccountId(val);
+                const b = activeBankAccounts.find((acc) => acc.id === val);
+                if (b) {
+                  setBankUsed(b.displayName || b.name || b.bankName || 'Bank');
+                }
+              }}
+              options={bankOptions}
               triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
             />
           </div>
@@ -231,14 +303,76 @@ export const AddIPOModal: React.FC<AddIPOModalProps> = ({
               onChange={(val) => setIpoStatus(val as any)}
               options={[
                 { value: 'applied', label: 'Applied (Funds Blocked)', sublabel: 'ASBA blocked in bank', badge: 'Applied', badgeColor: 'amber' },
-                { value: 'allotted', label: 'Allotted (Shares Received)', sublabel: 'Credited to demat', badge: 'Allotted', badgeColor: 'emerald' },
-                { value: 'refunded', label: 'Refunded / Unblocked', sublabel: 'Amount released', badge: 'Refunded', badgeColor: 'slate' },
-                { value: 'cancelled', label: 'Cancelled', sublabel: 'Application revoked', badge: 'Cancelled', badgeColor: 'rose' },
+                { value: 'allotted', label: 'Allotted (Shares Received)', sublabel: 'Convert to stock holding', badge: 'Allotted', badgeColor: 'emerald' },
+                { value: 'listed', label: 'Listed (Traded on Exchange)', sublabel: 'Secondary trading active', badge: 'Listed', badgeColor: 'blue' },
+                { value: 'refunded', label: 'Refunded / Not Allotted', sublabel: 'Amount released to bank', badge: 'Refunded', badgeColor: 'slate' },
+                { value: 'cancelled', label: 'Cancelled', sublabel: 'Funds unblocked in bank', badge: 'Cancelled', badgeColor: 'rose' },
               ]}
               triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
             />
           </div>
         </div>
+
+        {/* Allotment specific inputs & breakdown */}
+        {ipoStatus === 'allotted' && (
+          <div className="p-3 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 space-y-2.5">
+            <div className="flex items-center gap-1.5 text-emerald-300 font-bold text-xs">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>Allotment Details & Bank Fund Release</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Allotted Lots</label>
+                <input
+                  type="number"
+                  min="1"
+                  max={parsedLots}
+                  value={allottedLots}
+                  onChange={(e) => setAllottedLots(e.target.value)}
+                  className="w-full p-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-300 font-semibold block mb-1">Allotment Price (₹)</label>
+                <input
+                  type="number"
+                  step="any"
+                  min="1"
+                  value={allottedPrice}
+                  onChange={(e) => setAllottedPrice(e.target.value)}
+                  className="w-full p-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-emerald-900/60 text-[11px]">
+              <div>
+                <span className="text-slate-400 block">Stock Investment</span>
+                <span className="text-emerald-300 font-bold font-mono">
+                  {formatRupee(allottedAmount)} ({totalAllottedShares} shares)
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block">Released back to Bank</span>
+                <span className="text-cyan-300 font-bold font-mono">
+                  {formatRupee(refundAmountOnAllotment)}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Refund / Not Allotted Notice */}
+        {(ipoStatus === 'refunded' || ipoStatus === 'cancelled') && (
+          <div className="p-3 rounded-2xl bg-slate-900/80 border border-slate-700/60 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 text-slate-300">
+              <RotateCcw className="w-4 h-4 text-cyan-400" />
+              <span>Full {formatRupee(blockedAmount)} released back to bank available balance</span>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <div>

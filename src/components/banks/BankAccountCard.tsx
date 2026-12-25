@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   ChevronRight,
   Sliders,
+  Lock,
 } from 'lucide-react';
 import { BankAccount } from '../../types';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
@@ -24,6 +25,7 @@ import { formatRupee } from '../../utils/formatters';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
 import { getBankBrandTheme } from '../../utils/bankThemes';
 import { getBankAccountAverageBalanceStatus } from '../../services/calculations';
+import { useFinancialData } from '../../context/FinancialDataContext';
 
 interface BankAccountCardProps {
   account: BankAccount;
@@ -46,10 +48,39 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
   onEditAccount,
   onViewDetails,
 }) => {
+  const { ipoApplications } = useFinancialData();
   const [showMenu, setShowMenu] = useState(false);
   const isOverdrawn = Number(account.balance) < 0;
   const isArchived = account.status === 'archived';
   const brandTheme = getBankBrandTheme(account.institutionName || account.bankName || account.displayName || account.name);
+
+  // Compute active blocked IPOs on this bank account
+  const blockedIPOs = (ipoApplications || []).filter((ipo) => {
+    const status = (ipo.ipoStatus || 'applied').toLowerCase();
+    const isPending = status === 'applied' || status === 'blocked';
+    if (!isPending) return false;
+    if (ipo.bankAccountId && ipo.bankAccountId === account.id) return true;
+    if (!ipo.bankAccountId && ipo.bankUsed) {
+      const bUsed = ipo.bankUsed.toLowerCase();
+      const accName = (account.displayName || account.name || '').toLowerCase();
+      const instName = (account.institutionName || account.bankName || '').toLowerCase();
+      return bUsed.includes(accName) || bUsed.includes(instName) || instName.includes(bUsed);
+    }
+    return false;
+  });
+
+  const ipoBlockedAmount = blockedIPOs.reduce((sum, ipo) => {
+    const lots = Number(ipo.lotsApplied || 1);
+    const perLot = Number(ipo.sharesPerLot || 1);
+    const price = Number(ipo.bidPrice || 0);
+    const amt =
+      ipo.blockedAmount !== undefined && ipo.blockedAmount > 0
+        ? Number(ipo.blockedAmount)
+        : ipo.applicationAmount !== undefined && ipo.applicationAmount > 0
+        ? Number(ipo.applicationAmount)
+        : lots * perLot * price;
+    return sum + amt;
+  }, 0);
 
   // Compute average balance compliance
   const avgStatus = getBankAccountAverageBalanceStatus(account);
@@ -346,6 +377,19 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* IPO Blocked / ASBA Badge */}
+      {ipoBlockedAmount > 0 && (
+        <div className="mt-2.5 p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-500/30 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1.5 text-cyan-300 font-semibold">
+            <Lock className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span>IPO BLOCKED / ASBA: ₹{formatRupee(ipoBlockedAmount)}</span>
+          </div>
+          <span className="text-[11px] text-slate-400 font-medium">
+            Total: ₹{formatRupee(Number(account.balance || 0) + ipoBlockedAmount)}
+          </span>
+        </div>
+      )}
 
       {/* Footer Info: IFSC, Debit Card & Notes */}
       <div className="mt-3 pt-2.5 border-t border-slate-800/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">

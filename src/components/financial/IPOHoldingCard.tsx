@@ -25,6 +25,7 @@ interface IPOHoldingCardProps {
   onArchive: (id: string) => void;
   onRestore?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onConvertToHolding?: (ipo: IPOApplication) => void;
   isArchived?: boolean;
 }
 
@@ -34,17 +35,21 @@ export const IPOHoldingCard: React.FC<IPOHoldingCardProps> = ({
   onArchive,
   onRestore,
   onDelete,
+  onConvertToHolding,
   isArchived = false,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
 
   const status = (ipo.ipoStatus || 'applied').toLowerCase();
   const isAllotted = status === 'allotted';
-  const isRefunded = status === 'refunded';
+  const isListed = status === 'listed';
+  const isRefunded = status === 'refunded' || status === 'not_allotted';
   const isCancelled = status === 'cancelled';
   const isBlocked = status === 'applied' || status === 'blocked';
 
-  const statusBadgeVariant = isAllotted
+  const statusBadgeVariant = isListed
+    ? 'blue'
+    : isAllotted
     ? 'emerald'
     : isRefunded
     ? 'slate'
@@ -52,7 +57,9 @@ export const IPOHoldingCard: React.FC<IPOHoldingCardProps> = ({
     ? 'rose'
     : 'cyan';
 
-  const statusLabel = isAllotted
+  const statusLabel = isListed
+    ? 'Listed on Exchange'
+    : isAllotted
     ? 'Allotted'
     : isRefunded
     ? 'Refunded'
@@ -136,6 +143,47 @@ export const IPOHoldingCard: React.FC<IPOHoldingCardProps> = ({
                   <span>Edit Application</span>
                 </button>
 
+                {isBlocked && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onEdit({ ...ipo, ipoStatus: 'allotted' });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-emerald-400 hover:bg-emerald-950/60 transition-colors cursor-pointer text-left font-semibold"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Record Allotment</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onEdit({ ...ipo, ipoStatus: 'refunded' });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-cyan-400 hover:bg-cyan-950/60 transition-colors cursor-pointer text-left font-semibold"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Mark Not Allotted / Refund</span>
+                    </button>
+                  </>
+                )}
+
+                {(isAllotted || isListed) && onConvertToHolding && !(ipo as any).convertedHoldingId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onConvertToHolding(ipo);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-emerald-400 hover:bg-emerald-950/60 transition-colors cursor-pointer text-left font-bold"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>Convert to Stock Holding</span>
+                  </button>
+                )}
+
                 <div className="border-t border-slate-800 my-1" />
 
                 {isArchived ? (
@@ -198,11 +246,33 @@ export const IPOHoldingCard: React.FC<IPOHoldingCardProps> = ({
         </div>
 
         <div className="text-right flex flex-col justify-center items-end">
+          {isListed && (
+            <div className="flex items-center gap-1 text-blue-400 text-xs font-bold">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Trading on Exchange</span>
+            </div>
+          )}
           {isAllotted && (
             <div className="flex items-center gap-1 text-emerald-400 text-xs font-bold">
               <CheckCircle2 className="w-4 h-4" />
               <span>Shares Allotted</span>
             </div>
+          )}
+          {(isAllotted || isListed) && (ipo as any).convertedHoldingId && (
+            <span className="text-[10px] text-emerald-300 font-semibold flex items-center gap-1 mt-0.5">
+              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+              <span>Demat Stock Added</span>
+            </span>
+          )}
+          {(isAllotted || isListed) && onConvertToHolding && !(ipo as any).convertedHoldingId && (
+            <button
+              type="button"
+              onClick={() => onConvertToHolding(ipo)}
+              className="mt-1 px-2 py-0.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-600/50 text-emerald-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+            >
+              <span>Convert to Stock</span>
+              <ArrowRight className="w-2.5 h-2.5" />
+            </button>
           )}
           {isRefunded && (
             <div className="flex items-center gap-1 text-slate-300 text-xs font-semibold">

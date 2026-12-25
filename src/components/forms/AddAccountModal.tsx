@@ -89,6 +89,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           bankName: institutionName.trim() || 'Bank',
           accountNumberMasked: accountNumber ? `FD •••• ${accountNumber.slice(-4)}` : 'FD •••• 0000',
           balance: parsedBalance,
+          principal: parsedBalance,
           interestRate: rate,
           maturityDate: fdMaturityDate,
           maturityAmount: matAmount,

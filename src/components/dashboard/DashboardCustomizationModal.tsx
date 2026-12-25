@@ -25,6 +25,9 @@ import {
   Shield,
   AlertTriangle,
   Calendar,
+  Wallet,
+  Target,
+  Clock,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Badge } from '../ui/Badge';
@@ -46,6 +49,12 @@ interface DashboardCustomizationModalProps {
 }
 
 const CARD_ICONS: Record<DashboardCardId, React.ElementType> = {
+  daily_money_overview: Sparkles,
+  liquidity_snapshot: Wallet,
+  monthly_cashflow: TrendingUp,
+  budget_health: PieChart,
+  financial_goals: Target,
+  recent_activity: Clock,
   quick_financial_snapshot: Shield,
   financial_health_summary: Activity,
   action_required: AlertTriangle,

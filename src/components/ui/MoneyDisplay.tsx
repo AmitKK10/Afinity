@@ -6,6 +6,7 @@ interface MoneyDisplayProps {
   amount: number | null | undefined;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'hero';
   sentimentColor?: boolean;
+  sentiment?: 'positive' | 'negative' | 'neutral' | string;
   colorOverride?: 'emerald' | 'coral' | 'blue' | 'gold' | 'white' | 'slate';
   showSign?: boolean;
   compact?: boolean;

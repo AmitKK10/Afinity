@@ -15,6 +15,7 @@ import {
   CreditCard,
   Banknote,
   MinusCircle,
+  Users,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { Badge } from '../ui/Badge';
@@ -147,6 +148,9 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
     }
   }
 
+  const isOverpaid = parsedSettlementAmount > remaining;
+  const isZeroOrNegative = parsedSettlementAmount <= 0;
+
   // Check payable balance sufficiency
   const isInsufficientFunds =
     !isReceivable &&
@@ -157,8 +161,16 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
     ? selectedAccountBalance + parsedSettlementAmount
     : selectedAccountBalance - parsedSettlementAmount;
 
+  const isFormInvalid =
+    isSubmitting ||
+    isInsufficientFunds ||
+    isOverpaid ||
+    isZeroOrNegative ||
+    (sourceType !== 'none' && !selectedAccountId);
+
   const handleSettleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMessage(null);
 
     if (parsedSettlementAmount <= 0) {
@@ -168,7 +180,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
 
     if (parsedSettlementAmount > remaining) {
       setErrorMessage(
-        `Settlement amount cannot exceed remaining balance of ${formatRupee(remaining)}`
+        `Settlement cannot exceed outstanding ₹${formatRupee(remaining, { includeSymbol: false })}`
       );
       return;
     }
@@ -228,6 +240,20 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
           </div>
         )}
 
+        {/* Smart Split Context Banner if linked */}
+        {(entry.isSmartSplit || entry.cashflowTransactionId) && (
+          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-800/60 text-amber-200 flex items-start gap-2.5">
+            <Users className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-bold text-amber-300 block">Smart Split Linked Receivable</span>
+              <p className="text-[11px] text-slate-300">
+                Settling this will deposit funds into your chosen account and clear {entry.personName}&apos;s share.
+                The original expense in Cashflow remains intact.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* 1. Transaction Card Preview */}
         <div
           className={`p-3.5 rounded-2xl border ${
@@ -245,14 +271,26 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
               >
                 {isReceivable ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
               </div>
-              <span className="font-bold text-white text-sm">{entry.personName}</span>
+              <div>
+                <span className="text-[10px] text-slate-400 block font-heading uppercase tracking-wider">
+                  Person
+                </span>
+                <span className="font-bold text-white text-sm">{entry.personName}</span>
+              </div>
             </div>
-            <Badge variant={isReceivable ? 'cyan' : 'rose'} size="sm">
-              {isReceivable ? 'Receivable' : 'Payable'}
-            </Badge>
+            <div className="flex items-center gap-1.5">
+              {(entry.isSmartSplit || entry.cashflowTransactionId) && (
+                <Badge variant="amber" size="sm">
+                  Smart Split
+                </Badge>
+              )}
+              <Badge variant={isReceivable ? 'cyan' : 'rose'} size="sm">
+                {isReceivable ? 'Receivable' : 'Payable'}
+              </Badge>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-800/60 text-center">
+          <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-800/60 text-center">
             <div>
               <span className="text-[10px] text-slate-400 block">Original</span>
               <span className="font-bold text-slate-200 font-mono">{formatRupee(original)}</span>
@@ -262,7 +300,7 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
               <span className="font-bold text-emerald-400 font-mono">{formatRupee(paid)}</span>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 block">Remaining Due</span>
+              <span className="text-[10px] text-slate-400 block">Outstanding</span>
               <span
                 className={`font-black font-mono ${
                   isReceivable ? 'text-cyan-400' : 'text-rose-400'
@@ -289,14 +327,14 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
               >
                 Full ({formatRupee(remaining)})
               </button>
-              {remaining > 1000 && (
+              {remaining > 50 && (
                 <button
                   type="button"
                   id="settle-quick-half-btn"
-                  onClick={() => setSettlementAmount((remaining / 2).toString())}
+                  onClick={() => setSettlementAmount((Math.round((remaining / 2) * 100) / 100).toString())}
                   className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold transition-all cursor-pointer"
                 >
-                  Half ({formatRupee(remaining / 2)})
+                  Half ({formatRupee(Math.round((remaining / 2) * 100) / 100)})
                 </button>
               )}
             </div>
@@ -309,22 +347,34 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
             <input
               type="number"
               required
-              min="1"
+              min="0.01"
               max={remaining}
               step="any"
               id="khatabook-settle-amount-input"
               value={settlementAmount}
               onChange={(e) => setSettlementAmount(e.target.value)}
               placeholder={`Enter amount up to ₹${remaining}`}
-              className="w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-sm font-bold focus:outline-none focus:border-cyan-500"
+              className={`w-full pl-8 pr-3 py-2.5 rounded-xl bg-slate-900 border text-white font-mono text-sm font-bold focus:outline-none transition-all ${
+                isOverpaid
+                  ? 'border-rose-500 focus:border-rose-500 focus:ring-1 focus:ring-rose-500/50'
+                  : 'border-slate-700 focus:border-cyan-500'
+              }`}
             />
           </div>
+
+          {/* Overpayment warning */}
+          {isOverpaid && (
+            <div className="flex items-center gap-1.5 text-rose-400 text-xs font-semibold pt-0.5">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Settlement cannot exceed outstanding ₹{formatRupee(remaining, { includeSymbol: false })}</span>
+            </div>
+          )}
         </div>
 
         {/* 3. Source / Destination Account Selector */}
         <div className="space-y-2">
           <label className="text-slate-300 font-semibold block">
-            {isReceivable ? 'Deposit Money Into' : 'Pay Money From'}
+            {isReceivable ? 'Receive Into *' : 'Pay Money From *'}
           </label>
 
           {/* Source Type Pills */}
@@ -486,10 +536,32 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
               )}
             </div>
 
+            {/* Net Worth Impact Preview */}
+            <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-400 font-medium">Net Worth Impact:</span>
+                <span className="text-emerald-400 font-mono font-bold">
+                  ₹0 Change (Neutral Asset Transfer)
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 mt-0.5">
+                {isReceivable
+                  ? `₹${formatRupee(parsedSettlementAmount)} transfers from Receivable Asset into ${selectedAccountName || 'selected account'}. No artificial income is created.`
+                  : `₹${formatRupee(parsedSettlementAmount)} transfers from ${selectedAccountName || 'selected account'} to clear Payable Liability. No artificial expense is created.`}
+              </p>
+            </div>
+
             {isFullSettlement && (
               <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-400 bg-emerald-950/40 p-1.5 rounded-lg border border-emerald-800/40">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>This transaction will be marked FULLY SETTLED.</span>
+              </div>
+            )}
+
+            {!isFullSettlement && parsedSettlementAmount > 0 && (
+              <div className="flex items-center gap-1 text-[11px] font-bold text-blue-400 bg-blue-950/40 p-1.5 rounded-lg border border-blue-800/40">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>PARTIALLY SETTLED: ₹{formatRupee(remainingAfterSettlement)} will remain outstanding.</span>
               </div>
             )}
           </div>
@@ -544,10 +616,10 @@ export const KhatabookSettlementModal: React.FC<KhatabookSettlementModalProps> =
         <button
           type="submit"
           id="khatabook-confirm-settle-btn"
-          disabled={isSubmitting || isInsufficientFunds}
+          disabled={isFormInvalid}
           className={`w-full py-3 px-4 rounded-xl font-bold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer font-heading mt-2 active:scale-98 transition-all ${
-            isInsufficientFunds
-              ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
+            isFormInvalid
+              ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'
               : isReceivable
               ? 'bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white shadow-cyan-900/30'
               : 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white shadow-rose-900/30'

@@ -62,10 +62,8 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
     setErrorMessage(null);
 
     try {
-      await updateCreditCardOutstanding(card.id, parsedNew, {
-        reason,
-        notes: notes.trim() || undefined,
-      });
+      const combinedReason = notes.trim() ? `${reason} - ${notes.trim()}` : reason;
+      await updateCreditCardOutstanding(card.id, parsedNew, combinedReason);
 
       onSuccess?.(`✓ Updated outstanding for ${card.displayName || card.cardName}: ₹${parsedNew}`);
       onClose();

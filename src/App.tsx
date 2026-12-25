@@ -23,11 +23,17 @@ import { InvestmentsPage } from './pages/Investments/InvestmentsPage';
 import { CreditPage } from './pages/Credit/CreditPage';
 import { AnalysisPage } from './pages/Analysis/AnalysisPage';
 import { WidgetsPage } from './pages/Widgets/WidgetsPage';
+import { CategoriesPage } from './pages/Categories/CategoriesPage';
+import { CashflowPage } from './pages/Cashflow/CashflowPage';
+import { FinancialHealthPage } from './pages/Health/FinancialHealthPage';
+import { DataIntegrityPage } from './pages/Integrity/DataIntegrityPage';
 import { AndroidWidgetModal } from './components/widgets/AndroidWidgetModal';
+import { CategoryManagementModal } from './components/categories/CategoryManagementModal';
 import { FinancialDataProvider, useFinancialData } from './context/FinancialDataContext';
 import { SecurityProvider } from './context/SecurityContext';
 import { PasscodeLockScreen } from './components/security/PasscodeLockScreen';
 import { PwaInstallBanner } from './components/pwa/PwaInstallBanner';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
 import {
   CheckCircle2,
@@ -101,6 +107,15 @@ function LayoutWrapper() {
       case '/widgets':
       case '/android-widgets':
         return { title: 'Android Home Screen Widgets', subtitle: 'Live native widget companion & deep-link hub' };
+      case '/categories':
+      case '/money-categories':
+        return { title: 'Cashflow Categories', subtitle: 'Manage income & expense categories for Cashflow' };
+      case '/cashflow':
+        return { title: 'CASHFLOW', subtitle: 'Track your income, expenses & money movement' };
+      case '/cashflow/upcoming':
+        return { title: 'Upcoming & Recurring Commitments', subtitle: 'Scheduled events, recurring commitments & expected cash movements' };
+      case '/cashflow/analytics':
+        return { title: 'Cashflow Analytics & Audit Trail', subtitle: 'Spending trends, category breakdown & transaction auditability' };
       default:
         return { title: 'Afinity Command Center', subtitle: 'Personal financial vault' };
     }
@@ -151,8 +166,9 @@ function LayoutWrapper() {
 
           {/* Page View Container */}
           <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-            <Routes>
-              {/* Home & Executive Dashboard */}
+            <ErrorBoundary>
+              <Routes>
+                {/* Home & Executive Dashboard */}
               <Route
                 path="/"
                 element={<HomePage onQuickUpdateClick={() => setIsQuickUpdateOpen(true)} />}
@@ -237,12 +253,47 @@ function LayoutWrapper() {
               <Route path="/widgets" element={<WidgetsPage />} />
               <Route path="/android-widgets" element={<WidgetsPage />} />
 
+              {/* Money Manager Category Foundation */}
+              <Route
+                path="/categories"
+                element={<CategoriesPage onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/money-categories"
+                element={<CategoriesPage onToast={(msg) => showToast(msg)} />}
+              />
+
+              {/* Dedicated Cashflow Section (Task 2 & 10) */}
+              <Route
+                path="/cashflow"
+                element={<CashflowPage onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/cashflow/upcoming"
+                element={<CashflowPage initialTab="upcoming" onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/cashflow/analytics"
+                element={<CashflowPage initialTab="analytics" onToast={(msg) => showToast(msg)} />}
+              />
+
+              {/* Financial Health & Smart Insights (Task 16) */}
+              <Route path="/health" element={<FinancialHealthPage />} />
+              <Route path="/financial-health" element={<FinancialHealthPage />} />
+              <Route path="/insights" element={<FinancialHealthPage />} />
+
+              {/* Financial Data Integrity & Reconciliation (Task 17) */}
+              <Route path="/integrity" element={<DataIntegrityPage />} />
+              <Route path="/data-integrity" element={<DataIntegrityPage />} />
+              <Route path="/reconciliation" element={<DataIntegrityPage />} />
+
               {/* Fallback to prevent black-screen on unknown routes */}
               <Route
                 path="*"
                 element={<HomePage onQuickUpdateClick={() => setIsQuickUpdateOpen(true)} />}
               />
             </Routes>
+            </ErrorBoundary>
           </main>
         </div>
 
@@ -280,6 +331,10 @@ function LayoutWrapper() {
             setPdfCategory('all');
             setActiveModalKey('pdf_export');
           }}
+          onOpenCategories={() => {
+            setIsSecondaryMenuOpen(false);
+            setActiveModalKey('categories');
+          }}
         />
 
         {/* Settings Modal */}
@@ -293,6 +348,7 @@ function LayoutWrapper() {
             setPdfCategory('all');
             setActiveModalKey('pdf_export');
           }}
+          onOpenCategories={() => setActiveModalKey('categories')}
           onOpenOnboarding={() => setActiveModalKey('onboarding')}
           onSuccessToast={(msg) => showToast(msg)}
         />
@@ -347,6 +403,13 @@ function LayoutWrapper() {
         <AndroidWidgetModal
           isOpen={activeModalKey === 'widgets'}
           onClose={() => setActiveModalKey(null)}
+        />
+
+        {/* Money Manager Categories Management Modal */}
+        <CategoryManagementModal
+          isOpen={activeModalKey === 'categories'}
+          onClose={() => setActiveModalKey(null)}
+          onToast={(msg) => showToast(msg)}
         />
 
         {/* Global Toast Notification */}

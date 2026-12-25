@@ -40,6 +40,7 @@ interface SIPSafetyDashboardProps {
   onViewDetailsSIP?: (sip: SIPRecord) => void;
   onRefreshSafety: () => void;
   onTransferFunds?: (bankId?: string) => void;
+  onRecordSIPContribution?: (sip: SIPRecord) => void;
 }
 
 type SIPFilterStatus = 'all' | 'active' | 'stopped' | 'at_risk';
@@ -56,6 +57,7 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
   onViewDetailsSIP,
   onRefreshSafety,
   onTransferFunds,
+  onRecordSIPContribution,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<SIPFilterStatus>('all');
@@ -411,6 +413,7 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
                   onDelete={onDeleteSIP}
                   onViewDetails={onViewDetailsSIP}
                   onTransferFunds={onTransferFunds}
+                  onRecordContribution={onRecordSIPContribution}
                 />
               ))}
             </div>
