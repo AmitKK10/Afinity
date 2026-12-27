@@ -2,23 +2,20 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   ArrowLeftRight,
-  ArrowRight,
   Wallet,
   Building2,
   Banknote,
   ShieldCheck,
   AlertCircle,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react';
 import {
   DigitalWallet,
   BankAccount,
   CashHoldingAccount,
-  InternalTransferRecord,
 } from '../../types';
 import { SelectField, SelectOption } from '../ui/SelectionSheet';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
+import { formatRupee } from '../../utils/formatters';
 
 type TransferMode =
   | 'bank_to_wallet'
@@ -42,6 +39,14 @@ interface WalletTransferModalProps {
   onTransferWalletToCash: (walletId: string, cashId: string, amount: number, notes?: string) => Promise<any>;
 }
 
+const MODE_TABS: { key: TransferMode; label: string; icon: React.FC<{ className?: string }> }[] = [
+  { key: 'bank_to_wallet', label: 'Bank → Wallet', icon: Building2 },
+  { key: 'wallet_to_bank', label: 'Wallet → Bank', icon: Wallet },
+  { key: 'cash_to_wallet', label: 'Cash → Wallet', icon: Banknote },
+  { key: 'wallet_to_cash', label: 'Wallet → Cash', icon: Banknote },
+  { key: 'wallet_to_wallet', label: 'Wallet → Wallet', icon: Wallet },
+];
+
 export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   isOpen,
   wallets,
@@ -56,9 +61,18 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   onTransferCashToWallet,
   onTransferWalletToCash,
 }) => {
-  const activeWallets = useMemo(() => wallets.filter((w) => w.status !== 'archived' && w.status !== 'closed'), [wallets]);
-  const activeBanks = useMemo(() => bankAccounts.filter((b) => b.status !== 'archived' && b.status !== 'closed'), [bankAccounts]);
-  const activeCash = useMemo(() => cashHoldings.filter((c) => c.status !== 'archived' && c.status !== 'closed'), [cashHoldings]);
+  const activeWallets = useMemo(
+    () => wallets.filter((w) => w.status !== 'archived' && w.status !== 'closed'),
+    [wallets]
+  );
+  const activeBanks = useMemo(
+    () => bankAccounts.filter((b) => b.status !== 'archived' && b.status !== 'closed'),
+    [bankAccounts]
+  );
+  const activeCash = useMemo(
+    () => cashHoldings.filter((c) => c.status !== 'archived' && c.status !== 'closed'),
+    [cashHoldings]
+  );
 
   const [mode, setMode] = useState<TransferMode>(initialMode);
   const [sourceId, setSourceId] = useState<string>('');
@@ -68,7 +82,6 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Initialize source/dest based on mode
   useEffect(() => {
     if (isOpen && initialMode) setMode(initialMode);
   }, [isOpen, initialMode]);
@@ -78,61 +91,31 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
     setError(null);
     if (mode === 'bank_to_wallet') {
       if (activeBanks.length > 0) setSourceId(activeBanks[0].id);
-      if (initialWalletId) {
-        setDestId(initialWalletId);
-      } else if (activeWallets.length > 0) {
-        setDestId(activeWallets[0].id);
-      }
+      if (initialWalletId) setDestId(initialWalletId);
+      else if (activeWallets.length > 0) setDestId(activeWallets[0].id);
     } else if (mode === 'wallet_to_bank') {
-      if (initialWalletId) {
-        setSourceId(initialWalletId);
-      } else if (activeWallets.length > 0) {
-        setSourceId(activeWallets[0].id);
-      }
+      if (initialWalletId) setSourceId(initialWalletId);
+      else if (activeWallets.length > 0) setSourceId(activeWallets[0].id);
       if (activeBanks.length > 0) setDestId(activeBanks[0].id);
     } else if (mode === 'wallet_to_wallet') {
       if (initialWalletId) {
         setSourceId(initialWalletId);
-        const otherWallet = activeWallets.find((w) => w.id !== initialWalletId);
-        if (otherWallet) setDestId(otherWallet.id);
+        const other = activeWallets.find((w) => w.id !== initialWalletId);
+        if (other) setDestId(other.id);
       } else if (activeWallets.length >= 2) {
         setSourceId(activeWallets[0].id);
         setDestId(activeWallets[1].id);
       }
     } else if (mode === 'cash_to_wallet') {
       if (activeCash.length > 0) setSourceId(activeCash[0].id);
-      if (initialWalletId) {
-        setDestId(initialWalletId);
-      } else if (activeWallets.length > 0) {
-        setDestId(activeWallets[0].id);
-      }
+      if (initialWalletId) setDestId(initialWalletId);
+      else if (activeWallets.length > 0) setDestId(activeWallets[0].id);
     } else if (mode === 'wallet_to_cash') {
-      if (initialWalletId) {
-        setSourceId(initialWalletId);
-      } else if (activeWallets.length > 0) {
-        setSourceId(activeWallets[0].id);
-      }
+      if (initialWalletId) setSourceId(initialWalletId);
+      else if (activeWallets.length > 0) setSourceId(activeWallets[0].id);
       if (activeCash.length > 0) setDestId(activeCash[0].id);
     }
   }, [isOpen, mode, initialWalletId, activeWallets.length, activeBanks.length, activeCash.length]);
-
-  if (!isOpen) return null;
-
-  // Resolve source and destination details
-  const getSourceEntity = () => {
-    if (mode === 'bank_to_wallet') return activeBanks.find((b) => b.id === sourceId);
-    if (mode === 'cash_to_wallet') return activeCash.find((c) => c.id === sourceId);
-    return activeWallets.find((w) => w.id === sourceId);
-  };
-
-  const getDestEntity = () => {
-    if (mode === 'wallet_to_bank') return activeBanks.find((b) => b.id === destId);
-    if (mode === 'wallet_to_cash') return activeCash.find((c) => c.id === destId);
-    return activeWallets.find((w) => w.id === destId);
-  };
-
-  const sourceEntity = getSourceEntity();
-  const destEntity = getDestEntity();
 
   const sourceOptions = useMemo<SelectOption<string>[]>(() => {
     if (mode === 'bank_to_wallet') {
@@ -140,28 +123,34 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         value: b.id,
         label: b.institutionName || b.bankName || b.name,
         sublabel: b.displayName || b.name,
-        badge: `₹${b.balance.toLocaleString('en-IN')}`,
+        badge: formatRupee(Number(b.balance || 0)),
         badgeColor: 'blue' as const,
-        icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+        icon: (
+          <BankBrandBadge
+            bankName={b.institutionName || b.bankName || b.name}
+            size="sm"
+            showIconOnly={true}
+          />
+        ),
       }));
     }
     if (mode === 'cash_to_wallet') {
       return activeCash.map((c) => ({
         value: c.id,
-        label: c.name,
+        label: c.displayName || c.name,
         sublabel: c.location || 'Physical Cash',
-        badge: `₹${c.balance.toLocaleString('en-IN')}`,
+        badge: formatRupee(Number(c.balance || 0)),
         badgeColor: 'emerald' as const,
-        icon: <Banknote className="w-4 h-4 text-emerald-400" />,
+        icon: <Banknote className="w-4 h-4 text-[var(--color-positive)]" />,
       }));
     }
     return activeWallets.map((w) => ({
       value: w.id,
       label: w.displayName || w.name,
       sublabel: w.providerName || w.provider || 'Digital Wallet',
-      badge: `₹${w.balance.toLocaleString('en-IN')}`,
+      badge: formatRupee(Number(w.balance || 0)),
       badgeColor: 'purple' as const,
-      icon: <Wallet className="w-4 h-4 text-indigo-400" />,
+      icon: <Wallet className="w-4 h-4 text-[var(--color-info)]" />,
     }));
   }, [mode, activeBanks, activeCash, activeWallets]);
 
@@ -171,19 +160,25 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         value: b.id,
         label: b.institutionName || b.bankName || b.name,
         sublabel: b.displayName || b.name,
-        badge: `₹${b.balance.toLocaleString('en-IN')}`,
+        badge: formatRupee(Number(b.balance || 0)),
         badgeColor: 'blue' as const,
-        icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+        icon: (
+          <BankBrandBadge
+            bankName={b.institutionName || b.bankName || b.name}
+            size="sm"
+            showIconOnly={true}
+          />
+        ),
       }));
     }
     if (mode === 'wallet_to_cash') {
       return activeCash.map((c) => ({
         value: c.id,
-        label: c.name,
+        label: c.displayName || c.name,
         sublabel: c.location || 'Physical Cash',
-        badge: `₹${c.balance.toLocaleString('en-IN')}`,
+        badge: formatRupee(Number(c.balance || 0)),
         badgeColor: 'emerald' as const,
-        icon: <Banknote className="w-4 h-4 text-emerald-400" />,
+        icon: <Banknote className="w-4 h-4 text-[var(--color-positive)]" />,
       }));
     }
     return activeWallets
@@ -192,28 +187,34 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         value: w.id,
         label: w.displayName || w.name,
         sublabel: w.providerName || w.provider || 'Digital Wallet',
-        badge: `₹${w.balance.toLocaleString('en-IN')}`,
+        badge: formatRupee(Number(w.balance || 0)),
         badgeColor: 'purple' as const,
-        icon: <Wallet className="w-4 h-4 text-indigo-400" />,
+        icon: <Wallet className="w-4 h-4 text-[var(--color-info)]" />,
       }));
   }, [mode, activeBanks, activeCash, activeWallets, sourceId]);
 
+  if (!isOpen) return null;
+
+  const sourceEntity =
+    mode === 'bank_to_wallet'
+      ? activeBanks.find((b) => b.id === sourceId)
+      : mode === 'cash_to_wallet'
+      ? activeCash.find((c) => c.id === sourceId)
+      : activeWallets.find((w) => w.id === sourceId);
+
+  const destEntity =
+    mode === 'wallet_to_bank'
+      ? activeBanks.find((b) => b.id === destId)
+      : mode === 'wallet_to_cash'
+      ? activeCash.find((c) => c.id === destId)
+      : activeWallets.find((w) => w.id === destId);
+
   const sourceBalance = sourceEntity ? Number(sourceEntity.balance || 0) : 0;
   const destBalance = destEntity ? Number(destEntity.balance || 0) : 0;
-
   const parsedAmount = parseFloat(amount);
   const isValidAmount = !isNaN(parsedAmount) && parsedAmount > 0;
-
   const sourceRemaining = isValidAmount ? sourceBalance - parsedAmount : sourceBalance;
   const destNewBalance = isValidAmount ? destBalance + parsedAmount : destBalance;
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 2,
-    }).format(Math.abs(val));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,7 +231,6 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
       return;
     }
 
-    // Client-side balance and limit validations
     if (mode === 'bank_to_wallet') {
       const bank = activeBanks.find((b) => b.id === sourceId);
       if (bank) {
@@ -238,24 +238,30 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
         if (bank.accountType === 'overdraft') {
           const limit = Number(bank.overdraftLimit || 0);
           if (bal - parsedAmount < -limit) {
-            setError(`Transfer exceeds overdraft limit. Available limit: ₹${(bal + limit).toLocaleString('en-IN')}`);
+            setError(
+              `Transfer exceeds overdraft limit. Available limit: ${formatRupee(bal + limit)}`
+            );
             return;
           }
         } else if (bal - parsedAmount < 0) {
-          setError(`Insufficient bank balance. Available: ₹${bal.toLocaleString('en-IN')}`);
+          setError(`Insufficient bank balance. Available: ${formatRupee(bal)}`);
           return;
         }
       }
     } else if (mode === 'cash_to_wallet') {
       const cash = activeCash.find((c) => c.id === sourceId);
       if (cash && Number(cash.balance || 0) - parsedAmount < 0) {
-        setError(`Insufficient cash in vault. Available: ₹${Number(cash.balance || 0).toLocaleString('en-IN')}`);
+        setError(
+          `Insufficient cash in vault. Available: ${formatRupee(Number(cash.balance || 0))}`
+        );
         return;
       }
-    } else if (mode === 'wallet_to_bank' || mode === 'wallet_to_wallet' || mode === 'wallet_to_cash') {
+    } else {
       const wallet = activeWallets.find((w) => w.id === sourceId);
       if (wallet && !wallet.allowNegativeBalance && Number(wallet.balance || 0) - parsedAmount < 0) {
-        setError(`Wallet does not allow negative balance. Current balance: ₹${Number(wallet.balance || 0).toLocaleString('en-IN')}`);
+        setError(
+          `Wallet does not allow negative balance. Available: ${formatRupee(Number(wallet.balance || 0))}`
+        );
         return;
       }
     }
@@ -263,19 +269,19 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
     try {
       setIsSubmitting(true);
       setError(null);
+      const cleanNotes = notes.trim() || undefined;
 
       if (mode === 'bank_to_wallet') {
-        await onTransferBankToWallet(sourceId, destId, parsedAmount, notes.trim() || undefined);
+        await onTransferBankToWallet(sourceId, destId, parsedAmount, cleanNotes);
       } else if (mode === 'wallet_to_bank') {
-        await onTransferWalletToBank(sourceId, destId, parsedAmount, notes.trim() || undefined);
+        await onTransferWalletToBank(sourceId, destId, parsedAmount, cleanNotes);
       } else if (mode === 'wallet_to_wallet') {
-        await onTransferWalletToWallet(sourceId, destId, parsedAmount, notes.trim() || undefined);
+        await onTransferWalletToWallet(sourceId, destId, parsedAmount, cleanNotes);
       } else if (mode === 'cash_to_wallet') {
-        await onTransferCashToWallet(sourceId, destId, parsedAmount, notes.trim() || undefined);
-      } else if (mode === 'wallet_to_cash') {
-        await onTransferWalletToCash(sourceId, destId, parsedAmount, notes.trim() || undefined);
+        await onTransferCashToWallet(sourceId, destId, parsedAmount, cleanNotes);
+      } else {
+        await onTransferWalletToCash(sourceId, destId, parsedAmount, cleanNotes);
       }
-
       onClose();
     } catch (err: any) {
       setError(err?.message || 'Transfer failed');
@@ -285,109 +291,74 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+    <div
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[var(--color-bg-overlay)] backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
       <div
         id="wallet-transfer-modal"
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-neutral-900 border border-neutral-800 shadow-2xl p-6 text-neutral-200"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-[1.5rem] sm:rounded-[1.5rem] bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] text-[var(--color-text-primary)] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-divider)] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border border-[var(--color-border-highlight)] flex items-center justify-center shrink-0">
               <ArrowLeftRight className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-white">Transfer & Top-up</h2>
-              <p className="text-xs text-neutral-400">
-                Move money between banks, wallets, and cash vaults
+            <div className="min-w-0">
+              <h2 className="font-display text-lg text-[var(--color-text-primary)] leading-tight truncate">
+                Transfer & Top-up
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)] truncate">
+                Move funds between banks, wallets & cash vaults
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+            aria-label="Close modal"
+            className="min-w-[40px] min-h-[40px] rounded-xl text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Transfer Mode Tabs - All 5 Operations */}
-        <div className="mt-4 flex gap-1.5 p-1 bg-neutral-950 rounded-2xl border border-neutral-800/80 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setMode('bank_to_wallet')}
-            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-              mode === 'bank_to_wallet'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>Bank → Wallet</span>
-          </button>
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
+          <div className="p-5 overflow-y-auto flex-1 space-y-4">
+            {/* 5-Mode Tab Strip */}
+            <div className="flex gap-1 p-1 bg-[var(--color-bg-subtle)] rounded-xl border border-[var(--color-border-subtle)] overflow-x-auto no-scrollbar">
+              {MODE_TABS.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setMode(key);
+                    setError(null);
+                  }}
+                  className={`flex-1 min-h-[38px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                    mode === key
+                      ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] shadow-sm'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setMode('wallet_to_bank')}
-            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-              mode === 'wallet_to_bank'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Wallet className="w-3.5 h-3.5" />
-            <span>Wallet → Bank</span>
-          </button>
+            {error && (
+              <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
 
-          <button
-            type="button"
-            onClick={() => setMode('cash_to_wallet')}
-            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-              mode === 'cash_to_wallet'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Banknote className="w-3.5 h-3.5" />
-            <span>Cash → Wallet</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMode('wallet_to_cash')}
-            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-              mode === 'wallet_to_cash'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Banknote className="w-3.5 h-3.5" />
-            <span>Wallet → Cash</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMode('wallet_to_wallet')}
-            className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all flex items-center justify-center gap-1.5 ${
-              mode === 'wallet_to_wallet'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            <Wallet className="w-3.5 h-3.5" />
-            <span>Wallet → Wallet</span>
-          </button>
-        </div>
-
-        {error && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {/* Source Account Picker */}
-          <div>
             <SelectField
               label={`Source Account (${mode.split('_')[0]})`}
               value={sourceId}
@@ -396,10 +367,7 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               showSearch={sourceOptions.length > 4}
               searchPlaceholder="Search source account..."
             />
-          </div>
 
-          {/* Destination Account Picker */}
-          <div>
             <SelectField
               label={`Destination Account (${mode.split('_to_')[1]})`}
               value={destId}
@@ -408,78 +376,80 @@ export const WalletTransferModal: React.FC<WalletTransferModalProps> = ({
               showSearch={destOptions.length > 4}
               searchPlaceholder="Search destination account..."
             />
-          </div>
 
-          {/* Transfer Amount */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-1.5">
-              Transfer Amount (₹) *
-            </label>
-            <input
-              type="number"
-              step="any"
-              required
-              autoFocus
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="e.g. 1000"
-              className="w-full px-4 py-3 rounded-xl bg-neutral-800/80 border border-neutral-700 text-white font-mono text-xl font-bold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-            />
-          </div>
-
-          {/* Real-time Balances Preview */}
-          {sourceEntity && destEntity && isValidAmount && (
-            <div className="p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-400">Source: {sourceEntity.name}</span>
-                <span className="font-mono text-rose-400">
-                  ₹{sourceBalance.toLocaleString('en-IN')} → ₹{sourceRemaining.toLocaleString('en-IN')}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-400">Destination: {destEntity.name}</span>
-                <span className="font-mono text-emerald-400">
-                  ₹{destBalance.toLocaleString('en-IN')} → ₹{destNewBalance.toLocaleString('en-IN')}
-                </span>
-              </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-1.5">
+                Transfer Amount (₹) *
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0.01"
+                required
+                autoFocus
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="e.g. 1000"
+                className="w-full min-h-[46px] px-4 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-display text-xl tabular-nums focus:outline-none focus:border-[var(--color-border-focus)]"
+              />
             </div>
-          )}
 
-          {/* Reassurance Banner */}
-          <div className="p-3 rounded-xl bg-indigo-950/20 border border-indigo-500/20 flex items-center gap-2.5 text-xs text-indigo-300">
-            <ShieldCheck className="w-4 h-4 text-indigo-400 shrink-0" />
-            <span>
-              Internal movement: This transfers money between your accounts and does NOT change total net worth.
-            </span>
+            {sourceEntity && destEntity && isValidAmount && (
+              <div className="p-3.5 rounded-2xl bg-[var(--color-bg-card-secondary)]/70 border border-[var(--color-border-subtle)] space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--color-text-muted)] truncate">
+                    {sourceEntity.displayName || sourceEntity.name}
+                  </span>
+                  <span className="tabular-nums text-[var(--color-negative)] font-semibold shrink-0">
+                    {formatRupee(sourceBalance)} → {formatRupee(sourceRemaining)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--color-text-muted)] truncate">
+                    {destEntity.displayName || destEntity.name}
+                  </span>
+                  <span className="tabular-nums text-[var(--color-positive)] font-semibold shrink-0">
+                    {formatRupee(destBalance)} → {formatRupee(destNewBalance)}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="p-3 rounded-xl bg-[var(--color-info-soft)] border border-[var(--color-info-border)] flex items-start gap-2.5 text-[11px] text-[var(--color-info)]">
+              <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                Internal movement: Transfers funds between your own accounts and does NOT change total net worth.
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-1.5">
+                Transfer Note / Reference (Optional)
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g. Amazon shopping reload"
+                className="w-full min-h-[40px] px-3.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs focus:outline-none focus:border-[var(--color-border-focus)]"
+              />
+            </div>
           </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
-              Transfer Note / Reference (Optional)
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Amazon shopping reload"
-              className="w-full px-3 py-2 rounded-xl bg-neutral-800/50 border border-neutral-700 text-white text-xs focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          {/* Footer */}
-          <div className="pt-4 border-t border-neutral-800 flex items-center justify-end gap-3">
+          <div className="px-5 py-3.5 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5 shrink-0 bg-[var(--color-bg-modal)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-medium transition-colors"
+              className="min-h-[42px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
+              id="btn-submit-wallet-transfer"
               disabled={isSubmitting || !isValidAmount}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2"
+              className="min-h-[42px] px-5 rounded-xl bg-[var(--color-accent-primary)] hover:opacity-95 disabled:opacity-45 text-[var(--color-accent-contrast)] text-xs font-semibold shadow-sm cursor-pointer"
             >
               {isSubmitting ? 'Transferring...' : 'Execute Transfer'}
             </button>

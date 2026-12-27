@@ -2,33 +2,21 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useSearchParams } from 'react-router-dom';
 import {
-  TrendingUp,
-  PieChart,
-  Sparkles,
   Plus,
   Search,
-  SlidersHorizontal,
   Layers,
-  Archive,
   RefreshCw,
-  Wallet,
   Building2,
-  Coins,
-  ArrowUpDown,
-  RotateCcw,
   CheckCircle2,
-  ShieldCheck,
-  Clock,
   Settings2,
-  AlertCircle,
   WifiOff,
-  FileText,
-  Calendar,
+  LayoutGrid,
+  List,
+  TableProperties,
+  FolderKanban,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { SectionHeader } from '../../components/ui/SectionHeader';
-import { FinancialCard } from '../../components/ui/FinancialCard';
-import { MoneyDisplay } from '../../components/ui/MoneyDisplay';
-import { Badge } from '../../components/ui/Badge';
 import { SelectField } from '../../components/ui/SelectionSheet';
 import { AddInvestmentModal } from '../../components/forms/AddInvestmentModal';
 import { EditInvestmentModal } from '../../components/forms/EditInvestmentModal';
@@ -37,6 +25,7 @@ import { InvestmentPriceHistoryModal } from '../../components/forms/InvestmentPr
 import { AddIPOModal } from '../../components/forms/AddIPOModal';
 import { PriceRefreshSettingsModal } from '../../components/financial/PriceRefreshSettingsModal';
 import { PriceRefreshSummaryModal } from '../../components/financial/PriceRefreshSummaryModal';
+import { InvestmentPortfolioHero } from '../../components/financial/InvestmentPortfolioHero';
 import { InvestmentHoldingCard } from '../../components/financial/InvestmentHoldingCard';
 import { IPOHoldingCard } from '../../components/financial/IPOHoldingCard';
 import { GrowwBalanceCard } from '../../components/financial/GrowwBalanceCard';
@@ -44,7 +33,6 @@ import { InvestmentAllocationCard } from '../../components/financial/InvestmentA
 import { InvestmentTrendChart } from '../../components/financial/InvestmentTrendChart';
 import { InvestmentPerformanceSection } from '../../components/financial/InvestmentPerformanceSection';
 import { InvestmentDetailModal } from '../../components/financial/InvestmentDetailModal';
-import { SIPSafetyAlertBanner } from '../../components/investments/SIPSafetyAlertBanner';
 import { SIPSafetyDashboard } from '../../components/investments/SIPSafetyDashboard';
 import { UpcomingSIPTimeline } from '../../components/investments/UpcomingSIPTimeline';
 import { PaymentSafetySection } from '../../components/investments/PaymentSafetySection';
@@ -52,8 +40,16 @@ import { SIPModal } from '../../components/investments/SIPModal';
 import { SIPDetailModal } from '../../components/investments/SIPDetailModal';
 import { DeleteSIPModal } from '../../components/investments/DeleteSIPModal';
 import { BankTransferModal } from '../../components/banks/BankTransferModal';
-import { RecordInvestmentModal, InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
-import { InvestmentHolding, IPOApplication, PortfolioPriceRefreshSummary, SIPRecord } from '../../types';
+import {
+  RecordInvestmentModal,
+  InitialInvestmentContributionValues,
+} from '../../components/cashflow/RecordInvestmentModal';
+import {
+  InvestmentHolding,
+  IPOApplication,
+  PortfolioPriceRefreshSummary,
+  SIPRecord,
+} from '../../types';
 import {
   calculateTotalInvestmentValue,
   calculateTotalInvestedAmount,
@@ -63,11 +59,15 @@ import {
   calculateInvestedAmount,
   calculateInvestmentProfitLoss,
   calculateInvestmentReturnPercentage,
-  normalizeAssetType,
   categorizeHolding,
   getHoldingCategoryCounts,
 } from '../../services/calculations';
-import { formatRupee, formatPercentage, formatRelativeTime } from '../../utils/formatters';
+import { formatRupee, formatRelativeTime } from '../../utils/formatters';
+import {
+  InvestmentDisplayMode,
+  loadInvestmentsDisplayMode,
+  saveInvestmentsDisplayMode,
+} from '../../utils/investmentsDisplayPrefs';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { cn } from '../../utils/cn';
 
@@ -77,10 +77,49 @@ interface InvestmentsPageProps {
 }
 
 type PrimaryTab = 'holdings' | 'sips' | 'upcoming' | 'safety';
-type HoldingCategoryTab = 'all' | 'stock' | 'etf' | 'mutual_fund' | 'gold' | 'unlisted' | 'other' | 'ipo' | 'groww' | 'archived';
-type SortOption = 'value_desc' | 'profit_desc' | 'loss_desc' | 'return_desc' | 'name_asc';
+type HoldingCategoryTab =
+  | 'all'
+  | 'stock'
+  | 'etf'
+  | 'mutual_fund'
+  | 'gold'
+  | 'unlisted'
+  | 'other'
+  | 'ipo'
+  | 'groww'
+  | 'archived';
+type SortOption =
+  | 'value_desc'
+  | 'profit_desc'
+  | 'loss_desc'
+  | 'return_desc'
+  | 'name_asc';
 
-export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateClick, initialTab }) => {
+type PendingDeleteTarget =
+  | { kind: 'holding'; id: string; label: string }
+  | { kind: 'ipo'; id: string; label: string };
+
+const GROUP_LABELS: Record<string, string> = {
+  STOCK: 'Direct Equities',
+  ETF: 'Exchange Traded Funds',
+  MUTUAL_FUND: 'Mutual Funds',
+  GOLD: 'Physical Gold',
+  SGB: 'Sovereign Gold Bonds',
+  UNLISTED_EQUITY: 'Unlisted Equity',
+  OTHER: 'Jewellery & Other Assets',
+};
+
+const GROUP_ORDER = [
+  'STOCK',
+  'ETF',
+  'MUTUAL_FUND',
+  'GOLD',
+  'SGB',
+  'UNLISTED_EQUITY',
+  'OTHER',
+];
+
+export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ initialTab }) => {
   const {
     investments,
     ipoApplications,
@@ -89,14 +128,12 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     snapshots,
     sips,
     activeSIPs,
-    stoppedSIPs,
     sipSafetyReport,
     bankAccounts,
     isOffline,
     isPriceRefreshing,
     lastPriceRefreshSummary,
     refreshInvestmentPrices,
-    addInvestment,
     updateInvestment,
     updateInvestmentPrice,
     archiveInvestment,
@@ -107,8 +144,6 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     archiveIPOApplication,
     restoreIPOApplication,
     deleteIPOApplication,
-    addSIP,
-    updateSIP,
     toggleSIPStatus,
     deleteSIP,
     refreshSIPSafety,
@@ -117,13 +152,31 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
   const [searchParams] = useSearchParams();
   const urlTab = searchParams.get('tab');
 
-  // Determine initial primary and sub-category tabs
-  const getInitialTabs = (): { primary: PrimaryTab; category: HoldingCategoryTab } => {
+  const getInitialTabs = (): {
+    primary: PrimaryTab;
+    category: HoldingCategoryTab;
+  } => {
     const rawTab = initialTab || urlTab;
     if (rawTab === 'sips') return { primary: 'sips', category: 'all' };
     if (rawTab === 'upcoming') return { primary: 'upcoming', category: 'all' };
-    if (rawTab === 'safety' || rawTab === 'payment_safety') return { primary: 'safety', category: 'all' };
-    if (rawTab && ['all', 'stock', 'etf', 'mutual_fund', 'gold', 'ipo', 'groww', 'archived'].includes(rawTab)) {
+    if (rawTab === 'safety' || rawTab === 'payment_safety') {
+      return { primary: 'safety', category: 'all' };
+    }
+    if (
+      rawTab &&
+      [
+        'all',
+        'stock',
+        'etf',
+        'mutual_fund',
+        'gold',
+        'unlisted',
+        'other',
+        'ipo',
+        'groww',
+        'archived',
+      ].includes(rawTab)
+    ) {
       return { primary: 'holdings', category: rawTab as HoldingCategoryTab };
     }
     return { primary: 'holdings', category: 'all' };
@@ -131,7 +184,18 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
 
   const initialParsed = getInitialTabs();
   const [primaryTab, setPrimaryTab] = useState<PrimaryTab>(initialParsed.primary);
-  const [holdingCategory, setHoldingCategory] = useState<HoldingCategoryTab>(initialParsed.category);
+  const [holdingCategory, setHoldingCategory] = useState<HoldingCategoryTab>(
+    initialParsed.category
+  );
+
+  const [displayMode, setDisplayMode] = useState<InvestmentDisplayMode>(() =>
+    loadInvestmentsDisplayMode()
+  );
+
+  const handleDisplayModeChange = (mode: InvestmentDisplayMode) => {
+    setDisplayMode(mode);
+    saveInvestmentsDisplayMode(mode);
+  };
 
   useEffect(() => {
     const rawTab = initialTab || urlTab;
@@ -141,7 +205,21 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       setPrimaryTab('upcoming');
     } else if (rawTab === 'safety' || rawTab === 'payment_safety') {
       setPrimaryTab('safety');
-    } else if (rawTab && ['all', 'stock', 'etf', 'mutual_fund', 'gold', 'ipo', 'groww', 'archived'].includes(rawTab)) {
+    } else if (
+      rawTab &&
+      [
+        'all',
+        'stock',
+        'etf',
+        'mutual_fund',
+        'gold',
+        'unlisted',
+        'other',
+        'ipo',
+        'groww',
+        'archived',
+      ].includes(rawTab)
+    ) {
       setPrimaryTab('holdings');
       setHoldingCategory(rawTab as HoldingCategoryTab);
     }
@@ -155,24 +233,39 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
   const [isAddIpoOpen, setIsAddIpoOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
-  const [activeSummary, setActiveSummary] = useState<PortfolioPriceRefreshSummary | null>(null);
-  const [editingHolding, setEditingHolding] = useState<InvestmentHolding | null>(null);
+  const [activeSummary, setActiveSummary] =
+    useState<PortfolioPriceRefreshSummary | null>(null);
+  const [editingHolding, setEditingHolding] =
+    useState<InvestmentHolding | null>(null);
   const [editingIpo, setEditingIpo] = useState<IPOApplication | null>(null);
-  const [priceUpdateHolding, setPriceUpdateHolding] = useState<InvestmentHolding | null>(null);
-  const [historyHolding, setHistoryHolding] = useState<InvestmentHolding | null>(null);
-  const [detailHolding, setDetailHolding] = useState<InvestmentHolding | null>(null);
+  const [priceUpdateHolding, setPriceUpdateHolding] =
+    useState<InvestmentHolding | null>(null);
+  const [historyHolding, setHistoryHolding] =
+    useState<InvestmentHolding | null>(null);
+  const [detailHolding, setDetailHolding] =
+    useState<InvestmentHolding | null>(null);
+  const [pendingDelete, setPendingDelete] =
+    useState<PendingDeleteTarget | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // SIP Modals State
   const [isAddSIPOpen, setIsAddSIPOpen] = useState(false);
-  const [selectedSIPForEdit, setSelectedSIPForEdit] = useState<SIPRecord | null>(null);
-  const [selectedSIPForDetail, setSelectedSIPForDetail] = useState<SIPRecord | null>(null);
-  const [selectedSIPForDelete, setSelectedSIPForDelete] = useState<SIPRecord | null>(null);
+  const [selectedSIPForEdit, setSelectedSIPForEdit] = useState<SIPRecord | null>(
+    null
+  );
+  const [selectedSIPForDetail, setSelectedSIPForDetail] =
+    useState<SIPRecord | null>(null);
+  const [selectedSIPForDelete, setSelectedSIPForDelete] =
+    useState<SIPRecord | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
-  const [transferDefaultBankId, setTransferDefaultBankId] = useState<string | undefined>();
+  const [transferDefaultBankId, setTransferDefaultBankId] = useState<
+    string | undefined
+  >();
 
-  // Investment & SIP Contribution Modal (Task 14)
+  // Record Investment Contribution Modal
   const [isRecordInvestmentOpen, setIsRecordInvestmentOpen] = useState(false);
-  const [recordInvestmentInitialValues, setRecordInvestmentInitialValues] = useState<InitialInvestmentContributionValues | null>(null);
+  const [recordInvestmentInitialValues, setRecordInvestmentInitialValues] =
+    useState<InitialInvestmentContributionValues | null>(null);
 
   const handleOpenRecordSIPContribution = (sip: SIPRecord) => {
     const linkedBank = bankAccounts.find(
@@ -206,16 +299,18 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       setActiveSummary(result);
       setIsSummaryModalOpen(true);
       if (result.totalUpdated > 0) {
-        showToast(`✓ Updated ${result.totalUpdated} investment holding(s)`);
+        showToast(`Updated ${result.totalUpdated} investment holding(s)`);
       } else if (result.totalSkippedDueToInterval > 0 && !force) {
-        showToast(`Prices are already up to date (${settings.priceRefreshFrequency || 'twice daily'} mode)`);
+        showToast(
+          `Quotes are current (${settings.priceRefreshFrequency || 'twice daily'} schedule)`
+        );
       } else if (result.totalFailed > 0) {
-        showToast(`Updated with manual fallbacks for unlisted items`);
+        showToast('Some quotes retained previous valuations');
       } else {
-        showToast(`✓ Investment prices are current`);
+        showToast('Investment prices are up to date');
       }
     } catch (err: any) {
-      showToast(err?.message || 'Price refresh failed. Retaining current valuations.');
+      showToast(err?.message || 'Quote refresh failed. Retaining current valuations.');
     }
   };
 
@@ -225,7 +320,8 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       const sharesPerLot = ipo.sharesPerLot || 1;
       const totalShares = ipo.allottedQuantity || lots * sharesPerLot;
       const bidPrice = ipo.allottedPrice || ipo.bidPrice || 0;
-      const invested = ipo.allottedAmount || Math.round(totalShares * bidPrice * 100) / 100;
+      const invested =
+        ipo.allottedAmount || Math.round(totalShares * bidPrice * 100) / 100;
 
       await updateIPOApplication(ipo.id, {
         ipoStatus: 'allotted',
@@ -234,13 +330,34 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         allottedAmount: invested,
       });
 
-      showToast(`✓ Converted ${ipo.companyName || ipo.name} to Stock Holding (${totalShares} shares)`);
+      showToast(
+        `Converted ${ipo.companyName || ipo.name} to allotted (${totalShares} shares)`
+      );
     } catch (err: any) {
-      showToast(err?.message || 'Failed to convert IPO to stock holding');
+      showToast(err?.message || 'Failed to convert IPO');
     }
   };
 
-  // 1. Centralized Calculations
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      if (pendingDelete.kind === 'holding') {
+        await deleteInvestment(pendingDelete.id);
+        showToast(`Deleted ${pendingDelete.label}`);
+      } else {
+        await deleteIPOApplication(pendingDelete.id);
+        showToast(`Deleted IPO record: ${pendingDelete.label}`);
+      }
+      setPendingDelete(null);
+    } catch (err: any) {
+      showToast(err?.message || 'Delete failed');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Portfolio Partitioning
   const activeHoldings = useMemo(
     () => investments.filter((i) => i.status === 'active' || !i.status),
     [investments]
@@ -259,19 +376,23 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     [ipoApplications]
   );
 
-  // Groww balance from wallets
   const growwWallet = useMemo(
-    () => wallets.find((w) => w.provider === 'Groww' || w.name.toLowerCase().includes('groww')),
+    () =>
+      wallets.find(
+        (w) => w.provider === 'Groww' || w.name.toLowerCase().includes('groww')
+      ),
     [wallets]
   );
   const growwCashBalance = growwWallet ? growwWallet.balance : 0;
 
-  // Portfolio Totals
   const portfolioTotals = useMemo(() => {
     const totalInvested = calculateTotalInvestedAmount(activeHoldings);
     const totalCurrent = calculateTotalInvestmentValue(activeHoldings);
     const plSummary = calculateTotalInvestmentProfitLoss(activeHoldings);
     const ipoBlocked = calculateTotalIPOBlockedFunds(activeIpos);
+    const unpricedCount = activeHoldings.filter(
+      (h) => Number(h.currentValue || 0) <= 0 && Number(h.currentPrice || 0) <= 0
+    ).length;
 
     return {
       totalInvested,
@@ -279,10 +400,15 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
       totalPL: plSummary.profitLoss,
       returnPct: plSummary.returnPercentage,
       ipoBlocked,
+      unpricedCount,
     };
   }, [activeHoldings, activeIpos]);
 
-  // Helper to categorize holdings reliably without category collision or leakage
+  const monthlySipCommitment = useMemo(
+    () => activeSIPs.reduce((sum, s) => sum + Number(s.amount || 0), 0),
+    [activeSIPs]
+  );
+
   const matchesHoldingCategory = (holding: InvestmentHolding, cat: string) => {
     const norm = categorizeHolding(holding);
     switch (cat) {
@@ -305,23 +431,26 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     }
   };
 
-  // Counts by category derived cleanly from getHoldingCategoryCounts (Single Source of Truth)
   const holdingCounts = useMemo(
     () => getHoldingCategoryCounts(activeHoldings),
     [activeHoldings]
   );
-  const { stocksCount, etfCount, mfCount, goldCount, unlistedCount, otherCount } = holdingCounts;
+  const { stocksCount, etfCount, mfCount, goldCount, unlistedCount, otherCount } =
+    holdingCounts;
 
-  // Count upcoming payments in next 30 days
   const upcomingPaymentsCount = useMemo(() => {
     const list = sipSafetyReport?.sipEvaluations || sipSafetyReport?.evaluations;
     if (!list) return 0;
-    return list.filter((e) => !e.isStopped && (e.daysUntil !== undefined ? e.daysUntil <= 30 : e.daysUntilDeduction <= 30)).length;
+    return list.filter(
+      (e) =>
+        !e.isStopped &&
+        (e.daysUntil !== undefined ? e.daysUntil <= 30 : e.daysUntilDeduction <= 30)
+    ).length;
   }, [sipSafetyReport]);
 
-  // Filtered Holdings
   const displayedHoldings = useMemo(() => {
-    let list = holdingCategory === 'archived' ? [...archivedHoldings] : [...activeHoldings];
+    let list =
+      holdingCategory === 'archived' ? [...archivedHoldings] : [...activeHoldings];
 
     if (holdingCategory !== 'all' && holdingCategory !== 'archived') {
       list = list.filter((i) => matchesHoldingCategory(i, holdingCategory));
@@ -344,10 +473,22 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     list.sort((a, b) => {
       const qtyA = Number(a.quantity !== undefined ? a.quantity : a.unitsHeld || 0);
       const qtyB = Number(b.quantity !== undefined ? b.quantity : b.unitsHeld || 0);
-      const valA = a.currentValue !== undefined && a.currentValue > 0 ? Number(a.currentValue) : calculateInvestmentValue(qtyA, a.currentPrice || 0);
-      const valB = b.currentValue !== undefined && b.currentValue > 0 ? Number(b.currentValue) : calculateInvestmentValue(qtyB, b.currentPrice || 0);
-      const invA = a.investedAmount !== undefined && a.investedAmount > 0 ? Number(a.investedAmount) : calculateInvestedAmount(qtyA, a.averageBuyPrice || 0);
-      const invB = b.investedAmount !== undefined && b.investedAmount > 0 ? Number(b.investedAmount) : calculateInvestedAmount(qtyB, b.averageBuyPrice || 0);
+      const valA =
+        a.currentValue !== undefined && a.currentValue > 0
+          ? Number(a.currentValue)
+          : calculateInvestmentValue(qtyA, a.currentPrice || 0);
+      const valB =
+        b.currentValue !== undefined && b.currentValue > 0
+          ? Number(b.currentValue)
+          : calculateInvestmentValue(qtyB, b.currentPrice || 0);
+      const invA =
+        a.investedAmount !== undefined && a.investedAmount > 0
+          ? Number(a.investedAmount)
+          : calculateInvestedAmount(qtyA, a.averageBuyPrice || 0);
+      const invB =
+        b.investedAmount !== undefined && b.investedAmount > 0
+          ? Number(b.investedAmount)
+          : calculateInvestedAmount(qtyB, b.averageBuyPrice || 0);
       const plA = calculateInvestmentProfitLoss(a);
       const plB = calculateInvestmentProfitLoss(b);
       const retA = calculateInvestmentReturnPercentage(invA, valA);
@@ -372,9 +513,29 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     return list;
   }, [activeHoldings, archivedHoldings, holdingCategory, searchQuery, sortBy]);
 
-  // Filtered IPO Applications
+  const groupedHoldings = useMemo(() => {
+    const map = new Map<string, InvestmentHolding[]>();
+    for (const h of displayedHoldings) {
+      const cat = categorizeHolding(h);
+      const bucket = map.get(cat) || [];
+      bucket.push(h);
+      map.set(cat, bucket);
+    }
+    return GROUP_ORDER.filter((key) => map.has(key)).map((key) => {
+      const items = map.get(key) || [];
+      const groupVal = calculateTotalInvestmentValue(items);
+      return {
+        key,
+        label: GROUP_LABELS[key] || key,
+        items,
+        totalValue: groupVal,
+      };
+    });
+  }, [displayedHoldings]);
+
   const displayedIpos = useMemo(() => {
-    let list = holdingCategory === 'archived' ? [...archivedIpos] : [...activeIpos];
+    let list =
+      holdingCategory === 'archived' ? [...archivedIpos] : [...activeIpos];
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter(
@@ -388,237 +549,145 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
     return list;
   }, [activeIpos, archivedIpos, holdingCategory, searchQuery]);
 
+  const categoryTitle =
+    holdingCategory === 'archived'
+      ? 'Archived Holdings'
+      : holdingCategory === 'stock'
+      ? 'Direct Equities'
+      : holdingCategory === 'etf'
+      ? 'Exchange Traded Funds'
+      : holdingCategory === 'mutual_fund'
+      ? 'Mutual Fund Schemes'
+      : holdingCategory === 'gold'
+      ? 'Gold & Sovereign Bonds'
+      : holdingCategory === 'unlisted'
+      ? 'Unlisted Equities'
+      : holdingCategory === 'other'
+      ? 'Other Holdings'
+      : 'Portfolio Holdings';
+
+  const hasSafetyAlert =
+    (sipSafetyReport?.insufficientBankAccounts?.length || 0) > 0;
+
   return (
-    <div id="investments-page-root" className="space-y-6 pb-12 animate-in fade-in duration-300">
-      {/* 1. HERO PORTFOLIO VALUE & QUICK ACTIONS */}
-      <div className="af-hero rounded-2xl p-5 sm:p-6 lg:p-7 space-y-5">
-        {/* Header Title & Top Level Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-[var(--color-accent-primary)]" />
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] tracking-tight font-heading">
-                Investments &amp; SIPs
-              </h1>
-            </div>
-            <p className="text-xs text-[var(--color-text-muted)] mt-1">
-              Portfolio valuations, SIP payment safety, and IPO allotment tracking
-            </p>
-          </div>
+    <div id="investments-page-root" className="space-y-6 pb-12">
+      {/* 1. SIGNATURE WEALTH HERO */}
+      <InvestmentPortfolioHero
+        totalValuation={portfolioTotals.totalCurrent}
+        totalInvested={portfolioTotals.totalInvested}
+        totalPnL={portfolioTotals.totalPL}
+        totalReturnPct={portfolioTotals.returnPct}
+        activeHoldingsCount={activeHoldings.length}
+        archivedHoldingsCount={archivedHoldings.length}
+        unpricedHoldingsCount={portfolioTotals.unpricedCount}
+        growwCashBalance={growwCashBalance}
+        activeSipCount={activeSIPs.length}
+        monthlySipCommitment={monthlySipCommitment}
+        activeIpoCount={activeIpos.length}
+        blockedIpoAmount={portfolioTotals.ipoBlocked}
+        lastSyncedAt={settings.lastMarketPriceRefreshAt}
+        isRefreshingPrices={isPriceRefreshing}
+        onAddHolding={() => setIsAddHoldingOpen(true)}
+        onRecordInvestment={() => {
+          setRecordInvestmentInitialValues(null);
+          setIsRecordInvestmentOpen(true);
+        }}
+        onAddSip={() => setIsAddSIPOpen(true)}
+        onTrackIpo={() => setIsAddIpoOpen(true)}
+        onRefreshPrices={isOffline ? undefined : () => handleManualRefresh(false)}
+      />
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              id="btn-hero-add-sip"
-              onClick={() => setIsAddSIPOpen(true)}
-              className="af-btn-primary inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add SIP</span>
-            </button>
-
-            <button
-              type="button"
-              id="btn-hero-add-holding"
-              onClick={() => setIsAddHoldingOpen(true)}
-              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Holding</span>
-            </button>
-
-            <button
-              type="button"
-              id="btn-hero-track-ipo"
-              onClick={() => setIsAddIpoOpen(true)}
-              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
-            >
-              <FileText className="w-3.5 h-3.5 text-[var(--color-warning)]" />
-              <span>Track IPO</span>
-            </button>
-
-            <button
-              type="button"
-              id="btn-hero-record-investment"
-              onClick={() => {
-                setRecordInvestmentInitialValues(null);
-                setIsRecordInvestmentOpen(true);
-              }}
-              className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
-              title="Record an investment or SIP contribution with double-entry accounting"
-            >
-              <Coins className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-              <span>Record Contribution</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Portfolio Stats Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
-          <div className="af-card-subtle p-4 rounded-xl space-y-1">
-            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
-              Total Portfolio Value
-            </span>
-            <MoneyDisplay
-              amount={portfolioTotals.totalCurrent}
-              size="xl"
-              className="font-bold text-[var(--color-text-primary)]"
-            />
-            <div className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
-              Invested: {formatRupee(portfolioTotals.totalInvested)}
-            </div>
-          </div>
-
-          <div className="af-card-subtle p-4 rounded-xl space-y-1">
-            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
-              Total Returns (P&amp;L)
-            </span>
-            <div className="flex flex-wrap items-baseline gap-2">
-              <MoneyDisplay
-                amount={portfolioTotals.totalPL}
-                size="xl"
-                className={cn(
-                  'font-bold',
-                  portfolioTotals.totalPL >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
-                )}
-              />
-              <span
-                className={cn(
-                  'text-xs font-semibold tabular-nums px-1.5 py-0.5 rounded-md border',
-                  portfolioTotals.totalPL >= 0
-                    ? 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
-                    : 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
-                )}
-              >
-                {formatPercentage(portfolioTotals.returnPct)}
-              </span>
-            </div>
-            <div className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
-              {activeHoldings.length} active asset{activeHoldings.length === 1 ? '' : 's'}
-            </div>
-          </div>
-
-          <div className="af-card-subtle p-4 rounded-xl space-y-1">
-            <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
-              Active SIP Mandates
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-[var(--color-text-primary)] tabular-nums font-heading">
-                {activeSIPs.length}
-              </span>
-              <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
-                ({stoppedSIPs.length} paused)
-              </span>
-            </div>
-            <div className="text-[11px] text-[var(--color-accent-primary)] tabular-nums truncate">
-              {formatRupee(activeSIPs.reduce((sum, s) => sum + s.amount, 0))}/mo commitment
-            </div>
-          </div>
-
-          {/* IPO Blocked & Groww Cash */}
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 space-y-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-              Groww Cash & IPO Funds
-            </span>
-            <div className="flex items-baseline gap-2">
-              <MoneyDisplay
-                amount={growwCashBalance}
-                size="lg"
-                className="font-extrabold text-emerald-300"
-              />
-              <span className="text-[11px] text-slate-400">Wallet</span>
-            </div>
-            <div className="text-[11px] text-slate-500 font-mono">
-              IPO Blocked: {formatRupee(portfolioTotals.ipoBlocked)}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. PRIMARY SECTION NAVIGATION TABS (Holdings, SIPs, Upcoming Payments, Payment Safety) */}
-      <div className="flex items-center gap-1.5 p-1.5 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-xl overflow-x-auto">
+      {/* 2. EDITORIAL PRIMARY NAVIGATION TABS */}
+      <nav
+        aria-label="Investments sections"
+        className="flex items-center gap-1 border-b border-[var(--color-divider)] overflow-x-auto"
+      >
         {[
-          { key: 'holdings' as const, label: 'Holdings', count: activeHoldings.length },
+          {
+            key: 'holdings' as const,
+            label: 'Holdings',
+            count: activeHoldings.length,
+          },
           { key: 'sips' as const, label: 'SIPs', count: sips.length },
-          { key: 'upcoming' as const, label: 'Upcoming Payments', count: upcomingPaymentsCount },
+          {
+            key: 'upcoming' as const,
+            label: 'Upcoming Payments',
+            count: upcomingPaymentsCount,
+          },
           {
             key: 'safety' as const,
             label: 'Payment Safety',
-            alert: (sipSafetyReport?.insufficientBankAccounts?.length || 0) > 0,
+            alert: hasSafetyAlert,
           },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            id={`nav-tab-${tab.key}`}
-            onClick={() => setPrimaryTab(tab.key)}
-            className={cn(
-              'px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer font-heading flex items-center gap-2 min-h-[42px]',
-              primaryTab === tab.key
-                ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-cyan-950/40'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            )}
-          >
-            <span>{tab.label}</span>
-            {tab.count !== undefined && (
-              <span
-                className={cn(
-                  'text-[10px] px-2 py-0.5 rounded-full font-mono font-bold',
-                  primaryTab === tab.key
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-800 text-slate-400'
-                )}
-              >
-                {tab.count}
-              </span>
-            )}
-            {tab.alert && (
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-            )}
-          </button>
-        ))}
-      </div>
+        ].map((tab) => {
+          const active = primaryTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              id={`nav-tab-${tab.key}`}
+              onClick={() => setPrimaryTab(tab.key)}
+              className={cn(
+                'relative px-4 min-h-[44px] text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-2 shrink-0 border-b-2 -mb-px',
+                active
+                  ? 'border-[var(--color-accent-primary-hover)] text-[var(--color-text-primary)]'
+                  : 'border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              )}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className="text-[11px] tabular-nums text-[var(--color-text-dim)]">
+                  {tab.count}
+                </span>
+              )}
+              {tab.alert && (
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-[var(--color-negative)]"
+                  aria-label="Attention required"
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-      {/* 3. SECTION 1: HOLDINGS VIEW */}
+      {/* 3. HOLDINGS VIEW */}
       {primaryTab === 'holdings' && (
-        <div className="space-y-6 animate-in fade-in duration-300">
-          {/* Market Price Sync Strip */}
-          <div className="p-3.5 sm:p-4 rounded-2xl bg-[#091224]/90 border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-lg">
+        <div className="space-y-6">
+          {/* Market Quote Sync Strip */}
+          <div className="af-card rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-xl bg-cyan-950/60 border border-cyan-800/40 text-cyan-400 shrink-0">
-                <RefreshCw className={cn('w-4 h-4', isPriceRefreshing && 'animate-spin text-cyan-300')} />
+              <div className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary-hover)] shrink-0">
+                {isOffline ? (
+                  <WifiOff className="w-4 h-4 text-[var(--color-warning)]" />
+                ) : (
+                  <RefreshCw
+                    className={cn('w-4 h-4', isPriceRefreshing && 'animate-spin')}
+                  />
+                )}
               </div>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-white">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-xs sm:text-[13px] font-semibold text-[var(--color-text-primary)]">
                     {isPriceRefreshing
-                      ? 'Refreshing Market Prices...'
+                      ? 'Updating market quotes…'
                       : isOffline
-                      ? 'Offline Valuation Mode'
-                      : 'Market Data Sync'}
+                      ? 'Offline · Cached Valuations'
+                      : 'Market Quote Sync'}
                   </span>
-
-                  {isOffline ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/60 text-amber-300 border border-amber-800/50">
-                      <WifiOff className="w-3 h-3" />
-                      Cached Prices
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                      {settings.priceRefreshFrequency === 'once_daily'
-                        ? 'Once Daily (24h)'
-                        : settings.priceRefreshFrequency === 'manual_only'
-                        ? 'Manual On-Demand'
-                        : 'Twice Daily (12h)'}
-                    </span>
-                  )}
+                  <span className="text-[11px] text-[var(--color-text-dim)]">
+                    {settings.priceRefreshFrequency === 'once_daily'
+                      ? 'Once daily'
+                      : settings.priceRefreshFrequency === 'manual_only'
+                      ? 'Manual only'
+                      : 'Twice daily'}
+                  </span>
                 </div>
-
-                <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                <p className="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
                   {settings.lastMarketPriceRefreshAt
-                    ? `Last synced ${formatRelativeTime(settings.lastMarketPriceRefreshAt)} via AMFI / NSE public feeds`
-                    : 'Using initial entry prices. Tap Refresh to fetch latest market quotes.'}
+                    ? `Last synced ${formatRelativeTime(settings.lastMarketPriceRefreshAt)} via AMFI & exchange endpoints`
+                    : 'Using manual entry prices until synced'}
                 </p>
               </div>
             </div>
@@ -632,7 +701,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                     setActiveSummary(lastPriceRefreshSummary);
                     setIsSummaryModalOpen(true);
                   }}
-                  className="px-2.5 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
+                  className="px-3 min-h-[38px] rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-xs font-medium transition-colors cursor-pointer"
                 >
                   Report
                 </button>
@@ -643,8 +712,8 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 id="btn-price-settings"
                 onClick={() => setIsSettingsModalOpen(true)}
                 aria-label="Price sync settings"
-                className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-colors cursor-pointer"
-                title="Configure update frequency"
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer"
+                title="Quote refresh schedule"
               >
                 <Settings2 className="w-4 h-4" />
               </button>
@@ -654,18 +723,20 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 id="btn-refresh-market-prices"
                 disabled={isPriceRefreshing || isOffline}
                 onClick={() => handleManualRefresh(false)}
-                className="px-3.5 py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900/80 border border-cyan-600/50 text-cyan-300 hover:text-cyan-200 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed min-h-[38px]"
+                className="px-3.5 min-h-[38px] rounded-xl bg-[var(--color-accent-primary-soft)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-strong)] text-[var(--color-accent-primary-hover)] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <RefreshCw className={cn('w-3.5 h-3.5', isPriceRefreshing && 'animate-spin')} />
-                <span>{isPriceRefreshing ? 'Updating...' : 'Refresh Prices'}</span>
+                <RefreshCw
+                  className={cn('w-3.5 h-3.5', isPriceRefreshing && 'animate-spin')}
+                />
+                <span>{isPriceRefreshing ? 'Updating…' : 'Refresh Prices'}</span>
               </button>
             </div>
           </div>
 
-          {/* Holdings Category Filter Chips */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 overflow-x-auto pb-1">
+          {/* Asset Category Filter Rail */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {[
-              { key: 'all' as const, label: 'All Holdings', count: activeHoldings.length },
+              { key: 'all' as const, label: 'All', count: activeHoldings.length },
               { key: 'stock' as const, label: 'Stocks', count: stocksCount },
               { key: 'etf' as const, label: 'ETFs', count: etfCount },
               { key: 'mutual_fund' as const, label: 'Mutual Funds', count: mfCount },
@@ -678,38 +749,43 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 : []),
               { key: 'ipo' as const, label: 'IPO Bids', count: activeIpos.length },
               { key: 'groww' as const, label: 'Groww Cash', count: undefined },
-              { key: 'archived' as const, label: 'Archived', count: archivedHoldings.length + archivedIpos.length },
-            ].map((cat) => (
-              <button
-                key={cat.key}
-                type="button"
-                id={`cat-${cat.key}`}
-                onClick={() => setHoldingCategory(cat.key)}
-                className={cn(
-                  'px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer font-heading flex items-center gap-1.5 min-h-[38px]',
-                  holdingCategory === cat.key
-                    ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                )}
-              >
-                <span>{cat.label}</span>
-                {cat.count !== undefined && (
-                  <span
-                    className={cn(
-                      'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                      holdingCategory === cat.key
-                        ? 'bg-white/20 text-white'
-                        : 'bg-slate-800 text-slate-400'
-                    )}
-                  >
-                    {cat.count}
-                  </span>
-                )}
-              </button>
-            ))}
+              {
+                key: 'archived' as const,
+                label: 'Archived',
+                count: archivedHoldings.length + archivedIpos.length,
+              },
+            ].map((cat) => {
+              const active = holdingCategory === cat.key;
+              return (
+                <button
+                  key={cat.key}
+                  type="button"
+                  id={`cat-${cat.key}`}
+                  onClick={() => setHoldingCategory(cat.key)}
+                  className={cn(
+                    'px-3.5 min-h-[38px] rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1.5 border shrink-0',
+                    active
+                      ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] font-semibold'
+                      : 'bg-[var(--color-bg-card)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]'
+                  )}
+                >
+                  <span>{cat.label}</span>
+                  {cat.count !== undefined && (
+                    <span
+                      className={cn(
+                        'text-[10px] tabular-nums',
+                        active ? 'opacity-85' : 'text-[var(--color-text-dim)]'
+                      )}
+                    >
+                      {cat.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Allocation and Trends (When category is 'all') */}
+          {/* Analytics Overview (Allocation, Performance, Trend) */}
           {activeHoldings.length > 0 && holdingCategory === 'all' && (
             <div className="space-y-4">
               <InvestmentAllocationCard holdings={activeHoldings} />
@@ -719,7 +795,10 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                 onEditHolding={(h) => setEditingHolding(h)}
                 onUpdatePrice={(h) => setPriceUpdateHolding(h)}
               />
-              <ErrorBoundary compact fallbackTitle="Portfolio trend chart unavailable">
+              <ErrorBoundary
+                compact
+                fallbackTitle="Portfolio trend chart unavailable"
+              >
                 <InvestmentTrendChart
                   snapshots={snapshots}
                   currentPortfolioValue={portfolioTotals.totalCurrent}
@@ -728,103 +807,182 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
             </div>
           )}
 
-          {/* Search & Sort Toolbar */}
+          {/* Groww Dedicated View */}
+          {holdingCategory === 'groww' && (
+            <GrowwBalanceCard
+              growwWallet={growwWallet}
+              holdings={activeHoldings}
+            />
+          )}
+
+          {/* Holdings Toolbar: Search, Sort & 4-Mode Display Switcher */}
           {holdingCategory !== 'groww' && (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[var(--color-text-dim)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search company, ticker, fund, broker..."
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
+                  placeholder="Search company, ticker, scheme, broker…"
+                  className="w-full pl-9 pr-9 min-h-[42px] rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-border-focus)] transition-colors"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
               {holdingCategory !== 'ipo' && (
-                <div className="w-full sm:w-48 shrink-0">
-                  <SelectField
-                    value={sortBy}
-                    onChange={(val) => setSortBy(val as SortOption)}
-                    options={[
-                      { value: 'value_desc', label: 'Highest Valuation', badge: 'Valuation', badgeColor: 'cyan' },
-                      { value: 'profit_desc', label: 'Highest Profit', badge: 'Profit', badgeColor: 'emerald' },
-                      { value: 'loss_desc', label: 'Highest Loss', badge: 'Loss', badgeColor: 'rose' },
-                      { value: 'return_desc', label: 'Highest Return %', badge: 'CAGR', badgeColor: 'amber' },
-                      { value: 'name_asc', label: 'Name (A-Z)', badge: 'A-Z', badgeColor: 'blue' },
-                    ]}
-                    triggerClassName="py-2.5 px-3 rounded-xl bg-slate-900 border-slate-800 text-xs"
-                  />
+                <div className="flex items-center gap-2 flex-nowrap">
+                  <div className="flex-1 min-w-0 sm:w-48 sm:flex-none shrink">
+                    <SelectField
+                      value={sortBy}
+                      onChange={(val) => setSortBy(val as SortOption)}
+                      options={[
+                        { value: 'value_desc', label: 'Highest Valuation', badge: 'Value', badgeColor: 'cyan' },
+                        { value: 'profit_desc', label: 'Highest Profit', badge: 'P/L', badgeColor: 'emerald' },
+                        { value: 'loss_desc', label: 'Highest Loss', badge: 'Loss', badgeColor: 'rose' },
+                        { value: 'return_desc', label: 'Highest Return %', badge: 'Return %', badgeColor: 'amber' },
+                        { value: 'name_asc', label: 'Name (A–Z)', badge: 'A–Z', badgeColor: 'blue' },
+                      ]}
+                      triggerClassName="min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
+                    />
+                  </div>
+
+                  {/* 4-Mode Display Switcher */}
+                  <div
+                    role="group"
+                    aria-label="Holdings display mode"
+                    className="inline-flex items-center p-1 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shrink-0"
+                  >
+                    {[
+                      {
+                        id: 'portfolio' as const,
+                        label: 'Portfolio',
+                        icon: LayoutGrid,
+                      },
+                      { id: 'ledger' as const, label: 'Ledger', icon: List },
+                      {
+                        id: 'terminal' as const,
+                        label: 'Terminal',
+                        icon: TableProperties,
+                      },
+                      {
+                        id: 'groups' as const,
+                        label: 'Groups',
+                        icon: FolderKanban,
+                      },
+                    ].map((m) => {
+                      const Icon = m.icon;
+                      const active = displayMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          id={`btn-inv-mode-${m.id}`}
+                          type="button"
+                          title={m.label}
+                          aria-label={`${m.label} view`}
+                          aria-pressed={active}
+                          onClick={() => handleDisplayModeChange(m.id)}
+                          className={cn(
+                            'min-h-[32px] min-w-[34px] px-2.5 rounded-lg inline-flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                            active
+                              ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] font-semibold'
+                              : 'text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)]'
+                          )}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span className="hidden xl:inline">{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* Groww Balance View */}
-          {holdingCategory === 'groww' && (
-            <GrowwBalanceCard growwWallet={growwWallet} holdings={activeHoldings} />
-          )}
-
-          {/* Holdings Cards List */}
+          {/* Holdings List / Grid / Terminal / Groups */}
           {holdingCategory !== 'ipo' && holdingCategory !== 'groww' && (
-            <div className="space-y-3">
-              <SectionHeader
-                title={
-                  holdingCategory === 'archived'
-                    ? 'Archived Holdings'
-                    : holdingCategory === 'stock'
-                    ? 'Direct Equities'
-                    : holdingCategory === 'etf'
-                    ? 'Exchange Traded Funds (ETFs)'
-                    : holdingCategory === 'mutual_fund'
-                    ? 'Mutual Fund Schemes'
-                    : holdingCategory === 'gold'
-                    ? 'Gold & Sovereign Bonds'
-                    : 'Portfolio Holdings'
-                }
-                subtitle="Equities, ETFs, mutual funds & sovereign bonds"
-                badge={
-                  <Badge variant="cyan" size="sm">
-                    {displayedHoldings.length} {displayedHoldings.length === 1 ? 'Holding' : 'Holdings'}
-                  </Badge>
-                }
-                actionText="Update Valuation"
-                onActionClick={() => {
-                  if (activeHoldings.length > 0) {
-                    setPriceUpdateHolding(activeHoldings[0]);
-                  } else {
-                    setIsAddHoldingOpen(true);
-                  }
-                }}
-              />
+            <section className="space-y-3.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--color-divider)]">
+                <div className="flex items-baseline gap-2.5">
+                  <h2 className="text-lg font-display font-medium text-[var(--color-text-primary)] tracking-tight">
+                    {categoryTitle}
+                  </h2>
+                  <span className="text-xs text-[var(--color-text-dim)] tabular-nums">
+                    {displayedHoldings.length}{' '}
+                    {displayedHoldings.length === 1 ? 'position' : 'positions'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeHoldings.length > 0) {
+                      setPriceUpdateHolding(activeHoldings[0]);
+                    } else {
+                      setIsAddHoldingOpen(true);
+                    }
+                  }}
+                  className="text-xs font-semibold text-[var(--color-accent-primary-hover)] hover:underline cursor-pointer"
+                >
+                  {activeHoldings.length > 0
+                    ? 'Update Valuation'
+                    : 'Add Holding'}
+                </button>
+              </div>
 
               {displayedHoldings.length === 0 ? (
-                <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 text-center space-y-3">
-                  <Layers className="w-10 h-10 text-slate-500 mx-auto" />
-                  <h4 className="text-sm font-bold text-slate-300 font-heading">
-                    {searchQuery ? 'No matching holdings found' : 'No holdings in this category'}
-                  </h4>
-                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                <div className="af-card rounded-2xl p-10 text-center space-y-3">
+                  <Layers className="w-7 h-7 text-[var(--color-text-dim)] mx-auto" />
+                  <h4 className="text-base font-display font-medium text-[var(--color-text-primary)]">
                     {searchQuery
-                      ? 'Try searching with a different ticker, scheme name, or broker.'
-                      : 'Add direct stocks, mutual funds, or gold bonds to start tracking.'}
+                      ? 'No matching holdings found'
+                      : holdingCategory === 'archived'
+                      ? 'No archived holdings'
+                      : 'No holdings in this category'}
+                  </h4>
+                  <p className="text-xs text-[var(--color-text-muted)] max-w-sm mx-auto">
+                    {searchQuery
+                      ? 'Try another ticker, fund name, or broker, or clear the search filter.'
+                      : 'Add equities, ETFs, mutual funds, gold, SGBs or private holdings to track them here.'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setIsAddHoldingOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 text-white text-xs font-bold shadow-lg shadow-cyan-900/30 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>+ Add Holding</span>
-                  </button>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    {searchQuery ? (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="px-4 min-h-[40px] rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] text-xs font-semibold cursor-pointer"
+                      >
+                        Clear Search
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setIsAddHoldingOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-[var(--color-accent-primary)] hover:bg-[var(--color-accent-primary-hover)] text-[var(--color-accent-contrast)] text-xs font-semibold cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add Holding</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              ) : (
+              ) : displayMode === 'portfolio' ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {displayedHoldings.map((holding) => (
                     <InvestmentHoldingCard
                       key={holding.id}
                       holding={holding}
+                      variant="portfolio"
                       isArchived={holdingCategory === 'archived'}
                       onSelect={(h) => setDetailHolding(h)}
                       onUpdatePrice={(h) => setPriceUpdateHolding(h)}
@@ -832,45 +990,182 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                       onViewHistory={(h) => setHistoryHolding(h)}
                       onArchive={async (id) => {
                         await archiveInvestment(id);
-                        showToast(`✓ Holding archived`);
+                        showToast('Holding archived');
                       }}
                       onRestore={async (id) => {
                         await restoreInvestment(id);
-                        showToast(`✓ Holding restored to active portfolio`);
+                        showToast('Holding restored');
                       }}
-                      onDelete={async (id) => {
-                        if (window.confirm('Are you sure you want to permanently delete this investment holding?')) {
-                          await deleteInvestment(id);
-                          showToast(`✓ Holding deleted permanently`);
-                        }
-                      }}
+                      onDelete={(id) =>
+                        setPendingDelete({
+                          kind: 'holding',
+                          id,
+                          label: holding.displayName || holding.name,
+                        })
+                      }
                     />
                   ))}
                 </div>
+              ) : displayMode === 'ledger' ? (
+                <div className="af-card rounded-2xl overflow-hidden">
+                  {displayedHoldings.map((holding) => (
+                    <InvestmentHoldingCard
+                      key={holding.id}
+                      holding={holding}
+                      variant="ledger"
+                      isArchived={holdingCategory === 'archived'}
+                      onSelect={(h) => setDetailHolding(h)}
+                      onUpdatePrice={(h) => setPriceUpdateHolding(h)}
+                      onEdit={(h) => setEditingHolding(h)}
+                      onViewHistory={(h) => setHistoryHolding(h)}
+                      onArchive={async (id) => {
+                        await archiveInvestment(id);
+                        showToast('Holding archived');
+                      }}
+                      onRestore={async (id) => {
+                        await restoreInvestment(id);
+                        showToast('Holding restored');
+                      }}
+                      onDelete={(id) =>
+                        setPendingDelete({
+                          kind: 'holding',
+                          id,
+                          label: holding.displayName || holding.name,
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              ) : displayMode === 'terminal' ? (
+                <div className="af-card rounded-2xl overflow-hidden">
+                  <div className="px-3 py-2 border-b border-[var(--color-divider)] bg-[var(--color-bg-subtle)] flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-dim)]">
+                    <span className="flex-1 min-w-0">Security / Broker</span>
+                    <span className="hidden md:block text-right w-24 shrink-0">
+                      Avg Cost
+                    </span>
+                    <span className="hidden sm:block text-right w-24 shrink-0">
+                      LTP / NAV
+                    </span>
+                    <span className="text-right w-24 sm:w-28 shrink-0">
+                      Value / %
+                    </span>
+                    <span className="w-[40px] sm:w-[72px] shrink-0" />
+                  </div>
+                  {displayedHoldings.map((holding) => (
+                    <InvestmentHoldingCard
+                      key={holding.id}
+                      holding={holding}
+                      variant="terminal"
+                      isArchived={holdingCategory === 'archived'}
+                      onSelect={(h) => setDetailHolding(h)}
+                      onUpdatePrice={(h) => setPriceUpdateHolding(h)}
+                      onEdit={(h) => setEditingHolding(h)}
+                      onViewHistory={(h) => setHistoryHolding(h)}
+                      onArchive={async (id) => {
+                        await archiveInvestment(id);
+                        showToast('Holding archived');
+                      }}
+                      onRestore={async (id) => {
+                        await restoreInvestment(id);
+                        showToast('Holding restored');
+                      }}
+                      onDelete={(id) =>
+                        setPendingDelete({
+                          kind: 'holding',
+                          id,
+                          label: holding.displayName || holding.name,
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {groupedHoldings.map((group) => (
+                    <div key={group.key} className="space-y-2.5">
+                      <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-[var(--color-divider)]">
+                        <div className="flex items-baseline gap-2">
+                          <h3 className="text-[15px] font-display font-medium text-[var(--color-text-primary)]">
+                            {group.label}
+                          </h3>
+                          <span className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
+                            {group.items.length}
+                          </span>
+                        </div>
+                        <span className="text-xs font-semibold text-[var(--color-text-secondary)] tabular-nums">
+                          {formatRupee(group.totalValue)}
+                        </span>
+                      </div>
+                      <div className="af-card rounded-2xl overflow-hidden">
+                        {group.items.map((holding) => (
+                          <InvestmentHoldingCard
+                            key={holding.id}
+                            holding={holding}
+                            variant="ledger"
+                            isArchived={holdingCategory === 'archived'}
+                            onSelect={(h) => setDetailHolding(h)}
+                            onUpdatePrice={(h) => setPriceUpdateHolding(h)}
+                            onEdit={(h) => setEditingHolding(h)}
+                            onViewHistory={(h) => setHistoryHolding(h)}
+                            onArchive={async (id) => {
+                              await archiveInvestment(id);
+                              showToast('Holding archived');
+                            }}
+                            onRestore={async (id) => {
+                              await restoreInvestment(id);
+                              showToast('Holding restored');
+                            }}
+                            onDelete={(id) =>
+                              setPendingDelete({
+                                kind: 'holding',
+                                id,
+                                label: holding.displayName || holding.name,
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
+            </section>
           )}
 
-          {/* IPO Bids List */}
-          {(holdingCategory === 'all' || holdingCategory === 'ipo' || holdingCategory === 'archived') && (
-            <div className="space-y-3 pt-2">
-              <SectionHeader
-                title={holdingCategory === 'archived' ? 'Archived IPOs' : 'Active IPO Tracker'}
-                subtitle="ASBA blocked funds & application statuses"
-                badge={
-                  <Badge variant="cyan" size="sm">
-                    {displayedIpos.length} {displayedIpos.length === 1 ? 'Application' : 'Applications'}
-                  </Badge>
-                }
-                actionText="+ Track New IPO"
-                onActionClick={() => setIsAddIpoOpen(true)}
-              />
+          {/* IPO Bids Section (card interior untouched — UI 07+ scope) */}
+          {(holdingCategory === 'all' ||
+            holdingCategory === 'ipo' ||
+            holdingCategory === 'archived') && (
+            <section className="space-y-3 pt-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--color-divider)]">
+                <div className="flex items-baseline gap-2.5">
+                  <h2 className="text-lg font-display font-medium text-[var(--color-text-primary)] tracking-tight">
+                    {holdingCategory === 'archived'
+                      ? 'Archived IPOs'
+                      : 'Active IPO Tracker'}
+                  </h2>
+                  <span className="text-xs text-[var(--color-text-dim)] tabular-nums">
+                    {displayedIpos.length}{' '}
+                    {displayedIpos.length === 1 ? 'application' : 'applications'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsAddIpoOpen(true)}
+                  className="text-xs font-semibold text-[var(--color-accent-primary-hover)] hover:underline cursor-pointer"
+                >
+                  + Track New IPO
+                </button>
+              </div>
 
               {displayedIpos.length === 0 ? (
-                <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 text-center space-y-2">
-                  <Building2 className="w-8 h-8 text-slate-500 mx-auto" />
-                  <p className="text-xs text-slate-400">
-                    {holdingCategory === 'archived' ? 'No archived IPO applications.' : 'No active IPO applications.'}
+                <div className="af-card rounded-2xl p-6 text-center space-y-1.5">
+                  <Building2 className="w-6 h-6 text-[var(--color-text-dim)] mx-auto" />
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    {holdingCategory === 'archived'
+                      ? 'No archived IPO applications.'
+                      : 'No active IPO applications.'}
                   </p>
                 </div>
               ) : (
@@ -884,28 +1179,29 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
                       onConvertToHolding={handleConvertIPOToHolding}
                       onArchive={async (id) => {
                         await archiveIPOApplication(id);
-                        showToast(`✓ IPO application archived`);
+                        showToast('IPO application archived');
                       }}
                       onRestore={async (id) => {
                         await restoreIPOApplication(id);
-                        showToast(`✓ IPO restored to active tracker`);
+                        showToast('IPO restored to active tracker');
                       }}
-                      onDelete={async (id) => {
-                        if (window.confirm('Are you sure you want to delete this IPO record?')) {
-                          await deleteIPOApplication(id);
-                          showToast(`✓ IPO record deleted`);
-                        }
-                      }}
+                      onDelete={(id) =>
+                        setPendingDelete({
+                          kind: 'ipo',
+                          id,
+                          label: ipo.companyName || ipo.name,
+                        })
+                      }
                     />
                   ))}
                 </div>
               )}
-            </div>
+            </section>
           )}
         </div>
       )}
 
-      {/* 4. SECTION 2: SIPS TAB (Displays ALL SIP records, prominent + Add SIP, full 3-dot menu) */}
+      {/* 4. SIPs TAB (UI 07+ scope preserved intact) */}
       {primaryTab === 'sips' && (
         <SIPSafetyDashboard
           sips={sips}
@@ -916,13 +1212,15 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           onToggleSIPStatus={async (sip) => {
             const nextStatus = sip.sipStatus === 'active' ? 'stopped' : 'active';
             await toggleSIPStatus(sip.id, nextStatus);
-            showToast(`✓ SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${sip.fundName}`);
+            showToast(
+              `SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${sip.fundName}`
+            );
           }}
           onDeleteSIP={(sip) => setSelectedSIPForDelete(sip)}
           onViewDetailsSIP={(sip) => setSelectedSIPForDetail(sip)}
           onRefreshSafety={async () => {
             await refreshSIPSafety();
-            showToast('✓ Evaluated bank balances for upcoming SIPs');
+            showToast('Evaluated bank balances for upcoming SIPs');
           }}
           onTransferFunds={(bankId) => {
             setTransferDefaultBankId(bankId);
@@ -932,10 +1230,12 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         />
       )}
 
-      {/* 5. SECTION 3: UPCOMING PAYMENTS TIMELINE */}
+      {/* 5. UPCOMING PAYMENTS */}
       {primaryTab === 'upcoming' && (
         <UpcomingSIPTimeline
-          evaluations={sipSafetyReport?.sipEvaluations || sipSafetyReport?.evaluations || []}
+          evaluations={
+            sipSafetyReport?.sipEvaluations || sipSafetyReport?.evaluations || []
+          }
           onEditSIP={(sipId) => {
             const found = sips.find((s) => s.id === sipId);
             if (found) setSelectedSIPForEdit(found);
@@ -943,9 +1243,12 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           onToggleSIPStatus={async (sipId) => {
             const found = sips.find((s) => s.id === sipId);
             if (found) {
-              const nextStatus = found.sipStatus === 'active' ? 'stopped' : 'active';
+              const nextStatus =
+                found.sipStatus === 'active' ? 'stopped' : 'active';
               await toggleSIPStatus(found.id, nextStatus);
-              showToast(`✓ SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${found.fundName}`);
+              showToast(
+                `SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${found.fundName}`
+              );
             }
           }}
           onAddSIP={() => setIsAddSIPOpen(true)}
@@ -956,7 +1259,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         />
       )}
 
-      {/* 6. SECTION 4: PAYMENT SAFETY & LIQUIDITY */}
+      {/* 6. PAYMENT SAFETY */}
       {primaryTab === 'safety' && (
         <PaymentSafetySection
           sips={sips}
@@ -964,7 +1267,7 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
           bankAccounts={bankAccounts}
           onRefreshSafety={async () => {
             await refreshSIPSafety();
-            showToast('✓ Evaluated bank balances for upcoming SIPs');
+            showToast('Evaluated bank balances for upcoming SIPs');
           }}
           onTransferFunds={(bankId) => {
             setTransferDefaultBankId(bankId);
@@ -974,16 +1277,17 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         />
       )}
 
-      {/* 7. ALL MODALS */}
-      {/* SIP Detail Modal */}
+      {/* 7. MODALS */}
       <SIPDetailModal
         isOpen={!!selectedSIPForDetail}
         sip={selectedSIPForDetail}
         safetyEval={
           selectedSIPForDetail
-            ? (sipSafetyReport?.sipEvaluations || sipSafetyReport?.evaluations || []).find(
-                (e) => e.sipId === selectedSIPForDetail.id
-              )
+            ? (
+                sipSafetyReport?.sipEvaluations ||
+                sipSafetyReport?.evaluations ||
+                []
+              ).find((e) => e.sipId === selectedSIPForDetail.id)
             : undefined
         }
         onClose={() => setSelectedSIPForDetail(null)}
@@ -994,7 +1298,9 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onToggleStatus={async (sip) => {
           const nextStatus = sip.sipStatus === 'active' ? 'stopped' : 'active';
           await toggleSIPStatus(sip.id, nextStatus);
-          showToast(`✓ SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${sip.fundName}`);
+          showToast(
+            `SIP ${nextStatus === 'active' ? 'resumed' : 'paused'} for ${sip.fundName}`
+          );
         }}
         onDelete={(sip) => {
           setSelectedSIPForDetail(null);
@@ -1007,7 +1313,6 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onRecordContribution={handleOpenRecordSIPContribution}
       />
 
-      {/* Holding Detail Modal */}
       <InvestmentDetailModal
         isOpen={!!detailHolding}
         holding={detailHolding}
@@ -1018,23 +1323,21 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onArchive={async (id) => {
           await archiveInvestment(id);
           setDetailHolding(null);
-          showToast(`✓ Holding archived`);
+          showToast('Holding archived');
         }}
         onRestore={async (id) => {
           await restoreInvestment(id);
           setDetailHolding(null);
-          showToast(`✓ Holding restored to active portfolio`);
+          showToast('Holding restored');
         }}
       />
 
-      {/* Add Investment Modal */}
       <AddInvestmentModal
         isOpen={isAddHoldingOpen}
         onClose={() => setIsAddHoldingOpen(false)}
         onSuccess={(msg) => showToast(msg)}
       />
 
-      {/* Edit Investment Modal */}
       <EditInvestmentModal
         isOpen={!!editingHolding}
         onClose={() => setEditingHolding(null)}
@@ -1045,7 +1348,6 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onSuccess={(msg) => showToast(msg)}
       />
 
-      {/* Manual Price Update Modal */}
       <UpdateInvestmentPriceModal
         isOpen={!!priceUpdateHolding}
         onClose={() => setPriceUpdateHolding(null)}
@@ -1056,29 +1358,29 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onSuccess={(msg) => showToast(msg)}
       />
 
-      {/* Investment Price History Modal */}
       <InvestmentPriceHistoryModal
         isOpen={!!historyHolding}
         onClose={() => setHistoryHolding(null)}
         holding={historyHolding}
       />
 
-      {/* Price Refresh Settings Modal */}
       <PriceRefreshSettingsModal
         isOpen={isSettingsModalOpen}
         onClose={() => setIsSettingsModalOpen(false)}
         onForceRefresh={() => handleManualRefresh(true)}
       />
 
-      {/* Price Refresh Summary Modal */}
       <PriceRefreshSummaryModal
         isOpen={isSummaryModalOpen}
         onClose={() => setIsSummaryModalOpen(false)}
         summary={activeSummary || lastPriceRefreshSummary}
         onForceRefresh={() => handleManualRefresh(true)}
+        onInspectHolding={(id) => {
+          const match = investments.find((h) => h.id === id);
+          if (match) setPriceUpdateHolding(match);
+        }}
       />
 
-      {/* Add / Edit IPO Modal */}
       <AddIPOModal
         isOpen={isAddIpoOpen || !!editingIpo}
         onClose={() => {
@@ -1096,7 +1398,6 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onSuccess={(msg) => showToast(msg)}
       />
 
-      {/* Add / Edit SIP Modal */}
       <SIPModal
         isOpen={isAddSIPOpen || !!selectedSIPForEdit}
         sipToEdit={selectedSIPForEdit}
@@ -1107,25 +1408,22 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         onSuccess={(msg) => showToast(msg)}
       />
 
-      {/* Delete SIP Confirmation Modal */}
       <DeleteSIPModal
         isOpen={!!selectedSIPForDelete}
         sip={selectedSIPForDelete}
         onClose={() => setSelectedSIPForDelete(null)}
         onConfirmDelete={async (sip) => {
           await deleteSIP(sip.id);
-          showToast(`✓ Deleted SIP mandate for ${sip.fundName}`);
+          showToast(`Deleted SIP mandate for ${sip.fundName}`);
         }}
       />
 
-      {/* Fund Transfer Modal (Triggered by SIP Insufficient Balance Alert) */}
       <BankTransferModal
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
         defaultDestinationBankId={transferDefaultBankId}
       />
 
-      {/* Record Investment & SIP Contribution Modal (Task 14) */}
       <RecordInvestmentModal
         isOpen={isRecordInvestmentOpen}
         onClose={() => {
@@ -1134,15 +1432,77 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ onQuickUpdateC
         }}
         initialValues={recordInvestmentInitialValues}
         onSuccess={(details) => {
-          showToast(`✓ Recorded ${formatRupee(details.amount)} contribution into ${details.investmentName}`);
+          showToast(
+            `Recorded ${formatRupee(details.amount)} contribution into ${details.investmentName}`
+          );
         }}
       />
 
-      {/* Toast Notification */}
+      {/* V3 Delete Confirmation Modal (replaces window.confirm) */}
+      {pendingDelete && (
+        <div
+          id="modal-confirm-delete-investment"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-bg-overlay)] backdrop-blur-sm"
+          onClick={() => !isDeleting && setPendingDelete(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm permanent deletion"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)] shrink-0">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-display font-medium text-[var(--color-text-primary)]">
+                  Delete {pendingDelete.kind === 'holding' ? 'Holding' : 'IPO Record'}?
+                </h3>
+                <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed">
+                  Permanently remove{' '}
+                  <strong className="text-[var(--color-text-primary)]">
+                    {pendingDelete.label}
+                  </strong>{' '}
+                  from your portfolio. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--color-divider)]">
+              <button
+                id="btn-cancel-delete-investment"
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setPendingDelete(null)}
+                className="px-4 min-h-[42px] rounded-xl text-xs font-medium border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                id="btn-confirm-delete-investment"
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="px-4 min-h-[42px] rounded-xl text-xs font-semibold bg-[var(--color-negative-soft)] hover:opacity-90 border border-[var(--color-negative-border)] text-[var(--color-negative)] transition-opacity cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting…' : 'Delete Permanently'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* V3 Toast */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/60 shadow-2xl text-xs font-bold text-white flex items-center gap-2 animate-in fade-in zoom-in-95 duration-150">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-2xl text-xs font-semibold text-[var(--color-text-primary)] flex items-center gap-2 max-w-[90vw]"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)] shrink-0" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
     </div>

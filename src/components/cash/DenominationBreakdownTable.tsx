@@ -1,20 +1,12 @@
-import React from 'react';
-import {
-  Banknote,
-  Coins,
-  Layers,
-  Sparkles,
-  Info,
-  SlidersHorizontal,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { SlidersHorizontal, LayoutGrid, List } from 'lucide-react';
+import { CashDenomination } from '../../types';
 import {
   DenominationRow,
   STANDARD_DENOMINATIONS_LIST,
   getDenominationKey,
 } from './DenominationRow';
-import { CashDenomination } from '../../types';
-import { Badge } from '../ui/Badge';
-import { formatRupee } from '../../utils/formatters';
+import { getGlobalDisplayPreferences } from '../../utils/formatters';
 
 interface DenominationBreakdownTableProps {
   denominations: CashDenomination[];
@@ -31,31 +23,16 @@ export const DenominationBreakdownTable: React.FC<DenominationBreakdownTableProp
   onUpdateDenomination,
   onOpenEditAll,
 }) => {
-  // Merge provided denominations with full standard list so all denominations (including 20 note & 20 coin) are present
-  const fullDenominationsList: CashDenomination[] = STANDARD_DENOMINATIONS_LIST.map((config) => {
-    const existing = denominations.find((d) => {
-      if (d.variantKey) return d.variantKey === config.key;
-      if (d.denomination === config.denomination) {
-        if (config.key === '20_coin' || config.key === '10_coin') {
-          return d.type === 'coin';
-        }
-        if (config.key === '20_note' || config.key === '10_note') {
-          return d.type === 'note' || !d.type;
-        }
-        return true;
-      }
-      return false;
-    });
+  const [compactView, setCompactView] = useState(false);
+  const isPrivate = getGlobalDisplayPreferences().privacyMode;
 
-    if (existing) {
-      return {
-        ...existing,
-        variantKey: config.key,
-        type: config.type,
-      };
-    }
+  // Build ordered list matching all 12 standard INR denominations (notes + coins)
+  const items = STANDARD_DENOMINATIONS_LIST.map((config) => {
+    const existing = denominations.find(
+      (x) => getDenominationKey(x) === config.key
+    );
 
-    return {
+    const data: CashDenomination = existing || {
       denomination: config.denomination,
       count: 0,
       oldCount: 0,
@@ -63,52 +40,110 @@ export const DenominationBreakdownTable: React.FC<DenominationBreakdownTableProp
       type: config.type,
       variantKey: config.key,
     };
+
+    return { config, data };
   });
 
-  const totalItemsCount = fullDenominationsList.reduce((sum, d) => sum + Number(d.count || 0), 0);
+  const activeUnitCount = items.reduce((sum, item) => {
+    const d = item.data;
+    const explicit = Number(d.oldCount || 0) + Number(d.newCount || 0);
+    return sum + Math.max(0, explicit > 0 ? explicit : Number(d.count || 0));
+  }, 0);
 
   return (
-    <div id="afinity-denomination-breakdown" className="space-y-3.5">
-      {/* Section Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-slate-100 font-heading">
-              Denomination Inventory
-            </h3>
-            <Badge variant="gold" size="sm">
-              {totalItemsCount} Total Units
-            </Badge>
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Physical banknotes & coins separated by face value, coin/currency type, and series
+    <div id="afinity-denomination-breakdown" data-ui-v2="" className="space-y-3">
+      {/* Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-0.5">
+        <div className="min-w-0">
+          <h3 className="font-display text-lg text-[var(--color-text-primary)] leading-tight">
+            Denomination Inventory
+          </h3>
+          <p className="text-[11px] text-[var(--color-text-muted)] tabular-nums mt-0.5">
+            {isPrivate
+              ? '•• units across 12 INR series'
+              : `${activeUnitCount.toLocaleString('en-IN')} ${activeUnitCount === 1 ? 'unit' : 'units'} across 12 INR series`}
           </p>
         </div>
 
-        {onOpenEditAll && (
-          <button
-            type="button"
-            onClick={onOpenEditAll}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer font-heading transition-all"
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Standard / Compact Toggle */}
+          <div
+            role="group"
+            aria-label="Denomination view mode"
+            className="inline-flex items-center p-0.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Full Recount</span>
-          </button>
-        )}
+            <button
+              type="button"
+              id="btn-denom-view-standard"
+              onClick={() => setCompactView(false)}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                !compactView
+                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Detailed</span>
+            </button>
+            <button
+              type="button"
+              id="btn-denom-view-compact"
+              onClick={() => setCompactView(true)}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                compactView
+                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Compact</span>
+            </button>
+          </div>
+
+          {onOpenEditAll && (
+            <button
+              type="button"
+              id="btn-full-recount"
+              onClick={onOpenEditAll}
+              className="min-h-[36px] px-3 rounded-xl bg-[var(--color-accent-primary-soft)] hover:opacity-90 border border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Full Recount</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Denomination Rows */}
-      <div className="space-y-2.5">
-        {fullDenominationsList.map((denom) => (
-          <DenominationRow
-            key={denom.variantKey || `${denom.denomination}_${denom.type || 'note'}`}
-            denomination={denom}
-            totalVaultCash={totalCash}
-            isEditable={isEditable}
-            onChange={onUpdateDenomination}
-          />
-        ))}
-      </div>
+      {/* Inventory Rows */}
+      {compactView ? (
+        <div className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] divide-y divide-[var(--color-divider)] overflow-hidden shadow-[var(--card-shadow)]">
+          {items.map(({ config, data }) => (
+            <DenominationRow
+              key={config.key}
+              denomination={data}
+              totalVaultCash={totalCash}
+              isEditable={isEditable}
+              compact={true}
+              onChange={onUpdateDenomination}
+              configOverride={config}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {items.map(({ config, data }) => (
+            <DenominationRow
+              key={config.key}
+              denomination={data}
+              totalVaultCash={totalCash}
+              isEditable={isEditable}
+              compact={false}
+              onChange={onUpdateDenomination}
+              configOverride={config}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 };

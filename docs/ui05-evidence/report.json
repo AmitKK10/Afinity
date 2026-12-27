@@ -1,0 +1,384 @@
+{
+  "timestamp": "2026-12-27T11:02:14.782Z",
+  "viewports": [
+    {
+      "tab": "wallets",
+      "name": "vp_320",
+      "width": 320,
+      "height": 640,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false,
+      "screenshot": "wallets_vp_320_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_360",
+      "width": 360,
+      "height": 740,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false,
+      "screenshot": "wallets_vp_360_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_375",
+      "width": 375,
+      "height": 812,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "overflow": false,
+      "screenshot": "wallets_vp_375_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_390",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false,
+      "screenshot": "wallets_vp_390_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_412",
+      "width": 412,
+      "height": 915,
+      "scrollWidth": 412,
+      "innerWidth": 412,
+      "overflow": false,
+      "screenshot": "wallets_vp_412_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_430",
+      "width": 430,
+      "height": 932,
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "overflow": false,
+      "screenshot": "wallets_vp_430_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_768",
+      "width": 768,
+      "height": 1024,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false,
+      "screenshot": "wallets_vp_768_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_1280",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflow": false,
+      "screenshot": "wallets_vp_1280_dark.png"
+    },
+    {
+      "tab": "wallets",
+      "name": "vp_1440",
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false,
+      "screenshot": "wallets_vp_1440_dark.png"
+    },
+    {
+      "tab": "cash",
+      "name": "vp_320",
+      "width": 320,
+      "height": 640,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_360",
+      "width": 360,
+      "height": 740,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_375",
+      "width": 375,
+      "height": 812,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_390",
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_412",
+      "width": 412,
+      "height": 915,
+      "scrollWidth": 412,
+      "innerWidth": 412,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_430",
+      "width": 430,
+      "height": 932,
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_768",
+      "width": 768,
+      "height": 1024,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_1280",
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflow": false
+    },
+    {
+      "tab": "cash",
+      "name": "vp_1440",
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false
+    }
+  ],
+  "themes": [
+    {
+      "themeId": "titanium_dark",
+      "dataTheme": "titanium_dark",
+      "hasLightClass": false,
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyColor": "rgb(245, 240, 232)",
+      "screenshot": "theme_titanium_dark_wallets_390.png"
+    },
+    {
+      "themeId": "midnight_amoled",
+      "dataTheme": "midnight_amoled",
+      "hasLightClass": false,
+      "bodyBg": "rgb(0, 0, 0)",
+      "bodyColor": "rgb(248, 247, 244)",
+      "screenshot": "theme_midnight_amoled_wallets_390.png"
+    },
+    {
+      "themeId": "royal_sapphire",
+      "dataTheme": "royal_sapphire",
+      "hasLightClass": false,
+      "bodyBg": "rgb(9, 14, 26)",
+      "bodyColor": "rgb(241, 243, 248)",
+      "screenshot": "theme_royal_sapphire_wallets_390.png"
+    },
+    {
+      "themeId": "emerald_wealth",
+      "dataTheme": "emerald_wealth",
+      "hasLightClass": false,
+      "bodyBg": "rgb(8, 17, 14)",
+      "bodyColor": "rgb(241, 246, 243)",
+      "screenshot": "theme_emerald_wealth_wallets_390.png"
+    },
+    {
+      "themeId": "luxury_gold",
+      "dataTheme": "luxury_gold",
+      "hasLightClass": false,
+      "bodyBg": "rgb(20, 15, 10)",
+      "bodyColor": "rgb(250, 244, 232)",
+      "screenshot": "theme_luxury_gold_wallets_390.png"
+    },
+    {
+      "themeId": "graphite_silver",
+      "dataTheme": "graphite_silver",
+      "hasLightClass": false,
+      "bodyBg": "rgb(18, 19, 22)",
+      "bodyColor": "rgb(244, 245, 247)",
+      "screenshot": "theme_graphite_silver_wallets_390.png"
+    },
+    {
+      "themeId": "aurora_violet",
+      "dataTheme": "aurora_violet",
+      "hasLightClass": false,
+      "bodyBg": "rgb(17, 12, 22)",
+      "bodyColor": "rgb(246, 242, 248)",
+      "screenshot": "theme_aurora_violet_wallets_390.png"
+    },
+    {
+      "themeId": "pearl_light",
+      "dataTheme": "pearl_light",
+      "hasLightClass": true,
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "screenshot": "theme_pearl_light_wallets_390.png"
+    },
+    {
+      "themeId": "high_contrast_light",
+      "dataTheme": "high_contrast_light",
+      "hasLightClass": true,
+      "bodyBg": "rgb(243, 244, 242)",
+      "bodyColor": "rgb(15, 20, 17)",
+      "screenshot": "theme_high_contrast_light_wallets_390.png"
+    }
+  ],
+  "fontsLoaded": [
+    "Fraunces Variable",
+    "Manrope Variable"
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "nativeDialogs": [],
+  "textChecks": {
+    "cash": {
+      "hasDoubleRupee": false,
+      "hasNaN": false,
+      "hasUndefined": false,
+      "has12InrSeries": true,
+      "hasFabricatedTimestamp": false,
+      "hasTotalCash": true
+    },
+    "wallets": {
+      "hasDoubleRupee": false,
+      "hasNaN": false,
+      "hasUndefined": false,
+      "hasAmazonPay": true,
+      "hasPaytm": true,
+      "hasExcluded": true,
+      "hasOverdraft": true,
+      "hasCashback": true
+    }
+  },
+  "workflows": {
+    "denominationStudioOpens": true,
+    "studioShowsUnsavedDiff": true,
+    "cashRecountPersisted": {
+      "before": 19320,
+      "after": 21320,
+      "delta": 2000,
+      "passed": true
+    },
+    "addCashVaultModalOpens": true,
+    "cashTransferModalOpens": true,
+    "privacyMasksCash": true,
+    "walletDisplayMode_passes": true,
+    "walletDisplayMode_ledger": true,
+    "walletDisplayMode_compact": true,
+    "privacyMasksWallets": true,
+    "addWalletModalOpens": true,
+    "createWallet": {
+      "beforeCount": 5,
+      "afterCount": 6,
+      "beforeIncluded": 6325.5,
+      "afterIncluded": 7525.5,
+      "passed": true
+    },
+    "walletTransferModalOpens": true,
+    "bankToWalletNeutrality": {
+      "netWorthBefore": 178845.5,
+      "netWorthAfter": 178845.5,
+      "bankBefore": 150000,
+      "bankAfter": 149000,
+      "walletBefore": 7525.5,
+      "walletAfter": 8525.5,
+      "passed": true
+    },
+    "transferHistoryModalOpens": true,
+    "cashbackModalOpens": true,
+    "cashbackEarnNoDoubleCount": {
+      "beforeIncluded": 8525.5,
+      "afterIncluded": 8675.5,
+      "delta": 150,
+      "passed": true
+    },
+    "cashbackHistoryModalOpens": true,
+    "updateWalletBalanceModalOpens": true,
+    "walletHistoryModalOpens": true,
+    "editWalletModalOpens": true,
+    "archiveWalletModalOpens": true,
+    "deleteWalletConfirmModalOpens": true,
+    "deleteWalletCancelPreserves": true,
+    "deleteWalletConfirmed": {
+      "beforeCount": 6,
+      "afterCount": 5,
+      "passed": true
+    }
+  },
+  "screenshots": [
+    "cash_empty_state_390.png",
+    "wallets_empty_state_390.png",
+    "cash_full_390_dark.png",
+    "cash_denom_compact_table_390.png",
+    "modal_cash_studio_standard_390.png",
+    "modal_cash_studio_compact_390.png",
+    "modal_cash_studio_unsaved_390.png",
+    "modal_add_cash_vault_390.png",
+    "modal_cash_transfer_390.png",
+    "accounts_privacy_cash_390.png",
+    "cash_full_390_light.png",
+    "cash_desktop_1440_light.png",
+    "cash_desktop_1440_dark.png",
+    "wallets_full_390_dark.png",
+    "section_cashback_390.png",
+    "wallets_mode_passes_390.png",
+    "wallets_mode_ledger_390.png",
+    "wallets_mode_compact_390.png",
+    "accounts_privacy_wallets_390.png",
+    "wallets_full_390_light.png",
+    "wallets_desktop_1440_light.png",
+    "wallets_desktop_1440_dark.png",
+    "modal_add_wallet_390.png",
+    "modal_wallet_transfer_390.png",
+    "modal_wallet_transfer_history_390.png",
+    "modal_cashback_earn_390.png",
+    "modal_cashback_history_390.png",
+    "modal_wallet_update_balance_390.png",
+    "modal_wallet_history_390.png",
+    "modal_wallet_edit_390.png",
+    "modal_wallet_archive_390.png",
+    "modal_wallet_delete_confirm_390.png",
+    "wallets_vp_320_dark.png",
+    "wallets_vp_360_dark.png",
+    "wallets_vp_375_dark.png",
+    "wallets_vp_390_dark.png",
+    "wallets_vp_412_dark.png",
+    "wallets_vp_430_dark.png",
+    "wallets_vp_768_dark.png",
+    "wallets_vp_1280_dark.png",
+    "wallets_vp_1440_dark.png",
+    "theme_titanium_dark_wallets_390.png",
+    "theme_midnight_amoled_wallets_390.png",
+    "theme_royal_sapphire_wallets_390.png",
+    "theme_emerald_wealth_wallets_390.png",
+    "theme_luxury_gold_wallets_390.png",
+    "theme_graphite_silver_wallets_390.png",
+    "theme_aurora_violet_wallets_390.png",
+    "theme_pearl_light_wallets_390.png",
+    "theme_high_contrast_light_wallets_390.png"
+  ]
+}

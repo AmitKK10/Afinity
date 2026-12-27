@@ -1,0 +1,84 @@
+{
+  "timestamp": "2026-12-27T11:28:11.433Z",
+  "e2eResults": {
+    "displayModePersisted": true,
+    "createHoldingWorked": true,
+    "editHoldingWorked": true,
+    "updatePriceWorked": true,
+    "deleteCancelPreserved": true,
+    "deleteConfirmRemoved": true,
+    "privacyMaskedHero": true,
+    "privacyMaskedCard": true
+  },
+  "consoleErrors": [],
+  "externalConsoleErrorsCount": 192,
+  "pageErrors": [],
+  "nativeDialogs": [],
+  "overflowChecks": [
+    {
+      "viewport": "vp_320",
+      "width": 320,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_360",
+      "width": 360,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_375",
+      "width": 375,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_390",
+      "width": 390,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_412",
+      "width": 412,
+      "scrollWidth": 412,
+      "innerWidth": 412,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_430",
+      "width": 430,
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_768",
+      "width": 768,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_1280",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflow": false
+    },
+    {
+      "viewport": "vp_1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false
+    }
+  ],
+  "overflowCount": 0,
+  "screenshotCount": 31
+}

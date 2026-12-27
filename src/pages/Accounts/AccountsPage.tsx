@@ -56,7 +56,7 @@ import { FDActionModal } from '../../components/banks/FDActionModal';
 import { UpdateBankBalanceModal } from '../../components/banks/UpdateBankBalanceModal';
 import { CloseBankAccountModal } from '../../components/banks/CloseBankAccountModal';
 import { BankTransferHistoryModal } from '../../components/banks/BankTransferHistoryModal';
-import { STANDARD_DENOMINATIONS_LIST } from '../../components/cash/DenominationRow';
+import { STANDARD_DENOMINATIONS_LIST, getDenominationKey } from '../../components/cash/DenominationRow';
 
 import { formatRupee, formatExactRupee, formatPriceUpdatedTime } from '../../utils/formatters';
 import {
@@ -64,6 +64,11 @@ import {
   loadAccountsDisplayMode,
   saveAccountsDisplayMode,
 } from '../../utils/accountsDisplayPrefs';
+import {
+  WalletDisplayMode,
+  loadWalletsDisplayMode,
+  saveWalletsDisplayMode,
+} from '../../utils/walletsDisplayPrefs';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { BankAccount, FixedDepositAccount, CashDenomination, DigitalWallet } from '../../types';
 
@@ -158,6 +163,14 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
   const [selectedWalletForTransferHistory, setSelectedWalletForTransferHistory] = useState<DigitalWallet | null>(null);
   const [selectedWalletForArchive, setSelectedWalletForArchive] = useState<DigitalWallet | null>(null);
   const [selectedWalletForHistory, setSelectedWalletForHistory] = useState<DigitalWallet | null>(null);
+  const [walletDisplayMode, setWalletDisplayMode] = useState<WalletDisplayMode>(() => loadWalletsDisplayMode());
+  const [pendingDeleteWallet, setPendingDeleteWallet] = useState<DigitalWallet | null>(null);
+  const [isDeletingWallet, setIsDeletingWallet] = useState<boolean>(false);
+
+  const handleWalletDisplayModeChange = (mode: WalletDisplayMode) => {
+    setWalletDisplayMode(mode);
+    saveWalletsDisplayMode(mode);
+  };
 
   // Other Modals state
   const [isAddAccountModalOpen, setIsAddAccountModalOpen] = useState(false);
@@ -238,20 +251,9 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
     ? null
     : activeCash.find((c) => c.id === selectedCashVaultId);
 
-  // Helper to normalize denomination keys
-  const getNormKey = (d: { denomination: number; type?: string; variantKey?: string }) => {
-    if (d.variantKey) return d.variantKey;
-    if (d.type === 'coin' && (d.denomination === 20 || d.denomination === 10)) {
-      return `${d.denomination}_coin`;
-    }
-    if (d.type === 'note' && (d.denomination === 20 || d.denomination === 10)) {
-      return `${d.denomination}_note`;
-    }
-    if (d.denomination === 5 || d.denomination === 2 || d.denomination === 1) {
-      return `${d.denomination}_currency`;
-    }
-    return `${d.denomination}_note`;
-  };
+  // Helper to normalize denomination keys using canonical mapping
+  const getNormKey = (d: { denomination: number; type?: string; variantKey?: string }) =>
+    getDenominationKey(d);
 
   // Compute aggregated denominations for 'all' or specific vault
   const displayedDenominations: CashDenomination[] = useMemo(() => {
@@ -322,7 +324,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
   const currentDisplayCash = currentCashVault ? Number(currentCashVault.balance || 0) : totalCashBalance;
 
   const lastVaultUpdatedTimestamp = currentCashVault?.lastUpdated || currentCashVault?.updatedAt || activeCash[0]?.lastUpdated || activeCash[0]?.updatedAt;
-  const vaultUpdatedDisplay = lastVaultUpdatedTimestamp ? formatPriceUpdatedTime(lastVaultUpdatedTimestamp) : 'Just now';
+  const vaultUpdatedDisplay = lastVaultUpdatedTimestamp ? formatPriceUpdatedTime(lastVaultUpdatedTimestamp) : undefined;
 
   const handleUpdateSingleDenom = async (updated: CashDenomination) => {
     const targetVault = currentCashVault || activeCash[0];
@@ -1404,43 +1406,81 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
             <WalletDistributionChart wallets={activeWallets} />
           )}
 
-          {/* Search, Filter & Sort Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-neutral-900/80 border border-neutral-800">
-            {/* Search */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-2.5" />
-              <input
-                type="text"
-                value={walletSearchQuery}
-                onChange={(e) => setWalletSearchQuery(e.target.value)}
-                placeholder="Search wallet name, provider (Amazon, Paytm), notes..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-neutral-950/80 border border-neutral-800 text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-indigo-500"
-              />
+          {/* Search, Filter, Sort & Display Mode Bar */}
+          <div
+            data-ui-v2=""
+            className="flex flex-col gap-3 p-3.5 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-[var(--card-shadow)]"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              {/* Search */}
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[var(--color-text-dim)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  id="wallet-search-input"
+                  type="text"
+                  value={walletSearchQuery}
+                  onChange={(e) => setWalletSearchQuery(e.target.value)}
+                  placeholder="Search wallet or provider..."
+                  className="w-full min-h-[40px] pl-9 pr-4 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs focus:outline-none focus:border-[var(--color-border-focus)]"
+                />
+              </div>
+
+              {/* 3-Mode Wallet Display Switcher */}
+              <div
+                role="group"
+                aria-label="Wallet display mode"
+                className="inline-flex items-center p-0.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] shrink-0 self-start sm:self-auto"
+              >
+                {([
+                  { key: 'passes' as const, label: 'Passes', icon: LayoutGrid },
+                  { key: 'ledger' as const, label: 'Ledger', icon: List },
+                  { key: 'compact' as const, label: 'Compact', icon: Rows3 },
+                ]).map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={key}
+                    id={`btn-wallet-mode-${key}`}
+                    type="button"
+                    onClick={() => handleWalletDisplayModeChange(key)}
+                    aria-pressed={walletDisplayMode === key}
+                    className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                      walletDisplayMode === key
+                        ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Filter Chips & Sort */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-              {[
-                { key: 'all' as const, label: 'All' },
-                { key: 'active' as const, label: 'Active' },
-                { key: 'archived' as const, label: 'Archived' },
-                { key: 'included' as const, label: 'Included in Net Worth' },
-                { key: 'excluded' as const, label: 'Excluded' },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setWalletFilter(f.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                    walletFilter === f.key
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                      : 'bg-neutral-800 text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--color-divider)]">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {[
+                  { key: 'all' as const, label: 'All' },
+                  { key: 'active' as const, label: 'Active' },
+                  { key: 'archived' as const, label: 'Archived' },
+                  { key: 'included' as const, label: 'In Net Worth' },
+                  { key: 'excluded' as const, label: 'Excluded' },
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setWalletFilter(f.key)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border cursor-pointer ${
+                      walletFilter === f.key
+                        ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]'
+                        : 'bg-transparent text-[var(--color-text-muted)] border-[var(--color-border-subtle)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
 
-              <div className="min-w-[140px]">
+              <div className="min-w-[150px] shrink-0">
                 <SelectField
                   value={walletSortBy}
                   onChange={(val) => setWalletSortBy(val as any)}
@@ -1450,44 +1490,51 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                     { value: 'recent', label: 'Recently Updated', badge: 'Time', badgeColor: 'cyan' },
                     { value: 'name', label: 'Name A-Z', badge: 'A-Z', badgeColor: 'blue' },
                   ]}
-                  triggerClassName="py-1.5 px-3 rounded-xl bg-neutral-800 text-neutral-200 border-neutral-700 text-xs"
+                  triggerClassName="min-h-[36px] py-1.5 px-3 rounded-xl text-xs"
                 />
               </div>
             </div>
           </div>
 
-          {/* Wallets Grid */}
+          {/* Wallets Collection */}
           <div className="space-y-4">
             {filteredWallets.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-neutral-900/40 border border-neutral-800 text-center space-y-3">
-                <Smartphone className="w-8 h-8 text-neutral-600 mx-auto" />
-                <div className="text-sm font-bold text-neutral-300">
+              <div
+                id="wallets-empty-state"
+                data-ui-v2=""
+                className="p-8 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-center space-y-3 shadow-[var(--card-shadow)]"
+              >
+                <div className="w-11 h-11 rounded-2xl bg-[var(--color-info-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-info)] mx-auto">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div className="font-display text-lg text-[var(--color-text-primary)]">
                   {walletFilter === 'archived'
                     ? 'No archived wallets found'
                     : 'No matching wallets found'}
                 </div>
-                <p className="text-xs text-neutral-500 max-w-sm mx-auto">
+                <p className="text-xs text-[var(--color-text-muted)] max-w-sm mx-auto">
                   {walletFilter === 'archived'
                     ? 'Closed or archived wallets will appear here with preserved audit records.'
-                    : 'Add a new digital wallet like Amazon Pay, Paytm, or a custom stored balance.'}
+                    : 'Add a digital wallet such as Amazon Pay, Paytm, or a dedicated rewards balance.'}
                 </p>
                 {walletFilter !== 'archived' && (
                   <button
                     type="button"
                     onClick={() => setIsAddWalletOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition-all"
+                    className="min-h-[42px] inline-flex items-center gap-1.5 px-4 rounded-xl bg-[var(--color-accent-primary)] hover:opacity-95 text-[var(--color-accent-contrast)] text-xs font-semibold shadow-sm transition-all cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Wallet</span>
                   </button>
                 )}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ) : walletDisplayMode === 'passes' ? (
+              <div id="wallets-collection-passes" className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {filteredWallets.map((wallet) => (
                   <WalletCard
                     key={wallet.id}
                     wallet={wallet}
+                    variant="passes"
                     onTransfer={(w) => {
                       setWalletTransferInitialWalletId(w.id);
                       setWalletTransferInitialMode('bank_to_wallet');
@@ -1502,12 +1549,36 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                         showToast(`✓ Restored ${w.displayName || w.name}`)
                       );
                     }}
-                    onDelete={async (w) => {
-                      if (window.confirm(`Are you sure you want to permanently delete wallet "${w.displayName || w.name}"?`)) {
-                        await deleteWallet(w.id);
-                        showToast(`✓ Deleted wallet ${w.displayName || w.name}`);
-                      }
+                    onDelete={(w) => setPendingDeleteWallet(w)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div
+                id={`wallets-collection-${walletDisplayMode}`}
+                data-ui-v2=""
+                className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] divide-y divide-[var(--color-divider)] overflow-visible shadow-[var(--card-shadow)]"
+              >
+                {filteredWallets.map((wallet) => (
+                  <WalletCard
+                    key={wallet.id}
+                    wallet={wallet}
+                    variant={walletDisplayMode}
+                    onTransfer={(w) => {
+                      setWalletTransferInitialWalletId(w.id);
+                      setWalletTransferInitialMode('bank_to_wallet');
+                      setIsWalletTransferOpen(true);
                     }}
+                    onUpdateBalance={(w) => setSelectedWalletForBalanceUpdate(w)}
+                    onViewHistory={(w) => setSelectedWalletForHistory(w)}
+                    onEdit={(w) => setSelectedWalletForEdit(w)}
+                    onArchive={(w) => setSelectedWalletForArchive(w)}
+                    onRestore={(w) => {
+                      restoreWallet(w.id).then(() =>
+                        showToast(`✓ Restored ${w.displayName || w.name}`)
+                      );
+                    }}
+                    onDelete={(w) => setPendingDeleteWallet(w)}
                   />
                 ))}
               </div>
@@ -1527,22 +1598,26 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
             onActionClick={() => setActiveTab('wallets')}
           />
           {activeWallets.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-neutral-900/40 border border-neutral-800 text-center">
-              <p className="text-xs text-neutral-400">No active digital wallets configured.</p>
+            <div
+              data-ui-v2=""
+              className="p-6 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-center space-y-2"
+            >
+              <p className="text-xs text-[var(--color-text-muted)]">No active digital wallets configured.</p>
               <button
                 type="button"
                 onClick={() => setIsAddWalletOpen(true)}
-                className="mt-2 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                className="text-xs font-semibold text-[var(--color-accent-primary-hover)] hover:opacity-80 cursor-pointer"
               >
                 + Add Amazon Pay, Paytm or Cashback Wallet
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {activeWallets.map((w) => (
                 <WalletCard
                   key={w.id}
                   wallet={w}
+                  variant="passes"
                   onTransfer={(wallet) => {
                     setWalletTransferInitialWalletId(wallet.id);
                     setWalletTransferInitialMode('bank_to_wallet');
@@ -1557,12 +1632,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                       showToast(`✓ Restored ${w.displayName || w.name}`)
                     );
                   }}
-                  onDelete={async (wallet) => {
-                    if (window.confirm(`Are you sure you want to permanently delete wallet "${wallet.displayName || wallet.name}"?`)) {
-                      await deleteWallet(wallet.id);
-                      showToast(`✓ Deleted wallet ${wallet.displayName || wallet.name}`);
-                    }
-                  }}
+                  onDelete={(wallet) => setPendingDeleteWallet(wallet)}
                 />
               ))}
             </div>
@@ -1976,6 +2046,84 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                   className="min-h-[40px] px-4 rounded-xl bg-[var(--color-negative)] hover:opacity-90 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {isDeletingEntity ? 'Deleting…' : 'Delete Permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* V3 Delete Confirmation Modal (Digital Wallet) */}
+      {pendingDeleteWallet && (
+        <div
+          id="modal-confirm-delete-wallet"
+          data-ui-v2=""
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--color-bg-overlay)] backdrop-blur-sm animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-wallet-title"
+          onClick={() => !isDeletingWallet && setPendingDeleteWallet(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[var(--radius-2xl,1.5rem)] bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)] shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3
+                    id="confirm-delete-wallet-title"
+                    className="font-display text-lg text-[var(--color-text-primary)] leading-tight"
+                  >
+                    Delete Digital Wallet?
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed">
+                    This will permanently remove{' '}
+                    <span className="font-semibold text-[var(--color-text-primary)]">
+                      {pendingDeleteWallet.displayName || pendingDeleteWallet.name}
+                    </span>{' '}
+                    from your wallets list. This action cannot be undone.
+                  </p>
+                  <p className="text-[11px] text-[var(--color-text-dim)] mt-2 tabular-nums">
+                    Current balance: {formatRupee(Number(pendingDeleteWallet.balance || 0))}
+                    {pendingDeleteWallet.includeInNetWorth !== false
+                      ? ' · Included in Net Worth'
+                      : ' · Excluded from Net Worth'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--color-divider)]">
+                <button
+                  type="button"
+                  id="btn-cancel-delete-wallet"
+                  disabled={isDeletingWallet}
+                  onClick={() => setPendingDeleteWallet(null)}
+                  className="min-h-[42px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  id="btn-confirm-delete-wallet"
+                  disabled={isDeletingWallet}
+                  onClick={async () => {
+                    setIsDeletingWallet(true);
+                    try {
+                      const label = pendingDeleteWallet.displayName || pendingDeleteWallet.name;
+                      await deleteWallet(pendingDeleteWallet.id);
+                      showToast(`✓ Deleted wallet ${label}`);
+                      setPendingDeleteWallet(null);
+                    } finally {
+                      setIsDeletingWallet(false);
+                    }
+                  }}
+                  className="min-h-[42px] px-4 rounded-xl bg-[var(--color-negative)] hover:opacity-90 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {isDeletingWallet ? 'Deleting…' : 'Delete Permanently'}
                 </button>
               </div>
             </div>

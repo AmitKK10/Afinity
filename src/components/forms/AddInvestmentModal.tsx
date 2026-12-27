@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, ArrowRight, ShieldCheck, Sparkles, TrendingUp, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { SelectField } from '../ui/SelectionSheet';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -31,6 +31,11 @@ const INDIAN_PRESETS = [
   { name: 'Reliance Industries', symbol: 'RELIANCE', type: 'stock' as const, broker: 'Groww', price: 3020, avg: 2650, qty: 20 },
   { name: 'Sovereign Gold Bond 2028', symbol: 'SGB2028', type: 'gold' as const, broker: 'Direct', price: 8650, avg: 6200, qty: 5 },
 ];
+
+const inputClass =
+  'w-full px-3 min-h-[42px] rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-border-focus)] transition-colors';
+
+const labelClass = 'text-[11px] font-semibold text-[var(--color-text-secondary)] block mb-1';
 
 export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
   isOpen,
@@ -74,9 +79,11 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
   const isETF = type === 'etf';
   const isMF = type === 'mutual_fund';
   const isGold = type === 'gold';
-  const isSGB = type === 'gold' && (name.toLowerCase().includes('sgb') || name.toLowerCase().includes('sovereign'));
+  const isSGB =
+    type === 'gold' &&
+    (name.toLowerCase().includes('sgb') || name.toLowerCase().includes('sovereign'));
 
-  const applyPreset = (preset: typeof INDIAN_PRESETS[0]) => {
+  const applyPreset = (preset: (typeof INDIAN_PRESETS)[0]) => {
     setName(preset.name);
     setSymbol(preset.symbol);
     setType(preset.type);
@@ -84,7 +91,7 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
     setUnitsHeld(preset.qty.toString());
     setAverageBuyPrice(preset.avg.toString());
     setCurrentPrice(preset.price.toString());
-    setUnit(preset.type === 'gold' ? 'GRAM' : 'UNIT');
+    setUnit(preset.type === 'gold' && !preset.symbol.startsWith('SGB') ? 'GRAM' : 'UNIT');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -109,33 +116,32 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         name.toUpperCase().includes('SBI AMC') ||
         name.toUpperCase().includes('SBI FUNDS MANAGEMENT');
 
-      const normAssetType =
-        isUnlisted
-          ? 'UNLISTED_EQUITY'
-          : type === 'stock'
-          ? 'STOCK'
-          : type === 'etf'
-          ? 'ETF'
-          : type === 'mutual_fund'
-          ? 'MUTUAL_FUND'
-          : isSGB
-          ? 'SGB'
-          : type === 'gold'
-          ? 'GOLD'
-          : 'OTHER';
+      const normAssetType = isUnlisted
+        ? 'UNLISTED_EQUITY'
+        : type === 'stock'
+        ? 'STOCK'
+        : type === 'etf'
+        ? 'ETF'
+        : type === 'mutual_fund'
+        ? 'MUTUAL_FUND'
+        : isSGB
+        ? 'SGB'
+        : type === 'gold'
+        ? 'GOLD'
+        : 'OTHER';
 
       await addInvestment({
         name: name.trim(),
         displayName: name.trim(),
         symbol: symbol.toUpperCase().trim() || undefined,
         assetType: normAssetType as any,
-        type: isUnlisted ? 'unlisted_equity' as any : type,
+        type: isUnlisted ? ('unlisted_equity' as any) : type,
         category: isUnlisted ? 'unlisted_equity' : type,
         broker,
         platform: broker,
         quantity: parsedUnits,
         unitsHeld: parsedUnits,
-        unit: normAssetType === 'GOLD' ? 'GRAM' : unit,
+        unit: normAssetType === 'GOLD' ? 'GRAM' : normAssetType === 'SGB' ? 'UNIT' : unit,
         averageBuyPrice: parsedAvgPrice,
         currentPrice: parsedCurrPrice,
         investedAmount,
@@ -144,14 +150,16 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         unrealizedProfitLossPercentage: pnlPct,
         priceSource: 'MANUAL',
         priceStatus: isUnlisted ? 'unlisted' : undefined,
-        priceFailureReason: isUnlisted ? 'Unlisted equity (Pre-IPO). Public market quote unavailable.' : undefined,
+        priceFailureReason: isUnlisted
+          ? 'Unlisted equity (Pre-IPO). Public market quote unavailable.'
+          : undefined,
         priceUpdatedAt: new Date().toISOString(),
         includeInNetWorth,
         status: 'active',
         notes: notes.trim() || undefined,
       });
 
-      onSuccess?.(`✓ Added Holding: ${name}`);
+      onSuccess?.(`Added holding: ${name.trim()}`);
       setName('');
       setSymbol('');
       setNotes('');
@@ -168,20 +176,20 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Add Investment Holding"
-      subtitle="Track Indian equities, ETFs, mutual funds, gold bonds & portfolio assets"
+      subtitle="Equities, ETFs, mutual funds, gold, SGBs and private assets"
       maxWidth="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {errorMessage && (
-          <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 font-medium">
+          <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] font-medium">
             {errorMessage}
           </div>
         )}
 
         {/* Quick Presets */}
         <div>
-          <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
-            Quick Autocomplete
+          <span className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[var(--color-text-dim)] block mb-1.5">
+            Quick Fill Templates
           </span>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {INDIAN_PRESETS.map((p) => (
@@ -189,7 +197,7 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
                 key={p.symbol}
                 type="button"
                 onClick={() => applyPreset(p)}
-                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
+                className="px-2.5 min-h-[32px] rounded-lg bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
               >
                 + {p.name.split(' ')[0]} ({p.symbol})
               </button>
@@ -198,8 +206,14 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         </div>
 
         <div>
-          <label className="text-slate-300 font-semibold block mb-1">
-            {isStock ? 'Company Name *' : isETF ? 'ETF Name / Scheme *' : isMF ? 'Fund Scheme Name *' : 'Asset / Bond Name *'}
+          <label className={labelClass}>
+            {isStock
+              ? 'Company Name *'
+              : isETF
+              ? 'ETF Name / Scheme *'
+              : isMF
+              ? 'Fund Scheme Name *'
+              : 'Asset / Bond Name *'}
           </label>
           <input
             type="text"
@@ -208,14 +222,14 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
               isStock
                 ? 'e.g. Tata Motors or Infosys'
                 : isETF
-                ? 'e.g. Nippon India ETF Nifty BeES or Gold BeES'
+                ? 'e.g. Nippon India ETF Nifty BeES'
                 : isMF
                 ? 'e.g. Parag Parikh Flexi Cap Fund Direct-G'
-                : 'e.g. Sovereign Gold Bond 2028'
+                : 'e.g. Sovereign Gold Bond 2028 or 24K Gold Coins'
             }
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500"
+            className={inputClass}
           />
         </div>
 
@@ -224,15 +238,19 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
             <SelectField
               label="Asset Category"
               value={type}
-              onChange={(val) => setType(val as InvestmentType)}
+              onChange={(val) => {
+                const next = val as InvestmentType;
+                setType(next);
+                setUnit(next === 'gold' && !isSGB ? 'GRAM' : 'UNIT');
+              }}
               options={[
                 { value: 'stock', label: 'Direct Stock', sublabel: 'Equity share', badge: 'Equity', badgeColor: 'blue' },
-                { value: 'etf', label: 'Exchange Traded Fund', sublabel: 'Index & Sector ETF', badge: 'ETF', badgeColor: 'cyan' },
-                { value: 'mutual_fund', label: 'Mutual Fund', sublabel: 'SIP & Lumpsum fund', badge: 'MF', badgeColor: 'emerald' },
-                { value: 'gold', label: 'Gold & SGB', sublabel: 'Physical & Sovereign bonds', badge: 'Gold', badgeColor: 'amber' },
-                { value: 'other', label: 'Other Asset', sublabel: 'Alternative investment', badge: 'Other', badgeColor: 'purple' },
+                { value: 'etf', label: 'Exchange Traded Fund', sublabel: 'Index & sector ETF', badge: 'ETF', badgeColor: 'cyan' },
+                { value: 'mutual_fund', label: 'Mutual Fund', sublabel: 'SIP & lump sum', badge: 'MF', badgeColor: 'emerald' },
+                { value: 'gold', label: 'Gold & SGB', sublabel: 'Bullion & sovereign bond', badge: 'Gold', badgeColor: 'amber' },
+                { value: 'other', label: 'Other Asset', sublabel: 'Jewellery / unlisted / alt', badge: 'Other', badgeColor: 'purple' },
               ]}
-              triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
+              triggerClassName="min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
             />
           </div>
 
@@ -247,147 +265,164 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
                 { value: 'AngelOne', label: 'AngelOne', badge: 'AngelOne', badgeColor: 'amber' },
                 { value: 'Upstox', label: 'Upstox', badge: 'Upstox', badgeColor: 'purple' },
                 { value: 'Direct', label: 'Direct / AMC', badge: 'Direct', badgeColor: 'slate' },
+                { value: 'Physical Vault', label: 'Physical Vault' },
                 { value: 'Other', label: 'Other Broker' },
               ]}
-              triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
+              triggerClassName="min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Ticker / Symbol</label>
+            <label className={labelClass}>Ticker / Code</label>
             <input
               type="text"
-              placeholder={isETF ? 'e.g. NIFTYBEES' : 'e.g. TATAMOTORS'}
+              placeholder={isETF ? 'NIFTYBEES' : isMF ? '122639' : 'RELIANCE'}
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono uppercase focus:outline-none focus:border-cyan-500"
+              className={cn(inputClass, 'uppercase tabular-nums')}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">
-              {isStock ? 'Shares Qty *' : isETF ? 'ETF Units *' : isMF ? 'Units Held *' : isGold ? 'Quantity (g) *' : 'Quantity *'}
+            <label className={labelClass}>
+              {isStock
+                ? 'Shares *'
+                : isGold && !isSGB
+                ? 'Weight (g) *'
+                : 'Units *'}
             </label>
             <input
               type="number"
               step="any"
               required
+              min="0"
               value={unitsHeld}
               onChange={(e) => setUnitsHeld(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
+              className={cn(inputClass, 'tabular-nums')}
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">
-              {isMF ? 'Avg NAV (₹) *' : 'Avg Buy Price (₹) *'}
+            <label className={labelClass}>
+              {isMF ? 'Avg NAV (₹) *' : isGold && !isSGB ? 'Avg Cost/g (₹) *' : 'Avg Buy (₹) *'}
             </label>
             <input
               type="number"
               step="any"
               required
+              min="0"
               value={averageBuyPrice}
               onChange={(e) => setAverageBuyPrice(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
+              className={cn(inputClass, 'tabular-nums')}
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">
-              {isMF ? 'Current NAV (₹) *' : isETF ? 'Current Market Price (₹) *' : 'Current Price (₹) *'}
+            <label className={labelClass}>
+              {isMF ? 'Curr NAV (₹) *' : isGold && !isSGB ? 'Rate/g (₹) *' : 'Current (₹) *'}
             </label>
             <input
               type="number"
               step="any"
               required
+              min="0"
               value={currentPrice}
               onChange={(e) => setCurrentPrice(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-emerald-500"
+              className={cn(inputClass, 'tabular-nums')}
             />
           </div>
         </div>
 
-        {/* Live Calculation Preview Box */}
+        {/* Live Valuation Preview */}
         {isValidNumbers && (
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#0c2236] to-[#07131e] border border-cyan-500/30 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                Live Valuation Preview
+          <div className="p-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-2.5 tabular-nums">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="uppercase tracking-[0.1em] font-semibold text-[var(--color-text-dim)]">
+                Valuation Preview
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
-                {parsedUnits} {isStock ? 'shares' : isETF ? 'units' : isMF ? 'units' : isGold ? 'grams' : 'units'}
+              <span className="text-[var(--color-text-muted)]">
+                {parsedUnits}{' '}
+                {isStock ? 'shares' : isGold && !isSGB ? 'grams' : 'units'}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="text-slate-400 block">Invested Capital</span>
-                <span className="text-slate-200 font-bold font-mono">{formatRupee(investedAmount)}</span>
-              </div>
-              <div className="text-right">
-                <span className="text-slate-400 block">Current Portfolio Value</span>
-                <span className="text-cyan-300 font-bold font-mono text-sm">{formatRupee(currentValue)}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-[11px]">
-              <span className="text-slate-400">Estimated Returns</span>
-              <div className="flex items-center gap-1">
-                {pnl >= 0 ? (
-                  <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <ArrowDownRight className="w-3.5 h-3.5 text-rose-400" />
-                )}
-                <span
-                  className={cn(
-                    'font-bold font-mono',
-                    pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                  )}
-                >
-                  {pnl >= 0 ? '+' : ''}
-                  {formatRupee(pnl)} ({formatPercentage(pnlPct, true)})
+                <span className="text-[11px] text-[var(--color-text-dim)] block">
+                  Invested Capital
+                </span>
+                <span className="text-sm font-semibold text-[var(--color-text-secondary)]">
+                  {formatRupee(investedAmount)}
                 </span>
               </div>
+              <div className="text-right">
+                <span className="text-[11px] text-[var(--color-text-dim)] block">
+                  Current Value
+                </span>
+                <span className="font-display text-lg font-medium text-[var(--color-text-primary)]">
+                  {formatRupee(currentValue)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--color-divider)] text-[11px]">
+              <span className="text-[var(--color-text-dim)]">Unrealized P/L</span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-0.5 font-semibold',
+                  pnl >= 0
+                    ? 'text-[var(--color-positive)]'
+                    : 'text-[var(--color-negative)]'
+                )}
+              >
+                {pnl >= 0 ? (
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                ) : (
+                  <ArrowDownRight className="w-3.5 h-3.5" />
+                )}
+                {formatRupee(pnl, { showSign: true })} ({formatPercentage(pnlPct, true)})
+              </span>
             </div>
           </div>
         )}
 
-        {/* Include in Net Worth toggle */}
-        <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+        {/* Include in Net Worth */}
+        <label className="p-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3 cursor-pointer">
           <div>
-            <span className="text-slate-200 font-bold block">Include in Net Worth Calculation</span>
-            <span className="text-[10px] text-slate-400">
-              Contribution to total wealth: {includeInNetWorth ? formatRupee(currentValue) : '₹0'}
+            <span className="text-[var(--color-text-primary)] font-semibold block">
+              Include in Net Worth
+            </span>
+            <span className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
+              Contribution: {includeInNetWorth ? formatRupee(currentValue) : 'Excluded (₹0)'}
             </span>
           </div>
           <input
             type="checkbox"
             checked={includeInNetWorth}
             onChange={(e) => setIncludeInNetWorth(e.target.checked)}
-            className="w-4 h-4 accent-cyan-500 rounded cursor-pointer"
+            className="w-4 h-4 accent-[var(--color-accent-primary)] rounded cursor-pointer"
           />
-        </div>
+        </label>
 
         <div>
-          <label className="text-slate-300 font-semibold block mb-1">Notes / Target Allocation</label>
+          <label className={labelClass}>Notes / Target Allocation</label>
           <input
             type="text"
-            placeholder="e.g. Core long term holding, target allocation 10%"
+            placeholder="e.g. Core long-term position"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500"
+            className={inputClass}
           />
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-2 cursor-pointer font-heading mt-2"
+          className="w-full min-h-[46px] px-4 rounded-xl bg-[var(--color-accent-primary)] hover:bg-[var(--color-accent-primary-hover)] text-[var(--color-accent-contrast)] font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
         >
-          <span>{isSubmitting ? 'Saving Holding...' : '+ Add Investment to Portfolio'}</span>
+          <span>{isSubmitting ? 'Saving Holding…' : 'Add Investment to Portfolio'}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>

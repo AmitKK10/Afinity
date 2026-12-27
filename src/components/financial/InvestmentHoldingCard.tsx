@@ -1,35 +1,43 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  TrendingUp,
-  TrendingDown,
-  Clock,
   MoreVertical,
   Edit2,
   RefreshCw,
   Archive,
   RotateCcw,
   History,
-  ShieldAlert,
-  Layers,
   ArrowUpRight,
   ArrowDownRight,
-  CheckCircle2,
-  AlertCircle,
-  Radio,
   Trash2,
   Lock,
+  AlertCircle,
+  Clock,
+  CheckCircle2,
+  Gem,
+  ScrollText,
+  Coins,
+  Radio,
 } from 'lucide-react';
 import { InvestmentHolding } from '../../types';
 import { InvestmentBrandBadge } from '../brand/InvestmentBrandBadge';
-import { Badge } from '../ui/Badge';
-import { MoneyDisplay } from '../ui/MoneyDisplay';
-import { formatRupee, formatPercentage, formatPriceUpdatedTime } from '../../utils/formatters';
-import { calculateInvestmentProfitLoss, calculateInvestmentReturnPercentage } from '../../services/calculations';
+import {
+  formatRupee,
+  formatPercentage,
+  formatPriceUpdatedTime,
+  getGlobalDisplayPreferences,
+} from '../../utils/formatters';
+import {
+  calculateInvestmentProfitLoss,
+  calculateInvestmentReturnPercentage,
+} from '../../services/calculations';
 import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
 import { cn } from '../../utils/cn';
 
+export type HoldingCardVariant = 'portfolio' | 'ledger' | 'terminal';
+
 interface InvestmentHoldingCardProps {
   holding: InvestmentHolding;
+  variant?: HoldingCardVariant;
   onUpdatePrice: (holding: InvestmentHolding) => void;
   onEdit: (holding: InvestmentHolding) => void;
   onViewHistory: (holding: InvestmentHolding) => void;
@@ -40,8 +48,20 @@ interface InvestmentHoldingCardProps {
   isArchived?: boolean;
 }
 
+function formatQty(qty: number, unitLabel: string): string {
+  if (getGlobalDisplayPreferences().privacyMode) {
+    return `•• ${unitLabel}`;
+  }
+  const display =
+    Number.isInteger(qty)
+      ? qty.toLocaleString('en-IN')
+      : Number(qty.toFixed(4)).toString();
+  return `${display} ${unitLabel}`;
+}
+
 export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
   holding,
+  variant = 'portfolio',
   onUpdatePrice,
   onEdit,
   onViewHistory,
@@ -52,6 +72,18 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
   isArchived = false,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showMenu]);
 
   const rawType = (holding.assetType || holding.type || 'other').toString().toUpperCase();
   const isUnlisted =
@@ -62,9 +94,10 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
     !!resolveUnlistedSecurity(holding.symbol || '');
   const isStock = !isUnlisted && (rawType === 'STOCK' || rawType === 'STOCKS');
   const isMF = rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS';
-  const isETF = rawType === 'ETF';
+  const isETF = rawType === 'ETF' || rawType === 'ETFS';
   const isIPO = rawType === 'IPO';
-  const isGold = rawType === 'GOLD';
+  const isJewellery = rawType === 'JEWELLERY' || /jewel|ornament|necklace|bangle|ring/i.test(holding.name || '');
+  const isGold = !isJewellery && rawType === 'GOLD';
   const isSGB = rawType === 'SGB';
 
   const qty = Number(holding.quantity !== undefined ? holding.quantity : holding.unitsHeld || 0);
@@ -81,387 +114,569 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
       ? Number(holding.currentValue)
       : Math.round(qty * currPrice * 100) / 100;
 
-  const pnl = calculateInvestmentProfitLoss(investedAmount, currentValue);
-  const pnlPct = calculateInvestmentReturnPercentage(investedAmount, currentValue);
+  const hasValuation = currentValue > 0 || currPrice > 0;
+  const hasCostBasis = investedAmount > 0;
+  const pnl =
+    hasValuation && hasCostBasis
+      ? calculateInvestmentProfitLoss(investedAmount, currentValue)
+      : 0;
+  const pnlPct =
+    hasValuation && hasCostBasis
+      ? calculateInvestmentReturnPercentage(investedAmount, currentValue)
+      : 0;
   const isPositive = pnl >= 0;
 
-  const brokerName = holding.broker || holding.platform || 'Direct';
+  const brokerName = holding.broker || holding.platform || (isGold || isJewellery ? 'Physical Vault' : 'Direct');
   const unitLabel =
-    holding.unit || (isStock ? 'shares' : isETF ? 'units' : isMF ? 'units' : isGold ? 'grams' : isSGB ? 'units' : 'units');
-
-  const assetBadgeVariant = isStock
-    ? 'cyan'
-    : isETF
-    ? 'blue'
-    : isMF
-    ? 'emerald'
-    : isUnlisted
-    ? 'purple'
-    : isIPO
-    ? 'blue'
-    : isGold || isSGB
-    ? 'gold'
-    : 'default';
+    holding.unit ||
+    (isStock
+      ? qty === 1
+        ? 'share'
+        : 'shares'
+      : isGold || isJewellery
+      ? 'g'
+      : 'units');
 
   const assetTypeLabel = isStock
-    ? 'STOCK'
+    ? 'Equity'
     : isETF
-    ? 'ETF'
+    ? 'Index ETF'
     : isMF
-    ? 'MUTUAL FUND'
+    ? 'Mutual Fund'
     : isUnlisted
-    ? 'UNLISTED EQUITY'
+    ? 'Unlisted Equity'
     : isIPO
     ? 'IPO'
     : isSGB
-    ? 'SGB'
+    ? 'SGB Bond'
+    : isJewellery
+    ? 'Jewellery'
     : isGold
-    ? 'GOLD'
-    : 'ASSET';
+    ? 'Physical Gold'
+    : 'Asset';
 
-  const priceTime = formatPriceUpdatedTime(holding.priceUpdatedAt || holding.updatedAt || holding.lastUpdated);
+  const priceTime = formatPriceUpdatedTime(
+    holding.priceUpdatedAt || holding.updatedAt || holding.lastUpdated
+  );
   const sourceName = (holding.priceSource || 'MANUAL').toUpperCase();
-  const isMarket = sourceName === 'AMFI' || sourceName === 'NSE' || sourceName === 'BSE' || sourceName === 'MARKET';
-  const hasFailed = holding.priceStatus === 'failed';
-  const isStale = holding.priceStatus === 'stale';
+  const isMarket =
+    sourceName === 'AMFI' ||
+    sourceName === 'NSE' ||
+    sourceName === 'BSE' ||
+    sourceName === 'MARKET';
+  const hasFailed = !isUnlisted && holding.priceStatus === 'failed';
+  const isStale = !isUnlisted && holding.priceStatus === 'stale';
+  const rawPriceStatus = String(holding.priceStatus || '').toLowerCase();
+  const isCached = rawPriceStatus === 'cached';
+
+  const statusMeta = !hasValuation
+    ? { label: 'Unavailable', tone: 'text-[var(--color-text-dim)]', icon: Clock }
+    : isUnlisted
+    ? { label: 'Manual · Private', tone: 'text-[var(--color-text-muted)]', icon: Lock }
+    : hasFailed
+    ? { label: 'Quote Failed', tone: 'text-[var(--color-negative)]', icon: AlertCircle }
+    : isStale
+    ? { label: 'Stale Quote', tone: 'text-[var(--color-warning)]', icon: Clock }
+    : isCached
+    ? { label: `Cached · ${sourceName}`, tone: 'text-[var(--color-text-muted)]', icon: Clock }
+    : isMarket
+    ? { label: `Updated · ${sourceName}`, tone: 'text-[var(--color-positive)]', icon: Radio }
+    : { label: 'Manual Valuation', tone: 'text-[var(--color-text-muted)]', icon: CheckCircle2 };
+
+  const StatusIcon = statusMeta.icon;
+
+  const displayName = holding.displayName || holding.name;
 
   const handleCardClick = (e: React.MouseEvent) => {
-    // If clicking menu button or dropdown, do not trigger card select
-    if ((e.target as HTMLElement).closest('button') || (e.target as HTMLElement).closest('.menu-container')) {
+    if (
+      (e.target as HTMLElement).closest('button') ||
+      (e.target as HTMLElement).closest('.menu-container')
+    ) {
       return;
     }
-    if (onSelect) {
-      onSelect(holding);
+    onSelect?.(holding);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelect?.(holding);
     }
   };
 
-  return (
-    <div
-      id={`holding-card-${holding.id}`}
-      onClick={handleCardClick}
-      className={cn(
-        'af-card relative p-4 sm:p-5 transition-all duration-200 overflow-hidden cursor-pointer group',
-        isArchived
-          ? 'opacity-70'
-          : isPositive
-          ? 'hover:border-[var(--color-positive-border)]'
-          : 'hover:border-[var(--color-negative-border)]'
-      )}
-    >
-      <div className="relative z-10 space-y-3.5">
-        {/* Top Header: Logo + Name + Ticker + Broker Badge + Actions Menu */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <InvestmentBrandBadge
-              name={holding.name}
-              symbol={holding.symbol}
-              assetType={rawType}
-              size="md"
-            />
+  const renderDropdownMenu = () => (
+    <div ref={menuRef} className="menu-container relative shrink-0">
+      <button
+        id={`holding-menu-btn-${holding.id}`}
+        type="button"
+        aria-label={`More actions for ${displayName}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowMenu((prev) => !prev);
+        }}
+        className="p-2 rounded-lg text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+      >
+        <MoreVertical className="w-4 h-4" />
+      </button>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="text-sm sm:text-base font-bold text-white font-heading truncate">
-                  {holding.displayName || holding.name}
-                </h4>
-                {holding.symbol && (
-                  <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
-                    {holding.symbol}
-                  </span>
-                )}
-              </div>
+      {showMenu && (
+        <div
+          className="absolute right-0 top-full mt-1 w-48 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-bg-modal)] shadow-2xl py-1.5 z-40 text-xs"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setShowMenu(false);
+              onUpdatePrice(holding);
+            }}
+            className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[var(--color-accent-primary-hover)]" />
+            <span>Update Price</span>
+          </button>
 
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <Badge variant={assetBadgeVariant as any} size="sm">
-                  {assetTypeLabel}
-                </Badge>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  {brokerName}
-                </span>
-                <span
-                  className={cn(
-                    'text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border',
-                    isMarket
-                      ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/50'
-                      : isUnlisted
-                      ? 'bg-purple-950/60 text-purple-300 border-purple-800/50'
-                      : 'bg-slate-800/80 text-slate-400 border-slate-700'
-                  )}
-                  title={`Price Source: ${sourceName}`}
-                >
-                  {isUnlisted ? 'PRIVATE MARKET' : sourceName === 'AMFI' ? 'AMFI LIVE NAV' : sourceName === 'NSE' ? 'NSE CMP' : sourceName === 'BSE' ? 'BSE CMP' : sourceName}
-                </span>
-                {holding.includeInNetWorth === false && (
-                  <span className="inline-flex items-center gap-1 text-[10px] text-amber-400/90 font-medium">
-                    <ShieldAlert className="w-3 h-3" />
-                    Excluded from Net Worth
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowMenu(false);
+              onEdit(holding);
+            }}
+            className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
+          >
+            <Edit2 className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+            <span>Edit Details</span>
+          </button>
 
-          {/* Quick Actions: Edit + Menu Buttons */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowMenu(false);
+              onViewHistory(holding);
+            }}
+            className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
+          >
+            <History className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+            <span>Price History</span>
+          </button>
+
+          <div className="my-1 border-t border-[var(--color-divider)]" />
+
+          {isArchived ? (
             <button
               type="button"
-              id={`holding-quick-edit-${holding.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(holding);
+              onClick={() => {
+                setShowMenu(false);
+                onRestore?.(holding.id);
               }}
-              aria-label="Edit holding"
-              className="p-2 px-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-cyan-300 border border-slate-800 transition-colors cursor-pointer min-h-[40px] flex items-center justify-center gap-1.5 text-xs font-semibold"
-              title="Edit holding details"
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-positive)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
             >
-              <Edit2 className="w-3.5 h-3.5" />
-              <span>Edit</span>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Restore Holding</span>
             </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setShowMenu(false);
+                onArchive(holding.id);
+              }}
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-warning)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>Archive Holding</span>
+            </button>
+          )}
 
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                id={`holding-menu-btn-${holding.id}`}
-                onClick={() => setShowMenu(!showMenu)}
-                aria-label="Holding actions"
-                className="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 transition-colors cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
-              >
-                <MoreVertical className="w-4 h-4" />
-              </button>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowMenu(false);
+                onDelete(holding.id);
+              }}
+              className="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete Permanently</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 
-            {/* Dropdown Menu */}
-            {showMenu && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setShowMenu(false)} />
-                <div className="absolute right-0 top-12 z-30 w-48 rounded-2xl bg-[#0f1d35] border border-slate-700 shadow-2xl p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-150 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMenu(false);
-                      onUpdatePrice(holding);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-cyan-300 hover:bg-cyan-950/60 hover:text-cyan-200 transition-colors cursor-pointer text-left"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Update Price</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMenu(false);
-                      onEdit(holding);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                    <span>Edit Holding</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMenu(false);
-                      onViewHistory(holding);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-slate-200 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    <History className="w-3.5 h-3.5" />
-                    <span>Price History</span>
-                  </button>
-
-                  <div className="border-t border-slate-800 my-1" />
-
-                  {isArchived ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenu(false);
-                        onRestore?.(holding.id);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-emerald-400 hover:bg-emerald-950/60 transition-colors cursor-pointer text-left"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Restore Holding</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenu(false);
-                        onArchive(holding.id);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-amber-400 hover:bg-amber-950/60 transition-colors cursor-pointer text-left"
-                    >
-                      <Archive className="w-3.5 h-3.5" />
-                      <span>Archive Holding</span>
-                    </button>
-                  )}
-
-                  {onDelete && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMenu(false);
-                        onDelete(holding.id);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-rose-400 hover:bg-rose-950/60 hover:text-rose-300 transition-colors cursor-pointer text-left border-t border-slate-800"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Holding</span>
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
+  /* ========== VARIANT 2: EDITORIAL LEDGER (Hairline horizontal row) ========== */
+  if (variant === 'ledger') {
+    return (
+      <div
+        id={`holding-card-${holding.id}`}
+        role="button"
+        tabIndex={0}
+        onClick={handleCardClick}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'py-3.5 px-3 sm:px-4 flex items-center justify-between gap-3 border-b border-[var(--color-divider)] last:border-b-0 hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer relative',
+          isArchived && 'opacity-65'
+        )}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <InvestmentBrandBadge
+            name={holding.name}
+            symbol={holding.symbol}
+            assetType={rawType}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h4 className="text-[13px] sm:text-sm font-medium text-[var(--color-text-primary)] truncate">
+                {displayName}
+              </h4>
+              {isArchived && (
+                <span className="text-[10px] uppercase tracking-wider text-[var(--color-warning)] shrink-0">
+                  Archived
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--color-text-dim)] mt-0.5 tabular-nums">
+              <span>{assetTypeLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatQty(qty, unitLabel)}</span>
+              {holding.symbol && (
+                <>
+                  <span aria-hidden="true" className="hidden sm:inline">·</span>
+                  <span className="hidden sm:inline">{holding.symbol}</span>
+                </>
+              )}
+              <span aria-hidden="true" className="hidden md:inline">·</span>
+              <span className={cn('hidden md:inline', statusMeta.tone)}>
+                {statusMeta.label}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Value and Returns Row */}
-        <div className="grid grid-cols-2 gap-3 p-3 sm:p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800/80">
-          <div>
-            <span className="text-[11px] text-slate-400 font-medium block mb-0.5">
-              Current Market Value
-            </span>
-            <MoneyDisplay amount={currentValue} size="lg" />
-            <span className="text-[11px] text-slate-400 block mt-0.5 font-mono">
-              Invested: {formatRupee(investedAmount)}
-            </span>
-          </div>
+        <div className="hidden sm:block text-right tabular-nums shrink-0 pr-2">
+          <span className="block text-[11px] text-[var(--color-text-dim)]">
+            {isMF ? 'NAV' : isGold || isJewellery ? 'Rate/g' : 'LTP'}
+          </span>
+          <span className="block text-xs text-[var(--color-text-secondary)]">
+            {currPrice > 0 ? formatRupee(currPrice, { decimals: 2 }) : '—'}
+          </span>
+        </div>
 
-          <div className="text-right flex flex-col justify-center items-end">
-            <span className="text-[11px] text-slate-400 font-medium block mb-0.5">
-              Unrealized Profit / Loss
-            </span>
+        <div className="text-right tabular-nums shrink-0">
+          <div className="text-[13px] sm:text-sm font-semibold text-[var(--color-text-primary)]">
+            {hasValuation ? formatRupee(currentValue) : 'Unavailable'}
+          </div>
+          {hasValuation && hasCostBasis ? (
             <div
               className={cn(
-                'inline-flex items-center gap-1 text-sm sm:text-base font-bold font-mono',
-                isPositive ? 'text-emerald-400' : 'text-rose-400'
-              )}
-            >
-              {isPositive ? (
-                <ArrowUpRight className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-rose-400" />
-              )}
-              <span>
-                {isPositive ? '+' : ''}
-                {formatRupee(pnl)}
-              </span>
-            </div>
-            <span
-              className={cn(
-                'text-[11px] font-bold font-mono px-1.5 py-0.5 rounded mt-0.5',
+                'text-[11px] font-medium',
                 isPositive
-                  ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/50'
-                  : 'bg-rose-950/60 text-rose-300 border border-rose-800/50'
+                  ? 'text-[var(--color-positive)]'
+                  : 'text-[var(--color-negative)]'
               )}
             >
-              {isPositive ? '+' : ''}
-              {formatPercentage(pnlPct, true)}
-            </span>
-          </div>
+              {formatRupee(pnl, { showSign: true })} ({formatPercentage(pnlPct, true)})
+            </div>
+          ) : (
+            <div className="text-[11px] text-[var(--color-text-dim)]">No cost basis</div>
+          )}
         </div>
 
-        {/* Security Quantities & Price Breakdown */}
-        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/60 text-[11px]">
-          <div>
-            <span className="text-slate-400 block">Holding Qty</span>
-            <span className="text-slate-200 font-bold font-mono">
-              {qty.toLocaleString('en-IN')} {unitLabel}
-            </span>
-          </div>
-
-          <div>
-            <span className="text-slate-400 block">
-              {isStock || isETF ? 'Avg Buy' : isMF ? 'Avg NAV' : isUnlisted ? 'Buy Price' : 'Avg Cost'}
-            </span>
-            <span className="text-slate-200 font-bold font-mono">
-              ₹{avgPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-            </span>
-          </div>
-
-          <div className="text-right">
-            <span className="text-slate-400 block">
-              {isStock ? 'CMP (NSE)' : isETF ? 'CMP (NSE)' : isMF ? 'Current NAV' : isUnlisted ? 'Valuation' : isIPO ? 'Issue Price' : 'Market Price'}
-            </span>
-            <span className="text-cyan-300 font-bold font-mono">
-              {currPrice > 0 ? `₹${currPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'Price unavailable'}
-            </span>
-          </div>
-        </div>
-
-        {/* Footer: Price Updated Relative Timestamp + Quick Update Link */}
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800/40 text-[10px] text-slate-400">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {isUnlisted ? (
-              <span className="inline-flex items-center gap-1 text-purple-300 font-medium" title="Unlisted equity traded in private/grey markets">
-                <Lock className="w-3 h-3 text-purple-400" />
-                <span>Unlisted • Manual Trade Price</span>
-              </span>
-            ) : hasFailed ? (
-              <span className="inline-flex items-center gap-1 text-rose-400 font-medium" title={holding.priceFailureReason}>
-                <AlertCircle className="w-3 h-3 text-rose-400" />
-                <span className="truncate max-w-[200px]">{holding.priceFailureReason || 'Price unavailable'}</span>
-              </span>
-            ) : holding.priceAsOfDate ? (
-              <span className="inline-flex items-center gap-1.5" title={`Fetched: ${priceTime}`}>
-                <span className={cn(
-                  'w-1.5 h-1.5 rounded-full',
-                  holding.priceStatus === 'live' || holding.priceStatus === 'updated' ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
-                )} />
-                <span>
-                  {isMF ? 'NAV as of: ' : 'Quote as of: '}
-                  <strong className="text-slate-300 font-mono font-medium">
-                    {holding.priceAsOfDate.length > 10 && holding.priceAsOfDate.includes('T')
-                      ? new Date(holding.priceAsOfDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-                      : holding.priceAsOfDate}
-                  </strong>
-                </span>
-              </span>
-            ) : isStale ? (
-              <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
-                <Clock className="w-3 h-3 text-amber-400" />
-                <span>Price may be stale • {priceTime}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <span className={cn(
-                  'w-1.5 h-1.5 rounded-full',
-                  holding.priceStatus === 'live' || holding.priceStatus === 'updated' ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
-                )} />
-                <span>Price updated: <strong className="text-slate-300 font-medium">{priceTime}</strong></span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0 ml-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEdit(holding);
-              }}
-              className="text-slate-300 hover:text-white font-bold hover:underline cursor-pointer flex items-center gap-1"
-            >
-              <Edit2 className="w-2.5 h-2.5 text-slate-400" />
-              <span>Edit</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUpdatePrice(holding);
-              }}
-              className="text-cyan-400 hover:text-cyan-300 font-bold hover:underline cursor-pointer flex items-center gap-1"
-            >
-              <RefreshCw className="w-2.5 h-2.5" />
-              <span>Update</span>
-            </button>
-          </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            id={`holding-quick-edit-${holding.id}`}
+            type="button"
+            aria-label={`Edit ${displayName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(holding);
+            }}
+            className="hidden sm:flex p-2 rounded-lg text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] transition-colors cursor-pointer min-h-[36px] min-w-[36px] items-center justify-center"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+          {renderDropdownMenu()}
         </div>
       </div>
-    </div>
+    );
+  }
+
+  /* ========== VARIANT 3: COMPACT TERMINAL (Dense scannable quote strip) ========== */
+  if (variant === 'terminal') {
+    return (
+      <div
+        id={`holding-card-${holding.id}`}
+        role="button"
+        tabIndex={0}
+        onClick={handleCardClick}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'py-2.5 px-3 flex items-center justify-between gap-2 border-b border-[var(--color-divider)] last:border-b-0 hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer tabular-nums relative',
+          isArchived && 'opacity-65'
+        )}
+      >
+        <div className="min-w-0 flex-1 flex items-center gap-2">
+          <span
+            className={cn(
+              'w-1.5 h-1.5 rounded-full shrink-0',
+              hasFailed
+                ? 'bg-[var(--color-negative)]'
+                : isStale
+                ? 'bg-[var(--color-warning)]'
+                : isUnlisted
+                ? 'bg-[var(--color-text-dim)]'
+                : isMarket
+                ? 'bg-[var(--color-positive)]'
+                : 'bg-[var(--color-accent-primary-hover)]'
+            )}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-primary)] truncate">
+                {holding.symbol || displayName}
+              </span>
+              {holding.symbol && (
+                <span className="text-[11px] text-[var(--color-text-dim)] truncate hidden sm:inline">
+                  {displayName}
+                </span>
+              )}
+            </div>
+            <span className="block text-[10px] text-[var(--color-text-dim)] truncate">
+              {assetTypeLabel} · {formatQty(qty, unitLabel)} · {brokerName}
+            </span>
+          </div>
+        </div>
+
+        <div className="hidden md:block text-right shrink-0 w-24 text-xs text-[var(--color-text-muted)]">
+          {avgPrice > 0 ? formatRupee(avgPrice) : '—'}
+        </div>
+
+        <div className="hidden sm:block text-right shrink-0 w-24 text-xs text-[var(--color-text-secondary)]">
+          {currPrice > 0 ? formatRupee(currPrice) : '—'}
+        </div>
+
+        <div className="text-right shrink-0 w-24 sm:w-28">
+          <span className="block text-[12px] sm:text-[13px] font-semibold text-[var(--color-text-primary)]">
+            {hasValuation ? formatRupee(currentValue) : '—'}
+          </span>
+          {hasValuation && hasCostBasis ? (
+            <span
+              className={cn(
+                'block text-[10px] font-semibold',
+                isPositive
+                  ? 'text-[var(--color-positive)]'
+                  : 'text-[var(--color-negative)]'
+              )}
+            >
+              {formatPercentage(pnlPct, true)}
+            </span>
+          ) : (
+            <span className="block text-[10px] text-[var(--color-text-dim)]">—</span>
+          )}
+        </div>
+
+        <div className="flex items-center shrink-0">
+          <button
+            id={`holding-quick-edit-${holding.id}`}
+            type="button"
+            aria-label={`Edit ${displayName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(holding);
+            }}
+            className="hidden sm:flex p-1.5 rounded-md text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+          {renderDropdownMenu()}
+        </div>
+      </div>
+    );
+  }
+
+  /* ========== VARIANT 1: SIGNATURE PORTFOLIO (Asset-class personality cards) ========== */
+  const surfacePersonality = isGold
+    ? 'border-[var(--color-warning-border)] bg-[linear-gradient(145deg,var(--color-warning-soft),var(--color-bg-card)_58%)]'
+    : isSGB
+    ? 'border-[var(--color-border-strong)] bg-[linear-gradient(160deg,var(--color-accent-primary-soft),var(--color-bg-card)_55%)]'
+    : isJewellery
+    ? 'border-[var(--color-border-strong)] bg-[linear-gradient(145deg,var(--color-bg-card-secondary),var(--color-bg-card))]'
+    : isUnlisted
+    ? 'border-[var(--color-border-default)] bg-[var(--color-bg-card-secondary)]'
+    : 'bg-[var(--color-bg-card)] border-[var(--color-border-card)]';
+
+  return (
+    <article
+      id={`holding-card-${holding.id}`}
+      role="button"
+      tabIndex={0}
+      onClick={handleCardClick}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'relative rounded-2xl border p-4 sm:p-5 transition-colors cursor-pointer group hover:border-[var(--color-border-highlight)]',
+        surfacePersonality,
+        isArchived && 'opacity-70'
+      )}
+    >
+      {/* SGB Certificate subtle double top hairline */}
+      {isSGB && (
+        <div
+          className="pointer-events-none absolute inset-x-4 top-1.5 h-px border-t border-dashed border-[var(--color-border-strong)] opacity-60"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <InvestmentBrandBadge
+            name={holding.name}
+            symbol={holding.symbol}
+            assetType={rawType}
+            size="md"
+          />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-dim)]">
+              {isGold && <Coins className="w-3 h-3 text-[var(--color-warning)] shrink-0" />}
+              {isSGB && <ScrollText className="w-3 h-3 text-[var(--color-accent-primary-hover)] shrink-0" />}
+              {isJewellery && <Gem className="w-3 h-3 text-[var(--color-warning)] shrink-0" />}
+              {isUnlisted && <Lock className="w-3 h-3 shrink-0" />}
+              <span className="truncate">{assetTypeLabel}</span>
+              {isArchived && (
+                <span className="text-[var(--color-warning)]">· Archived</span>
+              )}
+            </div>
+            <h4 className="mt-0.5 text-[14px] sm:text-[15px] font-semibold text-[var(--color-text-primary)] truncate leading-snug">
+              {displayName}
+            </h4>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--color-text-muted)] mt-0.5">
+              {holding.symbol && (
+                <span className="font-medium tracking-wide text-[var(--color-text-secondary)]">
+                  {holding.symbol}
+                </span>
+              )}
+              {holding.symbol && <span aria-hidden="true">·</span>}
+              <span className="truncate">{brokerName}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            id={`holding-quick-edit-${holding.id}`}
+            type="button"
+            aria-label={`Edit ${displayName}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(holding);
+            }}
+            className="p-2 rounded-lg text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+            title="Edit holding"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+          </button>
+          {renderDropdownMenu()}
+        </div>
+      </div>
+
+      {/* Valuation & P/L Statement */}
+      <div className="mt-4 pt-3.5 border-t border-[var(--color-divider)] flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <span className="block text-[10px] uppercase tracking-[0.1em] text-[var(--color-text-dim)]">
+            {isJewellery
+              ? 'Recorded Value'
+              : isGold
+              ? 'Bullion Valuation'
+              : isUnlisted
+              ? 'Private Valuation'
+              : 'Current Value'}
+          </span>
+          <span className="block mt-0.5 font-display text-[22px] sm:text-[24px] leading-tight font-medium text-[var(--color-text-primary)] tabular-nums truncate">
+            {hasValuation ? formatRupee(currentValue) : 'Unavailable'}
+          </span>
+        </div>
+
+        <div className="text-right shrink-0 tabular-nums">
+          {hasValuation && hasCostBasis ? (
+            <>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-0.5 text-[13px] font-semibold',
+                  isPositive
+                    ? 'text-[var(--color-positive)]'
+                    : 'text-[var(--color-negative)]'
+                )}
+              >
+                {isPositive ? (
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                ) : (
+                  <ArrowDownRight className="w-3.5 h-3.5" />
+                )}
+                {formatPercentage(pnlPct, true)}
+              </span>
+              <span
+                className={cn(
+                  'block text-[11px] font-medium mt-0.5',
+                  isPositive
+                    ? 'text-[var(--color-positive)]'
+                    : 'text-[var(--color-negative)]'
+                )}
+              >
+                {formatRupee(pnl, { showSign: true })}
+              </span>
+            </>
+          ) : (
+            <span className="text-[11px] text-[var(--color-text-dim)]">
+              {hasCostBasis ? 'Awaiting quote' : 'No cost basis'}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Metadata Hairline Grid */}
+      <div className="mt-3 pt-3 border-t border-[var(--color-divider)] grid grid-cols-3 gap-2 text-[11px] tabular-nums">
+        <div className="min-w-0">
+          <span className="block text-[10px] text-[var(--color-text-dim)]">
+            {isGold || isJewellery ? 'Weight' : 'Quantity'}
+          </span>
+          <span className="block font-medium text-[var(--color-text-secondary)] truncate mt-0.5">
+            {formatQty(qty, unitLabel)}
+          </span>
+        </div>
+        <div className="min-w-0">
+          <span className="block text-[10px] text-[var(--color-text-dim)]">
+            {isMF ? 'Avg NAV' : isGold || isJewellery ? 'Cost/g' : 'Avg Price'}
+          </span>
+          <span className="block font-medium text-[var(--color-text-secondary)] truncate mt-0.5">
+            {avgPrice > 0 ? formatRupee(avgPrice, { decimals: isMF ? 2 : 0 }) : '—'}
+          </span>
+        </div>
+        <div className="min-w-0 text-right">
+          <span className="block text-[10px] text-[var(--color-text-dim)]">
+            {isMF ? 'Curr NAV' : isGold || isJewellery ? 'Rate/g' : 'CMP'}
+          </span>
+          <span className="block font-medium text-[var(--color-text-primary)] truncate mt-0.5">
+            {currPrice > 0 ? formatRupee(currPrice, { decimals: isMF ? 2 : 0 }) : '—'}
+          </span>
+        </div>
+      </div>
+
+      {/* Footer Status Strip */}
+      <div className="mt-3 pt-2.5 border-t border-[var(--color-divider)] flex items-center justify-between gap-2 text-[11px]">
+        <span className={cn('inline-flex items-center gap-1 min-w-0 truncate', statusMeta.tone)}>
+          <StatusIcon className="w-3 h-3 shrink-0" />
+          <span className="truncate">{statusMeta.label}</span>
+        </span>
+        <span className="text-[var(--color-text-dim)] shrink-0">
+          {holding.schemeCode
+            ? `AMFI ${holding.schemeCode}`
+            : priceTime || 'No timestamp'}
+        </span>
+      </div>
+    </article>
   );
 };

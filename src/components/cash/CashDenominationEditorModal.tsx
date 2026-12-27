@@ -5,21 +5,19 @@ import {
   Check,
   RotateCcw,
   Layers,
-  Sparkles,
   Plus,
   Minus,
   Trash2,
-  X,
-  Zap,
   AlertCircle,
+  List,
+  LayoutGrid,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { CashDenomination, CashHoldingAccount } from '../../types';
-import { formatRupee } from '../../utils/formatters';
+import { CashDenomination } from '../../types';
+import { formatRupee, formatExactRupee, getGlobalDisplayPreferences } from '../../utils/formatters';
 import {
   STANDARD_DENOMINATIONS_LIST,
   DENOMINATION_CONFIGS_MAP,
-  DenominationConfig,
   getDenominationKey,
 } from './DenominationRow';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -31,6 +29,8 @@ interface CashDenominationEditorModalProps {
   onSuccess?: (message: string) => void;
 }
 
+type DenomMapState = Record<string, { count: number; oldCount: number; newCount: number }>;
+
 export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalProps> = ({
   isOpen,
   onClose,
@@ -38,13 +38,15 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
   onSuccess,
 }) => {
   const { cashHoldings, updateCashDenominations } = useFinancialData();
+  const isPrivate = getGlobalDisplayPreferences().privacyMode;
+
   const [selectedVaultId, setSelectedVaultId] = useState<string>(vaultId || '');
   const [isDetailedVariantMode, setIsDetailedVariantMode] = useState<boolean>(true);
+  const [isCompactMode, setIsCompactMode] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'notes' | 'coins'>('all');
 
-  // Active vault
   const activeVaults = useMemo(
     () => cashHoldings.filter((c) => c.status === 'active'),
     [cashHoldings]
@@ -54,46 +56,40 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
     [activeVaults, selectedVaultId]
   );
 
-  // Local state indexed by denomination key (e.g. '2000_note', '20_note', '20_coin')
-  const [denomState, setDenomState] = useState<
-    Record<string, { count: number; oldCount: number; newCount: number }>
-  >({});
+  const [denomState, setDenomState] = useState<DenomMapState>({});
+  const [initialSnapshot, setInitialSnapshot] = useState<string>('');
 
-  // Initialize or reset denom state whenever modal opens or target vault changes
   useEffect(() => {
     if (!isOpen) return;
     setSaveError(null);
     if (vaultId) {
       setSelectedVaultId(vaultId);
-    } else if (activeVaults.length > 0 && (!selectedVaultId || !activeVaults.some((v) => v.id === selectedVaultId))) {
+    } else if (
+      activeVaults.length > 0 &&
+      (!selectedVaultId || !activeVaults.some((v) => v.id === selectedVaultId))
+    ) {
       setSelectedVaultId(activeVaults[0].id);
     }
   }, [isOpen, vaultId, activeVaults.length, selectedVaultId]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const initial: Record<string, { count: number; oldCount: number; newCount: number }> = {};
+    const initial: DenomMapState = {};
 
     STANDARD_DENOMINATIONS_LIST.forEach((config) => {
-      const found = targetVault?.denominations?.find((x) => {
-        if (x.variantKey) return x.variantKey === config.key;
-        if (x.denomination === config.denomination) {
-          if (config.key === '20_coin' || config.key === '10_coin') {
-            return x.type === 'coin';
-          }
-          if (config.key === '20_note' || config.key === '10_note') {
-            return x.type === 'note' || !x.type;
-          }
-          return true;
-        }
-        return false;
-      });
+      const found = targetVault?.denominations?.find(
+        (x) => getDenominationKey(x) === config.key
+      );
 
       if (found) {
         const o = Number(found.oldCount || 0);
         const explicitSum = o + Number(found.newCount || 0);
         const total = Number(found.count !== undefined ? found.count : explicitSum);
-        const n = Number(found.newCount !== undefined && found.newCount > 0 ? found.newCount : Math.max(0, total - o));
+        const n = Number(
+          found.newCount !== undefined && found.newCount > 0
+            ? found.newCount
+            : Math.max(0, total - o)
+        );
         initial[config.key] = {
           count: total,
           oldCount: o,
@@ -105,6 +101,7 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
     });
 
     setDenomState(initial);
+    setInitialSnapshot(JSON.stringify(initial));
   }, [isOpen, targetVault?.id, targetVault?.updatedAt, targetVault?.lastUpdated]);
 
   // Derived real-time calculations
@@ -132,7 +129,11 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
     return { totalCash: cashSum, totalNotes: notesSum, totalCoins: coinsSum };
   }, [denomState]);
 
-  // Fast count updates
+  const previousBalance = Number(targetVault?.balance || 0);
+  const balanceDelta = totalCash - previousBalance;
+  const hasUnsavedChanges =
+    initialSnapshot !== '' && JSON.stringify(denomState) !== initialSnapshot;
+
   const handleUpdateCount = (key: string, delta: number) => {
     const config = DENOMINATION_CONFIGS_MAP[key];
     if (!config) return;
@@ -165,7 +166,7 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
   };
 
   const handleSetExact = (key: string, val: number) => {
-    const clean = Math.max(0, val);
+    const clean = Math.max(0, Math.floor(val));
     const config = DENOMINATION_CONFIGS_MAP[key];
     if (!config) return;
 
@@ -196,7 +197,7 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
   };
 
   const handleUpdateVariant = (key: string, variant: 'old' | 'new', val: number) => {
-    const clean = Math.max(0, val);
+    const clean = Math.max(0, Math.floor(val));
     setDenomState((prev) => {
       const current = prev[key] || { count: 0, oldCount: 0, newCount: 0 };
       const nextOld = variant === 'old' ? clean : current.oldCount;
@@ -213,7 +214,7 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
   };
 
   const handleClearAll = () => {
-    const cleared: Record<string, { count: number; oldCount: number; newCount: number }> = {};
+    const cleared: DenomMapState = {};
     STANDARD_DENOMINATIONS_LIST.forEach((config) => {
       cleared[config.key] = { count: 0, oldCount: 0, newCount: 0 };
     });
@@ -243,11 +244,15 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
       await updateCashDenominations(vaultIdToUpdate, payload);
 
       const targetVaultName = targetVault?.name || 'Physical Cash Vault';
-      onSuccess?.(`✓ Cash denominations saved for ${targetVaultName} (Total: ${formatRupee(totalCash)})`);
+      onSuccess?.(
+        `✓ Cash denominations saved for ${targetVaultName} (Total: ${formatRupee(totalCash)})`
+      );
       onClose();
     } catch (err: any) {
       console.error('Failed to save cash denominations:', err);
-      setSaveError(err?.message || 'Failed to save cash denominations to vault. Please try again.');
+      setSaveError(
+        err?.message || 'Failed to save cash denominations to vault. Please try again.'
+      );
     } finally {
       setIsSaving(false);
     }
@@ -263,96 +268,166 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
     return STANDARD_DENOMINATIONS_LIST;
   }, [activeTab]);
 
-  if (!isOpen) return null;
+  // Display exact counted figures in the active counting studio unless global privacy is enforced
+  const formatStudioAmount = (val: number, opts?: { showSign?: boolean }) =>
+    isPrivate ? formatRupee(val, opts) : formatExactRupee(val, opts);
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Physical Cash Denominations"
-      subtitle="Recount and reconcile in-hand banknotes and coins"
-      maxWidth="max-w-xl w-full"
+      title="Cash Denomination Studio"
+      subtitle="Count physical notes and coins — nothing is saved until you confirm"
+      size="xl"
     >
-      <div className="space-y-4 text-slate-100 pb-2 w-full max-w-full overflow-hidden">
-        {/* Visible Error Banner if Save or Action Fails */}
-        {saveError && (
-          <div className="rounded-xl p-3 bg-rose-950/90 border border-rose-600/60 flex items-start gap-2.5 text-xs text-rose-200 shadow-lg">
-            <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="font-bold font-heading">Failed to Save Cash Denominations</p>
-              <p className="mt-0.5 text-rose-300">{saveError}</p>
+      <div id="cash-denomination-studio" data-ui-v2="" className="space-y-4">
+        {/* Sticky Live Total & Reconciliation Header */}
+        <div className="sticky top-0 z-20 -mx-1 px-3.5 py-3 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] space-y-2.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-dim)]">
+                  Total Counted
+                </span>
+                {hasUnsavedChanges && (
+                  <span
+                    id="studio-unsaved-indicator"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-warning)]"
+                  >
+                    · Unsaved changes
+                  </span>
+                )}
+              </div>
+              <div
+                id="studio-live-total"
+                className="font-display text-2xl sm:text-3xl text-[var(--color-text-primary)] tabular-nums leading-tight"
+              >
+                {formatStudioAmount(totalCash)}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setSaveError(null)}
-              className="text-rose-400 hover:text-rose-100 cursor-pointer p-0.5 transition-colors"
-              aria-label="Dismiss error"
+
+            {/* Notes / Coins Unit Totals */}
+            <div className="flex items-center gap-3 text-[11px] text-[var(--color-text-muted)] tabular-nums pt-0.5">
+              <span className="inline-flex items-center gap-1">
+                <Banknote className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+                {isPrivate ? '••' : totalNotes.toLocaleString('en-IN')} notes
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-[var(--color-warning)]" />
+                {isPrivate ? '••' : totalCoins.toLocaleString('en-IN')} coins
+              </span>
+            </div>
+          </div>
+
+          {/* Previous vs Difference Strip */}
+          <div className="pt-2 border-t border-[var(--color-divider)] flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+            <span className="text-[var(--color-text-muted)]">
+              Previous:{' '}
+              <strong className="text-[var(--color-text-secondary)]">
+                {formatStudioAmount(previousBalance)}
+              </strong>
+            </span>
+            <span
+              className={`font-semibold ${
+                balanceDelta > 0
+                  ? 'text-[var(--color-positive)]'
+                  : balanceDelta < 0
+                  ? 'text-[var(--color-negative)]'
+                  : 'text-[var(--color-text-dim)]'
+              }`}
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
+              Diff: {balanceDelta === 0 ? formatStudioAmount(0) : formatStudioAmount(balanceDelta, { showSign: true })}
+            </span>
+          </div>
+        </div>
+
+        {/* Error Banner */}
+        {saveError && (
+          <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{saveError}</span>
           </div>
         )}
 
-        {/* Vault Switcher */}
+        {/* Vault Picker (when multiple vaults exist) */}
         {activeVaults.length > 1 && (
-          <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 overflow-x-auto w-full scrollbar-none">
-            {activeVaults.map((v) => (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {activeVaults.map((v) => {
+              const selected = (targetVault?.id || selectedVaultId) === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setSelectedVaultId(v.id)}
+                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]'
+                      : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] border-[var(--color-border-subtle)] hover:text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  {v.displayName || v.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Controls Bar: Filter Tabs + Compact Mode + Old/New Toggle + Clear */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
+            {([
+              { id: 'all', label: 'All (12)' },
+              { id: 'notes', label: 'Notes' },
+              { id: 'coins', label: 'Coins' },
+            ] as const).map((tab) => (
               <button
-                key={v.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setSelectedVaultId(v.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all flex-shrink-0 ${
-                  targetVault?.id === v.id
-                    ? 'bg-amber-500 text-slate-950 font-black shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
                 }`}
               >
-                {v.name} ({formatRupee(v.balance)})
+                {tab.label}
               </button>
             ))}
           </div>
-        )}
 
-        {/* Sticky Real-Time Live Total Banner */}
-        <div className="sticky top-0 z-20 rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-[#2c1d0c] via-[#1a1524] to-[#0d1222] border border-amber-500/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-amber-400 font-heading tracking-wider block">
-              Calculated Physical Cash Total
-            </span>
-            <span className="text-2xl sm:text-3xl font-black text-amber-300 font-mono tabular-nums leading-tight block">
-              {formatRupee(totalCash)}
-            </span>
-            <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-300 font-mono">
-              <span className="flex items-center gap-1">
-                <Banknote className="w-3 h-3 text-amber-400" />
-                {totalNotes} banknotes
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Coins className="w-3 h-3 text-yellow-400" />
-                {totalCoins} coins
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center sm:flex-col sm:items-end justify-between sm:justify-center gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-amber-500/20">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
-              onClick={() => setIsDetailedVariantMode(!isDetailedVariantMode)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap ${
-                isDetailedVariantMode
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                  : 'bg-slate-900 text-slate-400 border-slate-800'
+              id="btn-studio-compact-toggle"
+              onClick={() => setIsCompactMode((p) => !p)}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1 transition-all cursor-pointer ${
+                isCompactMode
+                  ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] border-[var(--color-border-highlight)]'
+                  : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              <span>{isDetailedVariantMode ? 'Old / New Split: ON' : 'Old / New Split: OFF'}</span>
+              {isCompactMode ? <LayoutGrid className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
+              <span>{isCompactMode ? 'Detailed' : 'Compact Fast-Count'}</span>
             </button>
 
             <button
               type="button"
+              onClick={() => setIsDetailedVariantMode((p) => !p)}
+              className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1 transition-all cursor-pointer ${
+                isDetailedVariantMode
+                  ? 'bg-[var(--color-info-soft)] text-[var(--color-info)] border-[var(--color-info-border)]'
+                  : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Old / New</span>
+            </button>
+
+            <button
+              type="button"
+              id="btn-studio-clear-all"
               onClick={handleClearAll}
-              className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 cursor-pointer font-medium"
+              className="min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] inline-flex items-center gap-1 hover:opacity-90 transition-all cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear All</span>
@@ -360,202 +435,303 @@ export const CashDenominationEditorModal: React.FC<CashDenominationEditorModalPr
           </div>
         </div>
 
-        {/* Filter Pills */}
-        <div className="flex items-center gap-1 sm:gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800/80 text-xs w-full">
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            className={`flex-1 py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer text-center truncate ${
-              activeTab === 'all'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            All (12)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('notes')}
-            className={`flex-1 py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer text-center truncate ${
-              activeTab === 'notes'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Banknotes
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('coins')}
-            className={`flex-1 py-1 px-1.5 rounded-lg font-bold transition-all cursor-pointer text-center truncate ${
-              activeTab === 'coins'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            Coins
-          </button>
-        </div>
-
-        {/* Denomination Rows List */}
-        <div className="space-y-3 max-h-[50vh] overflow-y-auto overflow-x-hidden pr-1 w-full max-w-full">
-          {visibleDenominations.map((config) => {
-            const item = denomState[config.key] || { count: 0, oldCount: 0, newCount: 0 };
-            const subtotal = config.denomination * item.count;
-
-            return (
-              <div
-                key={config.key}
-                className={`rounded-2xl p-3 sm:p-3.5 border transition-all w-full max-w-full overflow-hidden ${config.colorClass.bg} ${config.colorClass.border}`}
-              >
-                {/* Main Denomination Header & Steppers */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* Denomination Counting Rows */}
+        {isCompactMode ? (
+          <div className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] divide-y divide-[var(--color-divider)] overflow-hidden">
+            {visibleDenominations.map((config) => {
+              const state = denomState[config.key] || { count: 0, oldCount: 0, newCount: 0 };
+              const sub = config.denomination * state.count;
+              return (
+                <div
+                  key={config.key}
+                  className="flex items-center justify-between gap-2 px-3 py-2"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-11 sm:w-12 h-9 sm:h-10 rounded-xl flex flex-col items-center justify-center font-mono font-black text-xs border flex-shrink-0 ${config.colorClass.badge}`}
+                      className="w-11 h-7 rounded-md border flex items-center justify-center font-display text-xs shrink-0 tabular-nums"
+                      style={{
+                        backgroundColor: `${config.swatchHex}1c`,
+                        borderColor: `${config.swatchHex}55`,
+                        color: 'var(--color-text-primary)',
+                      }}
                     >
-                      <span>₹{config.denomination}</span>
-                      <span className="text-[8px] uppercase tracking-wider font-bold opacity-80">
-                        {config.type === 'coin' ? 'Coin' : config.type === 'both' ? 'Note/Coin' : 'Note'}
-                      </span>
+                      ₹{config.denomination}
                     </div>
-
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs sm:text-sm font-bold text-slate-100 font-heading block truncate">
-                        {config.name}
-                      </span>
-                      <span className="text-[11px] text-amber-300/90 font-mono font-bold block">
-                        {item.count} × ₹{config.denomination} = {formatRupee(subtotal)}
-                      </span>
-                      {config.description && (
-                        <span className="text-[10px] text-slate-400 block truncate">
-                          {config.description}
-                        </span>
-                      )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                        {config.type === 'coin' ? 'Coin' : config.type === 'both' ? 'Note/Coin' : 'Note'}
+                      </div>
+                      <div className="text-[11px] text-[var(--color-text-muted)] tabular-nums truncate">
+                        {formatStudioAmount(sub)}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Touch Controls */}
-                  <div className="flex items-center justify-end gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800 flex-shrink-0 self-end sm:self-auto">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
+                      aria-label={`Decrease ${config.name}`}
                       onClick={() => handleUpdateCount(config.key, -1)}
-                      disabled={item.count <= 0}
-                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 flex items-center justify-center font-bold disabled:opacity-30 cursor-pointer active:scale-90"
-                      aria-label="Decrease count"
+                      disabled={state.count <= 0}
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center disabled:opacity-35 active:scale-95 cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-
                     <input
                       type="number"
-                      min="0"
-                      value={item.count === 0 ? '' : item.count}
-                      placeholder="0"
+                      min={0}
+                      inputMode="numeric"
+                      aria-label={`${config.name} count`}
+                      value={state.count}
                       onChange={(e) => handleSetExact(config.key, parseInt(e.target.value, 10) || 0)}
-                      className="w-12 sm:w-14 h-7 sm:h-8 text-center bg-transparent text-xs sm:text-sm font-black text-white font-mono focus:outline-none focus:ring-1 focus:ring-amber-500 rounded"
+                      className="w-14 min-h-[40px] text-center rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-semibold tabular-nums focus:outline-none focus:border-[var(--color-border-focus)]"
                     />
-
                     <button
                       type="button"
+                      aria-label={`Increase ${config.name}`}
                       onClick={() => handleUpdateCount(config.key, 1)}
-                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center justify-center font-bold cursor-pointer active:scale-90"
-                      aria-label="Increase count"
+                      className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)] flex items-center justify-center active:scale-95 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateCount(config.key, 10)}
+                      className="hidden sm:inline-flex min-h-[40px] px-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] text-[11px] font-semibold items-center active:scale-95 cursor-pointer"
+                    >
+                      +10
+                    </button>
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {visibleDenominations.map((config) => {
+              const state = denomState[config.key] || { count: 0, oldCount: 0, newCount: 0 };
+              const sub = config.denomination * state.count;
+              return (
+                <div
+                  key={config.key}
+                  className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] overflow-hidden flex"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="w-1.5 shrink-0"
+                    style={{
+                      backgroundColor: state.count > 0 ? config.swatchHex : 'var(--color-border-subtle)',
+                    }}
+                  />
+                  <div className="flex-1 p-3.5 space-y-2.5 min-w-0">
+                    {/* Top Row */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`flex items-center justify-center shrink-0 border font-display text-sm tabular-nums ${
+                            config.type === 'coin'
+                              ? 'w-11 h-11 rounded-full border-2'
+                              : 'w-13 h-9 rounded-lg'
+                          }`}
+                          style={{
+                            backgroundColor: `${config.swatchHex}1a`,
+                            borderColor: `${config.swatchHex}5c`,
+                            color: 'var(--color-text-primary)',
+                          }}
+                        >
+                          ₹{config.denomination}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[var(--color-text-primary)] truncate">
+                            {config.name}
+                          </div>
+                          <div className="text-[11px] text-[var(--color-text-muted)] truncate">
+                            {config.description}
+                          </div>
+                        </div>
+                      </div>
 
-                {/* Fast Bundle Quick-Add Chips */}
-                <div className="flex flex-wrap items-center gap-1.5 mt-2.5 w-full">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono mr-0.5">Quick:</span>
-                  {[+5, +10, +20, +50, +100].map((inc) => (
-                    <button
-                      key={inc}
-                      type="button"
-                      onClick={() => handleUpdateCount(config.key, inc)}
-                      className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[10px] font-mono text-slate-300 hover:text-white cursor-pointer active:scale-95 whitespace-nowrap"
-                    >
-                      +{inc}
-                    </button>
-                  ))}
-                  {item.count > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => handleSetExact(config.key, 0)}
-                      className="px-2 py-0.5 rounded-lg bg-rose-950/40 border border-rose-800/40 text-[10px] font-mono text-rose-300 cursor-pointer active:scale-95 whitespace-nowrap"
-                    >
-                      Zero
-                    </button>
-                  )}
-                </div>
-
-                {/* Old vs New Variant Inputs if Detailed Mode is ON */}
-                {isDetailedVariantMode && config.hasOldNewVariants && (
-                  <div className="mt-2.5 pt-2.5 border-t border-slate-800/70 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs w-full">
-                    {/* Old Edition */}
-                    <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 min-w-0 w-full">
-                      <span className="text-[11px] text-slate-400 font-semibold truncate flex-1 min-w-0" title={config.oldLabel || 'Old Edition'}>
-                        {config.oldLabel || 'Old Edition'}
-                      </span>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <input
-                          type="number"
-                          min="0"
-                          value={item.oldCount || ''}
-                          placeholder="0"
-                          onChange={(e) =>
-                            handleUpdateVariant(config.key, 'old', parseInt(e.target.value, 10) || 0)
-                          }
-                          className="w-12 h-6 bg-slate-900 border border-slate-700 rounded text-center text-xs font-mono text-white font-bold focus:outline-none focus:border-amber-500"
-                        />
+                      <div className="text-right shrink-0">
+                        <div className="font-display text-base text-[var(--color-text-primary)] tabular-nums leading-tight">
+                          {formatStudioAmount(sub)}
+                        </div>
+                        <div className="text-[10px] text-[var(--color-text-dim)] tabular-nums">
+                          {isPrivate ? '••' : state.count} × ₹{config.denomination}
+                        </div>
                       </div>
                     </div>
 
-                    {/* New Edition */}
-                    <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 min-w-0 w-full">
-                      <span className="text-[11px] text-slate-400 font-semibold truncate flex-1 min-w-0" title={config.newLabel || 'New Edition'}>
-                        {config.newLabel || 'New Edition'}
-                      </span>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                    {/* Stepper + Bundle Quick-Adds */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label={`Decrease ${config.name}`}
+                          onClick={() => handleUpdateCount(config.key, -1)}
+                          disabled={state.count <= 0}
+                          className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center disabled:opacity-35 active:scale-95 cursor-pointer"
+                        >
+                          <Minus className="w-4 h-4" />
+                        </button>
                         <input
                           type="number"
-                          min="0"
-                          value={item.newCount || ''}
-                          placeholder="0"
+                          min={0}
+                          inputMode="numeric"
+                          aria-label={`${config.name} count`}
+                          value={state.count}
                           onChange={(e) =>
-                            handleUpdateVariant(config.key, 'new', parseInt(e.target.value, 10) || 0)
+                            handleSetExact(config.key, parseInt(e.target.value, 10) || 0)
                           }
-                          className="w-12 h-6 bg-slate-900 border border-slate-700 rounded text-center text-xs font-mono text-white font-bold focus:outline-none focus:border-amber-500"
+                          className="w-16 min-h-[40px] text-center rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--color-border-focus)]"
                         />
+                        <button
+                          type="button"
+                          aria-label={`Increase ${config.name}`}
+                          onClick={() => handleUpdateCount(config.key, 1)}
+                          className="min-w-[40px] min-h-[40px] rounded-xl bg-[var(--color-accent-primary-soft)] hover:opacity-90 border border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)] flex items-center justify-center active:scale-95 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {[5, 10, 20, 50, 100].map((bundle) => (
+                          <button
+                            key={bundle}
+                            type="button"
+                            onClick={() => handleUpdateCount(config.key, bundle)}
+                            className="min-h-[34px] px-2 rounded-lg bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] text-[11px] font-semibold tabular-nums active:scale-95 cursor-pointer"
+                          >
+                            +{bundle}
+                          </button>
+                        ))}
+                        {state.count > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleSetExact(config.key, 0)}
+                            className="min-h-[34px] px-2 rounded-lg text-[11px] font-semibold text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] inline-flex items-center gap-0.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Zero</span>
+                          </button>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
 
-        {/* Sticky Action Footer */}
-        <div className="pt-3 border-t border-slate-800 flex items-center gap-2.5 sm:gap-3 w-full">
+                    {/* Old / New Variant Breakdown */}
+                    {isDetailedVariantMode && config.hasOldNewVariants && (
+                      <div className="pt-2 border-t border-[var(--color-divider)] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[var(--color-text-muted)] truncate">
+                            {config.oldLabel || 'Old Series'}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateVariant(config.key, 'old', state.oldCount - 1)
+                              }
+                              disabled={state.oldCount <= 0}
+                              className="min-w-[34px] min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              inputMode="numeric"
+                              value={state.oldCount}
+                              onChange={(e) =>
+                                handleUpdateVariant(
+                                  config.key,
+                                  'old',
+                                  parseInt(e.target.value, 10) || 0
+                                )
+                              }
+                              className="w-11 min-h-[34px] text-center rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateVariant(config.key, 'old', state.oldCount + 1)
+                              }
+                              className="min-w-[34px] min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[var(--color-text-muted)] truncate">
+                            {config.newLabel || 'New Series'}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateVariant(config.key, 'new', state.newCount - 1)
+                              }
+                              disabled={state.newCount <= 0}
+                              className="min-w-[34px] min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              inputMode="numeric"
+                              value={state.newCount}
+                              onChange={(e) =>
+                                handleUpdateVariant(
+                                  config.key,
+                                  'new',
+                                  parseInt(e.target.value, 10) || 0
+                                )
+                              }
+                              className="w-11 min-h-[34px] text-center rounded-lg bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateVariant(config.key, 'new', state.newCount + 1)
+                              }
+                              className="min-w-[34px] min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Footer Actions */}
+        <div className="sticky bottom-0 z-20 -mx-1 px-2 pt-3 pb-1 bg-[var(--color-bg-modal)] border-t border-[var(--color-divider)] flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 sm:py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 font-bold text-xs cursor-pointer font-heading"
+            className="min-h-[44px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-xs font-semibold cursor-pointer"
           >
             Cancel
           </button>
 
           <button
             type="button"
+            id="btn-save-denominations"
             onClick={handleSave}
-            disabled={isSaving}
-            className="flex-[2] py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs shadow-lg shadow-amber-900/30 flex items-center justify-center gap-2 cursor-pointer font-heading active:scale-95 disabled:opacity-50 px-2 min-w-0"
+            disabled={isSaving || !targetVault}
+            className="min-h-[44px] px-5 rounded-xl bg-[var(--color-accent-primary)] hover:opacity-95 disabled:opacity-45 text-[var(--color-accent-contrast)] text-xs font-semibold inline-flex items-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer"
           >
-            <Check className="w-4 h-4 flex-shrink-0" />
-            <span className="truncate">{isSaving ? 'Saving Vault...' : `Save ${formatRupee(totalCash)} to Vault`}</span>
+            <Check className="w-4 h-4" />
+            <span>
+              {isSaving ? 'Saving Vault...' : `Save Count (${formatStudioAmount(totalCash)})`}
+            </span>
           </button>
         </div>
       </div>

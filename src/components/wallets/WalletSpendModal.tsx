@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  ArrowUpRight,
   ShoppingBag,
   ArrowRight,
   AlertCircle,
-  TrendingDown,
   Wallet,
 } from 'lucide-react';
 import { DigitalWallet } from '../../types';
 import { SelectField } from '../ui/SelectionSheet';
+import { formatRupee } from '../../utils/formatters';
 
 interface WalletSpendModalProps {
   isOpen: boolean;
@@ -60,14 +59,6 @@ export const WalletSpendModal: React.FC<WalletSpendModalProps> = ({
   const newBalance = isValidAmount ? currentBalance - parsedAmount : currentBalance;
   const isOverdraft = newBalance < 0;
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: currentWallet?.currency || 'INR',
-      maximumFractionDigits: 2,
-    }).format(Math.abs(val));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedWalletId) {
@@ -76,6 +67,12 @@ export const WalletSpendModal: React.FC<WalletSpendModalProps> = ({
     }
     if (!isValidAmount) {
       setError('Please enter a valid spend amount greater than 0');
+      return;
+    }
+    if (isOverdraft && !currentWallet?.allowNegativeBalance) {
+      setError(
+        `Insufficient wallet balance. Available: ${formatRupee(currentBalance)}`
+      );
       return;
     }
 
@@ -92,123 +89,118 @@ export const WalletSpendModal: React.FC<WalletSpendModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+    <div
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[var(--color-bg-overlay)] backdrop-blur-sm animate-in fade-in duration-150"
+      onClick={onClose}
+    >
       <div
         id="wallet-spend-modal"
-        className="w-full max-w-md rounded-3xl bg-neutral-900 border border-neutral-800 shadow-2xl p-6 text-neutral-200"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md max-h-[92vh] flex flex-col rounded-t-[1.5rem] sm:rounded-[1.5rem] bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] text-[var(--color-text-primary)] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--color-divider)] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--color-warning-border)] flex items-center justify-center shrink-0">
               <ShoppingBag className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-white">Spend / Redeem Balance</h2>
-              <p className="text-xs text-neutral-400">
-                Record purchases & redemptions from stored balance
+            <div className="min-w-0">
+              <h2 className="font-display text-lg text-[var(--color-text-primary)] leading-tight truncate">
+                Spend / Redeem Balance
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)] truncate">
+                Record purchases from stored wallet funds
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+            aria-label="Close modal"
+            className="min-w-[40px] min-h-[40px] rounded-xl text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {error && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs">
-            {error}
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {/* Source Wallet selection */}
+          <SelectField
+            label="Source Wallet *"
+            value={selectedWalletId}
+            onChange={(val) => setSelectedWalletId(val)}
+            options={activeWallets.map((w) => ({
+              value: w.id,
+              label: w.displayName || w.name,
+              sublabel: w.providerName || w.provider || 'Digital Wallet',
+              badge: formatRupee(Number(w.balance || 0)),
+              badgeColor: 'blue' as const,
+              icon: <Wallet className="w-4 h-4 text-[var(--color-info)]" />,
+            }))}
+          />
+
           <div>
-            <SelectField
-              label="Select Source Wallet *"
-              value={selectedWalletId}
-              onChange={(val) => setSelectedWalletId(val)}
-              options={activeWallets.map((w) => ({
-                value: w.id,
-                label: w.displayName || w.name,
-                sublabel: w.providerName || w.provider || 'Digital Wallet',
-                badge: `₹${Number(w.balance || 0).toLocaleString('en-IN')}`,
-                badgeColor: 'amber' as const,
-                icon: <Wallet className="w-4 h-4 text-amber-400" />,
-              }))}
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-1.5">
+              Spend Amount (₹) *
+            </label>
+            <input
+              type="number"
+              step="any"
+              min="0.01"
+              required
+              autoFocus
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="e.g. 499"
+              className="w-full min-h-[46px] px-4 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-display text-xl tabular-nums focus:outline-none focus:border-[var(--color-border-focus)]"
             />
           </div>
 
-          {/* Spend Amount */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-300 uppercase tracking-wider mb-1.5">
-              Amount Spent (₹) *
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                step="any"
-                required
-                autoFocus
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="e.g. 499"
-                className="w-full px-4 py-3 rounded-xl bg-neutral-800/80 border border-neutral-700 text-white font-mono text-xl font-bold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
-              />
-              <span className="absolute right-3.5 top-3.5 text-xs text-amber-400 font-semibold bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
-                - DEBIT
-              </span>
-            </div>
-          </div>
-
-          {/* Live Balance preview */}
           {currentWallet && (
-            <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-              isOverdraft
-                ? 'bg-rose-950/20 border-rose-500/30'
-                : 'bg-neutral-800/40 border-neutral-700/60'
-            }`}>
+            <div
+              className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                isOverdraft
+                  ? 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)]'
+                  : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)]'
+              }`}
+            >
               <div>
-                <span className="text-[10px] uppercase font-bold text-neutral-400">
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-[var(--color-text-dim)] block">
                   Current
                 </span>
-                <p className="text-sm font-bold font-mono text-neutral-300">
-                  {formatCurrency(currentBalance)}
-                </p>
-              </div>
-
-              <ArrowRight className="w-4 h-4 text-neutral-500" />
-
-              <div className="text-right">
-                <span className={`text-[10px] uppercase font-bold ${
-                  isOverdraft ? 'text-rose-400' : 'text-neutral-300'
-                }`}>
-                  Remaining Balance
+                <span className="font-display text-base tabular-nums text-[var(--color-text-primary)]">
+                  {formatRupee(currentBalance)}
                 </span>
-                <p className={`text-sm font-bold font-mono ${
-                  isOverdraft ? 'text-rose-400' : 'text-white'
-                }`}>
-                  {isOverdraft ? '-' : ''}
-                  {formatCurrency(newBalance)}
-                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] shrink-0" />
+              <div className="text-right">
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-[var(--color-text-dim)] block">
+                  After Spend
+                </span>
+                <span
+                  className={`font-display text-base tabular-nums ${
+                    isOverdraft ? 'text-[var(--color-negative)]' : 'text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  {formatRupee(newBalance)}
+                </span>
               </div>
             </div>
           )}
 
-          {isOverdraft && (
-            <p className="text-xs text-rose-400 flex items-center gap-1.5 font-medium">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              This spend exceeds current wallet balance and will create an overdraft.
-            </p>
-          )}
-
-          {/* Purpose presets */}
           <div>
-            <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
-              Merchant / Purchase Purpose
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-1.5">
+              Purpose / Merchant
             </label>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {SPEND_PURPOSES.map((p) => (
@@ -216,10 +208,10 @@ export const WalletSpendModal: React.FC<WalletSpendModalProps> = ({
                   key={p}
                   type="button"
                   onClick={() => setPurpose(p)}
-                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all ${
+                  className={`min-h-[32px] text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                     purpose === p
-                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 font-semibold'
-                      : 'bg-neutral-800/40 border-neutral-700/60 text-neutral-400 hover:text-neutral-200'
+                      ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-accent-primary-hover)] font-semibold'
+                      : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
                   }`}
                 >
                   {p}
@@ -230,24 +222,23 @@ export const WalletSpendModal: React.FC<WalletSpendModalProps> = ({
               type="text"
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
-              placeholder="e.g. Order #123-45678"
-              className="w-full px-3 py-2 rounded-xl bg-neutral-800/50 border border-neutral-700 text-white text-xs focus:outline-none focus:border-amber-500"
+              placeholder="e.g. Monthly broadband bill"
+              className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs focus:outline-none focus:border-[var(--color-border-focus)]"
             />
           </div>
 
-          {/* Footer */}
-          <div className="pt-4 border-t border-neutral-800 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-medium transition-colors"
+              className="min-h-[42px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !isValidAmount}
-              className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white text-xs font-semibold shadow-lg shadow-amber-600/30 transition-all flex items-center gap-2"
+              className="min-h-[42px] px-5 rounded-xl bg-[var(--color-accent-primary)] hover:opacity-95 disabled:opacity-45 text-[var(--color-accent-contrast)] text-xs font-semibold shadow-sm cursor-pointer"
             >
               {isSubmitting ? 'Recording...' : 'Record Spend'}
             </button>
