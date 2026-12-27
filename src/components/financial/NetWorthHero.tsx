@@ -2,13 +2,12 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowUpRight,
-  ShieldCheck,
-  RefreshCw,
+  ArrowDownRight,
   Landmark,
   TrendingUp,
-  ArrowLeftRight,
   Percent,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { ChangeIndicator } from '../ui/ChangeIndicator';
@@ -67,17 +66,17 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
   monthlyOutflow: propOutflow,
   monthlyNetCashflow: propNetCashflow,
   savingsRate: propSavingsRate,
-  cashflowChangeAmount = 6800,
-  cashflowChangePercentage = 12.8,
-  creditCardDues = 68475,
-  payablesDue = 32000,
+  cashflowChangeAmount = 0,
+  cashflowChangePercentage = 0,
+  creditCardDues = 0,
+  payablesDue = 0,
   liquidTotal,
   investmentTotal,
   receivablesTotal,
   className,
 }) => {
   const [internalMode, setInternalMode] = useState<QuickSnapshotMode>('net_worth');
-  const [cashflowViewType, setCashflowViewType] = useState<'this_month' | '3m_avg' | 'projected'>('this_month');
+  const [cashflowViewType, setCashflowViewType] = useState<'this_month' | '3m_avg'>('this_month');
 
   const activeMode = controlledMode !== undefined ? controlledMode : internalMode;
 
@@ -88,41 +87,59 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
     }
   };
 
-  // Preserve authoritative prop derivation
-  const effectiveInflow = propInflow ?? 137450;
-  const effectiveOutflow = propOutflow ?? (creditCardDues > 0 ? creditCardDues + (payablesDue > 0 ? 12000 : 0) : 56800);
+  // Strict real values only — zero fabricated fallbacks
+  const effectiveInflow = propInflow ?? 0;
+  const effectiveOutflow = propOutflow ?? (creditCardDues + payablesDue);
   const effectiveNetCashflow = propNetCashflow ?? (effectiveInflow - effectiveOutflow);
-  const effectiveSavingsRate = propSavingsRate ?? (effectiveInflow > 0 ? Math.round((effectiveNetCashflow / effectiveInflow) * 100) : 54);
+  const effectiveSavingsRate =
+    propSavingsRate ??
+    (effectiveInflow > 0 ? Math.round((effectiveNetCashflow / effectiveInflow) * 100) : 0);
   const isPositiveCashflow = effectiveNetCashflow >= 0;
 
-  // Inflow to Outflow percentage ratio
-  const outflowRatio = effectiveInflow > 0 ? Math.min(100, Math.round((effectiveOutflow / effectiveInflow) * 100)) : 45;
+  const outflowRatio =
+    effectiveInflow > 0
+      ? Math.min(100, Math.max(0, Math.round((effectiveOutflow / effectiveInflow) * 100)))
+      : effectiveOutflow > 0
+      ? 100
+      : 0;
   const surplusRatio = Math.max(0, 100 - outflowRatio);
+
+  const hasCashflowDelta = cashflowChangeAmount !== 0 || cashflowChangePercentage !== 0;
 
   return (
     <motion.div
       id="net-worth-hero-card"
+      data-ui-v2=""
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
       className={cn(
-        'af-hero relative overflow-hidden rounded-2xl p-5 sm:p-6 lg:p-7',
+        'af-hero relative overflow-hidden rounded-3xl p-5 sm:p-7 lg:p-8',
         className
       )}
     >
+      {/* Editorial top hairline glint */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-accent-primary) 55%, transparent) 50%, transparent 100%)',
+        }}
+      />
+
       {/* Top Controls Row: Quick Snapshot Switcher & Contextual Period Filters */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-5">
-        {/* Quick Snapshot Toggle Segmented Control */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-6">
         <div
           id="quick-snapshot-toggle-container"
-          className="flex items-center p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
+          className="inline-flex items-center p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
         >
           <button
             id="snapshot-btn-net-worth"
             type="button"
             onClick={() => handleModeToggle('net_worth')}
             className={cn(
-              'flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none font-heading whitespace-nowrap',
+              'flex items-center gap-1.5 px-3.5 min-h-[34px] rounded-full text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap',
               activeMode === 'net_worth'
                 ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] shadow-sm'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
@@ -137,9 +154,9 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
             type="button"
             onClick={() => handleModeToggle('cashflow')}
             className={cn(
-              'flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none font-heading whitespace-nowrap',
+              'flex items-center gap-1.5 px-3.5 min-h-[34px] rounded-full text-xs font-semibold transition-all cursor-pointer select-none whitespace-nowrap',
               activeMode === 'cashflow'
-                ? 'bg-[var(--color-positive)] text-[var(--color-text-inverse)] shadow-sm'
+                ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] shadow-sm'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
             )}
           >
@@ -148,9 +165,9 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
           </button>
         </div>
 
-        {/* Secondary Contextual Filter (Period for Net Worth / Mode for Cashflow) */}
+        {/* Period or Cashflow View Filter */}
         {activeMode === 'net_worth' ? (
-          <div className="flex items-center p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] overflow-x-auto max-w-full">
+          <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] overflow-x-auto max-w-full">
             {TIME_PERIODS.map((period) => {
               const isActive = selectedPeriod === period.key;
               return (
@@ -159,10 +176,10 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
                   type="button"
                   onClick={() => onPeriodChange(period.key)}
                   className={cn(
-                    'px-2.5 min-h-[32px] rounded-lg text-xs font-medium transition-colors cursor-pointer select-none font-heading whitespace-nowrap',
+                    'px-2.5 min-h-[30px] rounded-full text-[11px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap',
                     isActive
-                      ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                      ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
                   )}
                 >
                   {period.label}
@@ -171,15 +188,15 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
             })}
           </div>
         ) : (
-          <div className="flex items-center p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
+          <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
             <button
               type="button"
               onClick={() => setCashflowViewType('this_month')}
               className={cn(
-                'px-2.5 min-h-[32px] rounded-lg text-xs font-medium transition-colors cursor-pointer select-none font-heading whitespace-nowrap',
+                'px-3 min-h-[30px] rounded-full text-[11px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap',
                 cashflowViewType === 'this_month'
-                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
-                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
               )}
             >
               This Month
@@ -188,10 +205,10 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
               type="button"
               onClick={() => setCashflowViewType('3m_avg')}
               className={cn(
-                'px-2.5 min-h-[32px] rounded-lg text-xs font-medium transition-colors cursor-pointer select-none font-heading whitespace-nowrap',
+                'px-3 min-h-[30px] rounded-full text-[11px] font-semibold transition-colors cursor-pointer select-none whitespace-nowrap',
                 cashflowViewType === '3m_avg'
-                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
-                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] shadow-xs'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
               )}
             >
               3M Average
@@ -208,32 +225,32 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.22 }}
             className="relative z-10"
           >
-            {/* Subtitle */}
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-xs font-medium text-[var(--color-text-muted)] font-heading">
+            {/* Editorial label row */}
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                 Total Net Worth
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[var(--color-text-dim)]">
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-                <span>Local Vault</span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[var(--color-text-dim)]">
+                <RefreshCw className="w-3 h-3" />
+                <span>Updated {lastUpdated}</span>
               </span>
             </div>
 
-            {/* Hero Valuation */}
-            <div className="my-2">
-              <div className="flex items-baseline gap-2">
+            {/* Hero Editorial Figure */}
+            <div className="mb-5">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
                 <MoneyDisplay
                   id="hero-net-worth-amount"
                   amount={netWorth}
                   size="hero"
-                  className="text-[var(--color-text-primary)] tracking-tight"
+                  className="af-display-num font-heading text-[var(--color-text-primary)] tracking-tight leading-none"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 mt-2.5">
+              <div className="flex flex-wrap items-center gap-3 mt-3">
                 <ChangeIndicator
                   amount={changeAmount}
                   percentage={changePercentage}
@@ -241,16 +258,15 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
                   variant="pill"
                   size="md"
                 />
-
-                <span className="text-[11px] text-[var(--color-text-muted)] inline-flex items-center gap-1">
+                <span className="sm:hidden text-[11px] text-[var(--color-text-muted)] inline-flex items-center gap-1">
                   <RefreshCw className="w-3 h-3 text-[var(--color-text-dim)]" />
                   Updated {lastUpdated}
                 </span>
               </div>
             </div>
 
-            {/* Mini Trend Sparkline (30-Day Trajectory using Recharts) */}
-            <div className="my-4">
+            {/* Clean inline 30-day sparkline */}
+            <div className="my-5">
               <NetWorthMiniTrendSparkline
                 netWorth={netWorth}
                 snapshots={snapshots}
@@ -261,56 +277,53 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
               />
             </div>
 
-            {/* Bottom Summary Strip: Total Assets vs Total Liabilities */}
-            <div className="mt-5 pt-4 border-t border-[var(--color-border-subtle)] space-y-3">
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="af-card-subtle flex flex-col p-3.5 rounded-xl">
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium text-[var(--color-text-muted)]">Total Assets</span>
-                    <span className="text-[11px] font-medium text-[var(--color-positive)]">Assets</span>
-                  </div>
-                  <span className="text-base sm:text-lg font-bold text-[var(--color-positive)] tabular-nums">
+            {/* Hairline-Divided Balance Sheet Strip (No nested boxes) */}
+            <div className="mt-6 pt-5 border-t border-[var(--color-divider)]">
+              <div className="grid grid-cols-2 divide-x divide-[var(--color-divider)]">
+                <div className="pr-4 sm:pr-6">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)] block mb-1">
+                    Total Assets
+                  </span>
+                  <span className="font-heading text-lg sm:text-2xl font-semibold text-[var(--color-positive)] af-tabular-num">
                     {formatRupee(totalAssets)}
                   </span>
                 </div>
 
-                <div className="af-card-subtle flex flex-col p-3.5 rounded-xl">
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium text-[var(--color-text-muted)]">Total Liabilities</span>
-                    <span className="text-[11px] font-medium text-[var(--color-negative)]">Dues</span>
-                  </div>
-                  <span className="text-base sm:text-lg font-bold text-[var(--color-negative)] tabular-nums">
+                <div className="pl-4 sm:pl-6">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)] block mb-1">
+                    Total Liabilities
+                  </span>
+                  <span className="font-heading text-lg sm:text-2xl font-semibold text-[var(--color-negative)] af-tabular-num">
                     {formatRupee(totalLiabilities)}
                   </span>
                 </div>
               </div>
 
-              {/* Compact Asset Class Breakdown */}
-              {(liquidTotal !== undefined || investmentTotal !== undefined || receivablesTotal !== undefined) && (
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--color-border-subtle)] text-xs">
-                  <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
-                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block font-heading">
+              {(liquidTotal !== undefined ||
+                investmentTotal !== undefined ||
+                receivablesTotal !== undefined) && (
+                <div className="grid grid-cols-3 divide-x divide-[var(--color-divider)] mt-4 pt-4 border-t border-[var(--color-divider)]">
+                  <div className="pr-2 sm:pr-4 min-w-0">
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
                       Liquid
                     </span>
-                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] tabular-nums mt-0.5 block truncate">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] af-tabular-num mt-0.5 block truncate">
                       {formatRupee(liquidTotal || 0)}
                     </span>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
-                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block font-heading">
+                  <div className="px-2 sm:px-4 min-w-0">
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
                       Investments
                     </span>
-                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] tabular-nums mt-0.5 block truncate">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] af-tabular-num mt-0.5 block truncate">
                       {formatRupee(investmentTotal || 0)}
                     </span>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
-                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block font-heading">
+                  <div className="pl-2 sm:pl-4 min-w-0">
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
                       Receivables
                     </span>
-                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] tabular-nums mt-0.5 block truncate">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] af-tabular-num mt-0.5 block truncate">
                       {formatRupee(receivablesTotal || 0)}
                     </span>
                   </div>
@@ -324,105 +337,112 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.22 }}
             className="relative z-10"
           >
-            {/* Subtitle */}
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-xs font-medium text-[var(--color-text-muted)] font-heading">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                 Monthly Net Cashflow
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[var(--color-text-dim)]">
-                <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--color-positive)]" />
-                <span>Inflows vs Outflows</span>
-              </span>
-            </div>
-
-            {/* Hero Cashflow Metric */}
-            <div className="my-2">
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <MoneyDisplay
-                  id="hero-cashflow-amount"
-                  amount={effectiveNetCashflow}
-                  size="hero"
-                  sentiment="positive"
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-[var(--color-text-dim)]">
+                <CheckCircle2
                   className={cn(
+                    'w-3.5 h-3.5',
                     isPositiveCashflow
                       ? 'text-[var(--color-positive)]'
                       : 'text-[var(--color-negative)]'
                   )}
                 />
-                <span className="text-sm font-medium text-[var(--color-text-muted)] font-heading">
-                  net surplus / mo
+                <span>{isPositiveCashflow ? 'Net surplus' : 'Net deficit'}</span>
+              </span>
+            </div>
+
+            <div className="mb-5">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <MoneyDisplay
+                  id="hero-cashflow-amount"
+                  amount={effectiveNetCashflow}
+                  size="hero"
+                  className={cn(
+                    'af-display-num font-heading leading-none',
+                    isPositiveCashflow
+                      ? 'text-[var(--color-positive)]'
+                      : 'text-[var(--color-negative)]'
+                  )}
+                />
+                <span className="text-sm font-medium text-[var(--color-text-muted)]">
+                  net this month
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 mt-2.5">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--color-positive-soft)] text-[var(--color-positive)] border border-[var(--color-positive-border)] text-xs font-semibold tabular-nums">
-                  <Percent className="w-3.5 h-3.5" />
+              <div className="flex flex-wrap items-center gap-2.5 mt-3">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--color-bg-subtle)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] text-xs font-semibold af-tabular-num">
+                  <Percent className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                   <span>{effectiveSavingsRate}% savings rate</span>
-                </div>
-
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--color-bg-pill)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] text-xs font-medium tabular-nums">
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-positive)]" />
-                  <span>+{formatRupee(cashflowChangeAmount)} (+{cashflowChangePercentage}%) vs last mo</span>
-                </div>
-
-                <span className="text-[11px] text-[var(--color-text-muted)] inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-[var(--color-positive)]" />
-                  {isPositiveCashflow ? 'Positive cashflow' : 'Net deficit'}
                 </span>
+
+                {hasCashflowDelta && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] text-xs font-medium af-tabular-num">
+                    {cashflowChangeAmount >= 0 ? (
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+                    ) : (
+                      <ArrowDownRight className="w-3.5 h-3.5 text-[var(--color-negative)]" />
+                    )}
+                    <span>
+                      {cashflowChangeAmount >= 0 ? '+' : ''}
+                      {formatRupee(cashflowChangeAmount)} ({cashflowChangePercentage >= 0 ? '+' : ''}
+                      {cashflowChangePercentage}%) vs last mo
+                    </span>
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Bottom Summary Strip: Inflows vs Outflows */}
-            <div className="mt-5 pt-4 border-t border-[var(--color-border-subtle)] space-y-3">
-              <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                <div className="af-card-subtle flex flex-col p-3.5 rounded-xl">
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium text-[var(--color-text-muted)]">Est. Monthly Inflow</span>
-                    <span className="text-[11px] font-medium text-[var(--color-positive)]">In</span>
-                  </div>
-                  <span className="text-base sm:text-lg font-bold text-[var(--color-positive)] tabular-nums">
-                    +{formatRupee(effectiveInflow)}
+            {/* Hairline-Divided Inflow vs Outflow Strip */}
+            <div className="mt-6 pt-5 border-t border-[var(--color-divider)] space-y-5">
+              <div className="grid grid-cols-2 divide-x divide-[var(--color-divider)]">
+                <div className="pr-4 sm:pr-6">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)] block mb-1">
+                    Monthly Inflow
                   </span>
-                  <span className="text-[11px] text-[var(--color-text-dim)] mt-0.5 truncate">
-                    Includes FD yields &amp; earnings
+                  <span className="font-heading text-lg sm:text-2xl font-semibold text-[var(--color-positive)] af-tabular-num">
+                    +{formatRupee(effectiveInflow)}
                   </span>
                 </div>
 
-                <div className="af-card-subtle flex flex-col p-3.5 rounded-xl">
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-medium text-[var(--color-text-muted)]">Est. Monthly Outflow</span>
-                    <span className="text-[11px] font-medium text-[var(--color-warning)]">Out</span>
-                  </div>
-                  <span className="text-base sm:text-lg font-bold text-[var(--color-warning)] tabular-nums">
-                    -{formatRupee(effectiveOutflow)}
+                <div className="pl-4 sm:pl-6">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)] block mb-1">
+                    Monthly Outflow
                   </span>
-                  <span className="text-[11px] text-[var(--color-text-dim)] mt-0.5 truncate">
-                    Card dues &amp; living expenses
+                  <span className="font-heading text-lg sm:text-2xl font-semibold text-[var(--color-warning)] af-tabular-num">
+                    −{formatRupee(effectiveOutflow)}
                   </span>
                 </div>
               </div>
 
-              {/* Cashflow Efficiency Visual Meter */}
-              <div className="p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-medium font-heading">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-medium">
                   <span className="text-[var(--color-positive)]">
-                    Surplus retained ({surplusRatio}%)
+                    Retained ({surplusRatio}%)
                   </span>
-                  <span className="text-[var(--color-warning)]">
-                    Expenses &amp; dues ({outflowRatio}%)
+                  <span className="text-[var(--color-text-muted)]">
+                    Outflow ({outflowRatio}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-[var(--color-bg-pill)] overflow-hidden flex">
+                <div className="w-full h-1.5 rounded-full bg-[var(--color-bg-subtle)] overflow-hidden flex">
                   <div
-                    className="h-full bg-[var(--color-positive)] rounded-l-full transition-all duration-500"
-                    style={{ width: `${surplusRatio}%` }}
+                    className="h-full transition-all duration-500"
+                    style={{
+                      width: `${surplusRatio}%`,
+                      backgroundColor: 'var(--color-positive)',
+                    }}
                   />
                   <div
-                    className="h-full bg-[var(--color-warning)] rounded-r-full transition-all duration-500"
-                    style={{ width: `${outflowRatio}%` }}
+                    className="h-full transition-all duration-500"
+                    style={{
+                      width: `${outflowRatio}%`,
+                      backgroundColor: 'var(--color-warning)',
+                    }}
                   />
                 </div>
               </div>
@@ -433,5 +453,3 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
     </motion.div>
   );
 };
-
-

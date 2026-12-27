@@ -54,6 +54,7 @@ export interface InitialExpenseValues {
   financialCalendarEventId?: string;
   scheduledEventId?: string;
   occurrenceDate?: string;
+  balanceImpactMode?: 'TRACKING_ONLY' | 'LINKED_ACCOUNTING';
 }
 
 interface AddExpenseModalProps {
@@ -83,6 +84,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
     creditCards,
     khatabookEntries,
     addExpenseTransaction,
+    settings,
   } = useFinancialData();
 
   // Active expense categories only (Task 1 & Task 3 requirements)
@@ -618,6 +620,10 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
         financialCalendarEventId: initialValues?.financialCalendarEventId,
         scheduledEventId: initialValues?.scheduledEventId,
         occurrenceDate: initialValues?.occurrenceDate,
+        balanceImpactMode:
+          initialValues?.balanceImpactMode ??
+          settings?.defaultCashflowRecordingMode ??
+          'TRACKING_ONLY',
       };
 
       await addExpenseTransaction(input);

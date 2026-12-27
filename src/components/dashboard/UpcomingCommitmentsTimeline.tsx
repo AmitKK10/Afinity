@@ -7,11 +7,7 @@ import {
   Building2,
   CheckCircle2,
   AlertCircle,
-  AlertTriangle,
   ArrowRight,
-  Filter,
-  ShieldCheck,
-  ShieldAlert,
   Clock,
   BookOpen,
 } from 'lucide-react';
@@ -51,8 +47,11 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
   className,
 }) => {
   const navigate = useNavigate();
-  const { bankAccounts, sips, creditCards, recurringCommitments, khatabookEntries } = useFinancialData();
-  const [typeFilter, setTypeFilter] = useState<'all' | 'sip' | 'credit' | 'recurring' | 'due'>('all');
+  const { bankAccounts, sips, creditCards, recurringCommitments, khatabookEntries } =
+    useFinancialData();
+  const [typeFilter, setTypeFilter] = useState<'all' | 'sip' | 'credit' | 'recurring' | 'due'>(
+    'all'
+  );
 
   const timelineItems = useMemo<TimelineCommitmentItem[]>(() => {
     const items: TimelineCommitmentItem[] = [];
@@ -61,7 +60,6 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
     const currentMonth = now.getMonth();
     const currentDay = now.getDate();
 
-    // Map banks for fast lookup
     const bankMap = new Map<string, any>();
     (bankAccounts || []).forEach((b) => {
       if (b.id) bankMap.set(b.id, b);
@@ -70,7 +68,6 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
 
     const activeBanks = (bankAccounts || []).filter((b) => b.status === 'active');
 
-    // 1. Process SIPs (Active SIPs deduction in next 30 days)
     const activeSips = (sips || []).filter(
       (s) => s.sipStatus === 'active' && s.status !== 'archived'
     );
@@ -79,31 +76,39 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       let targetDate: Date;
 
       if (deductionDay >= currentDay) {
-        // Current month deduction
         const maxDaysThisMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-        const validDay = Math.min(deductionDay, maxDaysThisMonth);
-        targetDate = new Date(currentYear, currentMonth, validDay, 10, 0, 0);
+        targetDate = new Date(
+          currentYear,
+          currentMonth,
+          Math.min(deductionDay, maxDaysThisMonth),
+          10,
+          0,
+          0
+        );
       } else {
-        // Next month deduction
         const nextMonthYear = currentMonth === 11 ? currentYear + 1 : currentYear;
         const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
         const maxDaysNextMonth = new Date(nextMonthYear, nextMonth + 1, 0).getDate();
-        const validDay = Math.min(deductionDay, maxDaysNextMonth);
-        targetDate = new Date(nextMonthYear, nextMonth, validDay, 10, 0, 0);
+        targetDate = new Date(
+          nextMonthYear,
+          nextMonth,
+          Math.min(deductionDay, maxDaysNextMonth),
+          10,
+          0,
+          0
+        );
       }
 
-      // Calculate days until deduction
       const diffMs = targetDate.getTime() - now.getTime();
       const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
-      // Only include items within 30 days
       if (daysUntil >= 0 && daysUntil <= 30) {
-        // Linked Bank Lookup
         let bank = sip.bankAccountId ? bankMap.get(sip.bankAccountId) : null;
         if (!bank && sip.bankName) {
           bank = activeBanks.find(
             (b) =>
-              (b.institutionName && b.institutionName.toLowerCase() === sip.bankName?.toLowerCase()) ||
+              (b.institutionName &&
+                b.institutionName.toLowerCase() === sip.bankName?.toLowerCase()) ||
               (b.displayName && b.displayName.toLowerCase() === sip.bankName?.toLowerCase()) ||
               (b.name && b.name.toLowerCase() === sip.bankName?.toLowerCase())
           );
@@ -159,7 +164,6 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       }
     });
 
-    // 2. Process Credit Cards (Active cards with dues in next 30 days)
     const activeCards = (creditCards || []).filter(
       (c) => c.status !== 'archived' && c.status !== 'closed'
     );
@@ -168,29 +172,31 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
         card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0
       );
 
-      // Only consider cards with active due amount
       if (outstanding > 0) {
         const billing = calculateCardBillingCycle(card, now);
         const daysUntilDue = billing.daysUntilDue;
 
-        // Include if due in past 7 days (overdue) or in next 30 days
         if (daysUntilDue >= -7 && daysUntilDue <= 30) {
-          const dueDateObj = billing.currentDueDate
-            ? new Date(billing.currentDueDate)
-            : new Date();
+          const dueDateObj = billing.currentDueDate ? new Date(billing.currentDueDate) : new Date();
 
           let bank = card.paymentBankAccountId ? bankMap.get(card.paymentBankAccountId) : null;
           if (!bank && card.paymentBankName) {
             bank = activeBanks.find(
               (b) =>
-                (b.institutionName && b.institutionName.toLowerCase() === card.paymentBankName?.toLowerCase()) ||
-                (b.displayName && b.displayName.toLowerCase() === card.paymentBankName?.toLowerCase()) ||
+                (b.institutionName &&
+                  b.institutionName.toLowerCase() === card.paymentBankName?.toLowerCase()) ||
+                (b.displayName &&
+                  b.displayName.toLowerCase() === card.paymentBankName?.toLowerCase()) ||
                 (b.name && b.name.toLowerCase() === card.paymentBankName?.toLowerCase())
             );
           }
 
           const isAutoPay = Boolean(card.autoPay || card.isAutoPayEnabled);
-          const bankName = bank?.displayName || bank?.name || card.paymentBankName || (isAutoPay ? 'No Bank Linked' : 'Manual Payment');
+          const bankName =
+            bank?.displayName ||
+            bank?.name ||
+            card.paymentBankName ||
+            (isAutoPay ? 'No Bank Linked' : 'Manual Payment');
           const bankBalance = Number(bank?.balance ?? 0);
 
           let safetyStatus: TimelineCommitmentItem['safetyStatus'] = 'SUFFICIENT';
@@ -250,7 +256,6 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       }
     });
 
-    // 3. Process Recurring Commitments (Bills, Subscriptions, Rent)
     const activeRecurring = (recurringCommitments || []).filter((r) => r.status === 'ACTIVE');
     activeRecurring.forEach((rc) => {
       const day = Number(rc.dayOfMonth || 1);
@@ -282,7 +287,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
           dateObj: targetDate,
           dateFormatted: formatFinancialDate(targetDate.toISOString()),
           daysUntil,
-          relativeText: daysUntil === 0 ? 'Due Today' : daysUntil === 1 ? 'Tomorrow' : `In ${daysUntil} days`,
+          relativeText:
+            daysUntil === 0 ? 'Due Today' : daysUntil === 1 ? 'Tomorrow' : `In ${daysUntil} days`,
           isOverdue: false,
           linkedBankId: bank?.id,
           linkedBankName: bankName,
@@ -290,15 +296,18 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
           isCovered,
           shortfall: isCovered ? 0 : amount - bankBalance,
           safetyStatus: isCovered ? 'SUFFICIENT' : 'INSUFFICIENT',
-          safetyLabel: isCovered ? 'Sufficient Balance' : `Shortfall ${formatRupee(amount - bankBalance)}`,
+          safetyLabel: isCovered
+            ? 'Sufficient Balance'
+            : `Shortfall ${formatRupee(amount - bankBalance)}`,
           autoPay: false,
           route: '/cashflow',
         });
       }
     });
 
-    // 4. Process Khatabook Dues requiring attention
-    const activeDues = (khatabookEntries || []).filter((k) => k.status === 'active' && !k.isSettled && k.dueDate);
+    const activeDues = (khatabookEntries || []).filter(
+      (k) => k.status === 'active' && !k.isSettled && k.dueDate
+    );
     activeDues.forEach((due) => {
       const dueDateObj = new Date(due.dueDate!);
       const diffMs = dueDateObj.getTime() - now.getTime();
@@ -316,7 +325,14 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
           dateObj: dueDateObj,
           dateFormatted: formatFinancialDate(due.dueDate!),
           daysUntil,
-          relativeText: daysUntil < 0 ? 'Overdue' : daysUntil === 0 ? 'Due Today' : daysUntil === 1 ? 'Tomorrow' : `In ${daysUntil} days`,
+          relativeText:
+            daysUntil < 0
+              ? 'Overdue'
+              : daysUntil === 0
+              ? 'Due Today'
+              : daysUntil === 1
+              ? 'Tomorrow'
+              : `In ${daysUntil} days`,
           isOverdue: daysUntil < 0,
           linkedBankName: isPayable ? 'Settlement Obligation' : 'Receivable Inflow',
           bankBalance: 0,
@@ -330,11 +346,9 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       }
     });
 
-    // Sort combined timeline chronologically
     return items.sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime());
   }, [bankAccounts, sips, creditCards, recurringCommitments, khatabookEntries]);
 
-  // Filter items based on selected tab
   const displayedItems = useMemo(() => {
     if (typeFilter === 'sip') return timelineItems.filter((i) => i.type === 'SIP');
     if (typeFilter === 'credit') return timelineItems.filter((i) => i.type === 'CREDIT_CARD');
@@ -343,7 +357,6 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
     return timelineItems;
   }, [timelineItems, typeFilter]);
 
-  // Aggregates for 30-day view
   const totalCommitments = useMemo(
     () => timelineItems.reduce((sum, i) => sum + i.amount, 0),
     [timelineItems]
@@ -353,117 +366,86 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
     [timelineItems]
   );
 
+  const filterTabs = [
+    { key: 'all' as const, label: `All (${timelineItems.length})` },
+    { key: 'sip' as const, label: `SIPs (${timelineItems.filter((i) => i.type === 'SIP').length})` },
+    {
+      key: 'credit' as const,
+      label: `Cards (${timelineItems.filter((i) => i.type === 'CREDIT_CARD').length})`,
+    },
+    {
+      key: 'recurring' as const,
+      label: `Bills (${timelineItems.filter((i) => i.type === 'RECURRING').length})`,
+    },
+    { key: 'due' as const, label: `Dues (${timelineItems.filter((i) => i.type === 'DUE').length})` },
+  ];
+
   return (
-    <div
+    <section
       id="upcoming-30-days-timeline-section"
+      data-ui-v2=""
       className={cn(
-        'p-4 sm:p-5 rounded-2xl bg-slate-900/95 border border-slate-800/90 shadow-sm backdrop-blur-sm space-y-3.5',
+        'p-5 sm:p-6 rounded-3xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-sm space-y-5',
         className
       )}
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
-            <Calendar className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold font-heading text-white flex items-center gap-2">
-              <span>Upcoming 30 Days</span>
-              <span className="text-xs px-2 py-0.5 rounded-full font-mono font-medium bg-slate-800 text-cyan-400 border border-slate-700">
-                {timelineItems.length} Due
-              </span>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[var(--color-divider)]">
+        <div>
+          <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+            Payment Schedule
+          </span>
+          <div className="flex items-baseline gap-2.5">
+            <h3 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
+              Upcoming 30 Days
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chronological schedule of SIP deductions &amp; credit card statement dues
-            </p>
+            <span className="text-xs font-medium text-[var(--color-text-muted)] af-tabular-num">
+              {timelineItems.length} scheduled
+            </span>
           </div>
         </div>
 
-        {/* Filter controls */}
-        <div className="flex items-center gap-1.5 self-start sm:self-auto bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-          <button
-            type="button"
-            onClick={() => setTypeFilter('all')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
-              typeFilter === 'all'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            All ({timelineItems.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('sip')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
-              typeFilter === 'sip'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            SIPs ({timelineItems.filter((i) => i.type === 'SIP').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('credit')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
-              typeFilter === 'credit'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Cards ({timelineItems.filter((i) => i.type === 'CREDIT_CARD').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('recurring')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
-              typeFilter === 'recurring'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Bills ({timelineItems.filter((i) => i.type === 'RECURRING').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTypeFilter('due')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer',
-              typeFilter === 'due'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Dues ({timelineItems.filter((i) => i.type === 'DUE').length})
-          </button>
+        <div className="flex items-center gap-1 p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] overflow-x-auto max-w-full">
+          {filterTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setTypeFilter(tab.key)}
+              className={cn(
+                'px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer',
+                typeFilter === tab.key
+                  ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Summary Total Banner */}
-      <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-slate-400">
-          <Clock className="w-4 h-4 text-cyan-400" />
-          <span>Next 30 Days Outflow:</span>
-          <span className="font-mono font-bold text-white text-sm">
+      {/* Summary Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 py-1 text-xs">
+        <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
+          <Clock className="w-4 h-4 text-[var(--color-accent-primary)]" />
+          <span>Next 30 Days Outflow</span>
+          <span className="font-heading font-semibold text-[var(--color-text-primary)] text-base af-tabular-num">
             {formatRupee(totalCommitments)}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-400">
-            {totalCoveredCount} of {timelineItems.length} commitments covered
+        <div className="flex items-center gap-2.5">
+          <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
+            {totalCoveredCount} of {timelineItems.length} covered
           </span>
-          <div className="w-16 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div className="w-20 h-1.5 rounded-full bg-[var(--color-bg-subtle)] overflow-hidden">
             <div
-              className="h-full bg-emerald-500 rounded-full"
+              className="h-full rounded-full transition-all duration-500"
               style={{
-                width: `${timelineItems.length > 0 ? (totalCoveredCount / timelineItems.length) * 100 : 100}%`,
+                backgroundColor: 'var(--color-positive)',
+                width: `${
+                  timelineItems.length > 0 ? (totalCoveredCount / timelineItems.length) * 100 : 100
+                }%`,
               }}
             />
           </div>
@@ -472,158 +454,129 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
 
       {/* Timeline List */}
       {displayedItems.length === 0 ? (
-        <div className="p-8 text-center rounded-2xl bg-slate-950/40 border border-slate-800/60 text-slate-400 space-y-1">
-          <Calendar className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-          <p className="text-sm font-medium text-slate-300">
+        <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] space-y-1">
+          <Calendar className="w-6 h-6 text-[var(--color-text-dim)] mx-auto mb-2" />
+          <p className="text-sm font-medium text-[var(--color-text-primary)]">
             No upcoming commitments in the next 30 days
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--color-text-muted)]">
             {typeFilter !== 'all'
-              ? 'Try switching filters to view other scheduled dues.'
-              : 'All active SIPs, card statements, bills, and dues are up to date.'}
+              ? 'Switch filters above to inspect other scheduled obligations.'
+              : 'All active SIPs, card statements, bills, and dues are clear.'}
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[var(--color-divider)] border-y border-[var(--color-divider)]">
           {displayedItems.map((item) => {
-            const isSIP = item.type === 'SIP';
             const isCovered = item.isCovered;
-
             return (
               <div
                 key={item.id}
                 onClick={() => navigate(item.route)}
-                className={cn(
-                  'p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer group hover:scale-[1.005]',
-                  item.isOverdue
-                    ? 'bg-rose-950/20 border-rose-500/40 hover:border-rose-500/60'
-                    : !isCovered
-                    ? 'bg-amber-950/20 border-amber-500/40 hover:border-amber-500/60'
-                    : 'bg-slate-950/60 hover:bg-slate-950/80 border-slate-800/80 hover:border-slate-700'
-                )}
+                className="py-3.5 px-2 -mx-2 rounded-xl hover:bg-[var(--color-bg-subtle)] transition-colors cursor-pointer group flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  {/* Left Side: Date + Type + Title */}
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {/* Editorial Date Column */}
+                  <div className="w-12 text-center shrink-0">
+                    <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)] block">
+                      {item.dateFormatted.split(' ')[1] || 'DUE'}
+                    </span>
+                    <span className="font-heading text-lg font-semibold text-[var(--color-text-primary)] leading-tight block af-tabular-num">
+                      {item.dateFormatted.split(' ')[0] || ''}
+                    </span>
+                    <span
+                      className="text-[10px] font-medium block mt-0.5 whitespace-nowrap"
+                      style={{
+                        color: item.isOverdue
+                          ? 'var(--color-negative)'
+                          : item.daysUntil <= 2
+                          ? 'var(--color-warning)'
+                          : 'var(--color-text-dim)',
+                      }}
+                    >
+                      {item.relativeText}
+                    </span>
+                  </div>
+
+                  <div className="h-10 w-px bg-[var(--color-divider)] shrink-0" />
+
+                  {/* Icon & Details */}
                   <div className="flex items-center gap-3 min-w-0">
-                    {/* Date Block */}
-                    <div className="w-12 text-center shrink-0">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                        {item.dateFormatted.split(' ')[1] || 'DUE'}
-                      </span>
-                      <span className="text-base font-black font-mono text-white leading-tight">
-                        {item.dateFormatted.split(' ')[0] || ''}
-                      </span>
-                      <span
-                        className={cn(
-                          'text-[9px] px-1 py-0.2 rounded font-mono block mt-0.5 whitespace-nowrap',
-                          item.isOverdue
-                            ? 'bg-rose-950 text-rose-300 font-bold'
-                            : item.daysUntil <= 2
-                            ? 'bg-amber-950 text-amber-300'
-                            : 'bg-slate-800 text-slate-400'
-                        )}
-                      >
-                        {item.relativeText}
-                      </span>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl border flex items-center justify-center shrink-0',
+                        item.isOverdue || !isCovered
+                          ? 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)] text-[var(--color-negative)]'
+                          : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-accent-primary)]'
+                      )}
+                    >
+                      {item.type === 'SIP' ? (
+                        <Coins className="w-4 h-4" />
+                      ) : item.type === 'CREDIT_CARD' ? (
+                        <CreditCard className="w-4 h-4" />
+                      ) : item.type === 'RECURRING' ? (
+                        <Calendar className="w-4 h-4" />
+                      ) : (
+                        <BookOpen className="w-4 h-4" />
+                      )}
                     </div>
 
-                    <div className="h-9 w-px bg-slate-800 shrink-0" />
-
-                    {/* Icon & Title info */}
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={cn(
-                          'p-2 rounded-xl border shrink-0',
-                          item.type === 'SIP'
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[13px] font-semibold text-[var(--color-text-primary)] group-hover:text-[var(--color-accent-primary)] transition-colors truncate">
+                          {item.title}
+                        </span>
+                        <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-dim)] font-medium shrink-0">
+                          {item.type === 'SIP'
+                            ? 'SIP'
                             : item.type === 'CREDIT_CARD'
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            ? 'Card'
                             : item.type === 'RECURRING'
-                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                            : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
-                        )}
-                      >
-                        {item.type === 'SIP' ? (
-                          <Coins className="w-4 h-4" />
-                        ) : item.type === 'CREDIT_CARD' ? (
-                          <CreditCard className="w-4 h-4" />
-                        ) : item.type === 'RECURRING' ? (
-                          <Calendar className="w-4 h-4" />
-                        ) : (
-                          <BookOpen className="w-4 h-4" />
-                        )}
+                            ? 'Bill'
+                            : 'Due'}
+                        </span>
                       </div>
-
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs sm:text-sm font-bold text-white group-hover:text-cyan-300 transition-colors truncate">
-                            {item.title}
-                          </span>
-                          <span
-                            className={cn(
-                              'text-[9px] px-1.5 py-0.2 rounded font-mono uppercase font-bold shrink-0',
-                              item.type === 'SIP'
-                                ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                                : item.type === 'CREDIT_CARD'
-                                ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                                : item.type === 'RECURRING'
-                                ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                : 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                            )}
-                          >
-                            {item.type === 'SIP'
-                              ? 'SIP'
-                              : item.type === 'CREDIT_CARD'
-                              ? 'Credit Card'
-                              : item.type === 'RECURRING'
-                              ? 'Bill'
-                              : 'Due'}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-xs text-slate-400 mt-0.5 truncate">
-                          <Building2 className="w-3 h-3 text-slate-500 shrink-0" />
-                          <span className="truncate">{item.linkedBankName}</span>
-                          <span className="text-slate-600">•</span>
-                          <span className="text-slate-400 font-mono text-[11px]">
-                            Bal: {formatRupee(item.bankBalance)}
-                          </span>
-                        </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[var(--color-text-muted)] mt-0.5 truncate">
+                        <Building2 className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.linkedBankName}</span>
+                        {item.bankBalance > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="af-tabular-num shrink-0">
+                              Bal {formatRupee(item.bankBalance)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  {/* Right Side: Amount & Real-Time Safety Status */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-15 sm:pl-0 shrink-0">
-                    <div className="text-left sm:text-right">
-                      <div className="text-sm sm:text-base font-black font-mono text-white">
-                        {formatRupee(item.amount)}
-                      </div>
-                      <div className="flex items-center sm:justify-end gap-1 mt-0.5">
-                        {isCovered ? (
-                          <span className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>{item.safetyLabel}</span>
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-rose-400 font-medium flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3" />
-                            <span>{item.safetyLabel}</span>
-                          </span>
-                        )}
-                      </div>
+                {/* Amount & Safety */}
+                <div className="flex items-center justify-between sm:justify-end gap-3 pl-16 sm:pl-0 shrink-0">
+                  <div className="text-left sm:text-right">
+                    <div className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                      {formatRupee(item.amount)}
                     </div>
-
-                    <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-cyan-600 group-hover:text-white transition-all shrink-0">
-                      <ArrowRight className="w-3.5 h-3.5" />
+                    <div
+                      className="flex items-center sm:justify-end gap-1 mt-0.5 text-[11px] font-medium"
+                      style={{ color: isCovered ? 'var(--color-positive)' : 'var(--color-negative)' }}
+                    >
+                      {isCovered ? (
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-3 h-3 shrink-0" />
+                      )}
+                      <span>{item.safetyLabel}</span>
                     </div>
                   </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 };

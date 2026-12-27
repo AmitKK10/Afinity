@@ -9,6 +9,44 @@ interface AfinityLogoProps {
   onClick?: () => void;
 }
 
+const AfinityMonogram: React.FC<{ className?: string }> = ({ className }) => (
+  <svg
+    viewBox="0 0 36 36"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    className={className}
+  >
+    {/* Hairline architectural diamond crest */}
+    <path
+      d="M18 2.75L33.25 18L18 33.25L2.75 18L18 2.75Z"
+      stroke="var(--color-border-strong)"
+      strokeWidth="1.25"
+    />
+    {/* Refined editorial A-arch glyph */}
+    <path
+      d="M11.75 24.5L18 10.25L24.25 24.5"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+    />
+    {/* Burnished bronze apex crossbar */}
+    <path
+      d="M13.9 20.4H22.1"
+      stroke="var(--color-accent-primary-hover)"
+      strokeWidth="1.9"
+      strokeLinecap="square"
+    />
+    <circle
+      cx="18"
+      cy="6.75"
+      r="1.35"
+      fill="var(--color-accent-primary-hover)"
+    />
+  </svg>
+);
+
 export const AfinityLogo: React.FC<AfinityLogoProps> = ({
   size = 'md',
   showWordmark = true,
@@ -17,90 +55,102 @@ export const AfinityLogo: React.FC<AfinityLogoProps> = ({
   onClick,
 }) => {
   if (size === 'xl') {
-    // For XL / Splash Screen: Render the complete transparent logo asset with preserved proportions
     return (
       <div
         id="afinity-brand-logo-xl"
+        data-ui-v2=""
         onClick={onClick}
         className={cn(
-          'flex flex-col items-center justify-center select-none cursor-pointer isolate',
+          'flex flex-col items-center justify-center gap-4 select-none isolate',
+          onClick && 'cursor-pointer',
           className
         )}
       >
-        <img
-          src="/logo.svg"
-          alt="Afinity — Track • Analyze • Grow"
-          className="w-48 h-48 sm:w-56 sm:h-56 object-contain"
-          referrerPolicy="no-referrer"
-        />
+        <div
+          className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border flex items-center justify-center"
+          style={{
+            backgroundColor: 'var(--color-bg-elevated)',
+            borderColor: 'var(--color-border-default)',
+            color: 'var(--color-text-primary)',
+            boxShadow: 'var(--card-shadow)',
+          }}
+        >
+          <AfinityMonogram className="w-16 h-16 sm:w-20 sm:h-20" />
+        </div>
+        <div className="text-center space-y-1.5">
+          <span
+            className="block text-4xl sm:text-5xl font-medium tracking-[-0.02em] font-heading leading-none"
+            style={{ color: 'var(--color-text-primary)' }}
+          >
+            Afinity
+          </span>
+          <span className="block af-editorial-eyebrow">
+            Track · Analyze · Grow
+          </span>
+        </div>
       </div>
     );
   }
 
-  const iconSizes = {
-    sm: 'w-8 h-8 sm:w-9 sm:h-9',
-    md: 'w-10 h-10 sm:w-11 sm:h-11',
-    lg: 'w-14 h-14',
-    xl: 'w-48 h-48',
+  const badgeSizes = {
+    sm: 'w-8 h-8 rounded-lg p-1',
+    md: 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl p-1',
+    lg: 'w-12 h-12 rounded-2xl p-1.5',
+    xl: 'w-24 h-24',
   };
 
   const titleSizes = {
-    sm: 'text-lg sm:text-xl',
-    md: 'text-xl sm:text-2xl',
-    lg: 'text-2xl sm:text-3xl',
+    sm: 'text-[19px] sm:text-[21px]',
+    md: 'text-[22px] sm:text-[24px]',
+    lg: 'text-3xl',
     xl: 'text-4xl',
   };
 
   return (
     <div
       id="afinity-brand-logo"
+      data-ui-v2=""
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-2.5 select-none cursor-pointer isolate',
+        'inline-flex items-center gap-2.5 select-none isolate',
+        onClick && 'cursor-pointer',
         className
       )}
     >
-      {/* Exact Afinity Icon Emblem Asset with Transparent Background */}
-      <div className="flex-shrink-0 flex items-center justify-center">
-        <img
-          src="/icon.svg"
-          alt="Afinity Brand Logo"
-          className={cn('object-contain flex-shrink-0', iconSizes[size])}
-          referrerPolicy="no-referrer"
-        />
+      <div
+        className={cn(
+          'flex-shrink-0 flex items-center justify-center border shadow-[var(--shadow-sm)]',
+          badgeSizes[size]
+        )}
+        style={{
+          backgroundColor: 'var(--color-bg-elevated)',
+          borderColor: 'var(--color-border-default)',
+          color: 'var(--color-text-primary)',
+        }}
+      >
+        <AfinityMonogram className="w-full h-full" />
       </div>
 
-      {/* Brand Text & Tagline */}
       {showWordmark && (
-        <div className="flex flex-col justify-center">
-          <div className="flex items-center">
-            <span
-              className={cn(
-                'font-extrabold tracking-tight text-white flex items-center font-heading leading-none',
-                titleSizes[size]
-              )}
-            >
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-400 mr-[1px]">
-                A
-              </span>
-              finity
-            </span>
-          </div>
+        <div className="flex flex-col justify-center min-w-0">
+          <span
+            className={cn(
+              'font-medium tracking-[-0.025em] font-heading leading-none',
+              titleSizes[size]
+            )}
+            style={{ color: 'var(--color-text-primary)' }}
+          >
+            <span style={{ color: 'var(--color-accent-primary-hover)' }}>A</span>
+            <span>finity</span>
+          </span>
 
           {showTagline && (
-            <div className="flex items-center gap-1 mt-1">
-              <span className="text-[9px] font-semibold tracking-[0.2em] text-slate-400 uppercase">
-                TRACK
-              </span>
-              <span className="w-1 h-1 rounded-full bg-cyan-400" />
-              <span className="text-[9px] font-semibold tracking-[0.2em] text-slate-400 uppercase">
-                ANALYZE
-              </span>
-              <span className="w-1 h-1 rounded-full bg-amber-400" />
-              <span className="text-[9px] font-semibold tracking-[0.2em] text-slate-400 uppercase">
-                GROW
-              </span>
-            </div>
+            <span
+              className="text-[9px] font-semibold tracking-[0.2em] uppercase mt-1 whitespace-nowrap"
+              style={{ color: 'var(--color-text-muted)' }}
+            >
+              Private Wealth Ledger
+            </span>
           )}
         </div>
       )}

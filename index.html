@@ -8,7 +8,7 @@
     
     <!-- PWA & Mobile Web App settings -->
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#080c16" />
+    <meta name="theme-color" content="#110f0d" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -17,11 +17,6 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-    <!-- Google Fonts: Plus Jakarta Sans & Outfit -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
     <meta property="og:title" content="Afinity — Financial Command Center" />
     <meta property="og:description" content="Track • Analyze • Grow — Personal Financial Command Center" />
     <meta property="og:type" content="website" />
@@ -29,15 +24,15 @@
       (function() {
         try {
           var metaColors = {
-            titanium_dark: ['#090c10', 'dark'],
+            titanium_dark: ['#110f0d', 'dark'],
             midnight_amoled: ['#000000', 'dark'],
-            royal_sapphire: ['#050b1c', 'dark'],
-            emerald_wealth: ['#04100c', 'dark'],
-            luxury_gold: ['#0c0a08', 'dark'],
-            graphite_silver: ['#101114', 'dark'],
-            aurora_violet: ['#0c0718', 'dark'],
-            pearl_light: ['#f4f5fa', 'light'],
-            high_contrast_light: ['#f1f5f9', 'light']
+            royal_sapphire: ['#090e1a', 'dark'],
+            emerald_wealth: ['#08110e', 'dark'],
+            luxury_gold: ['#140f0a', 'dark'],
+            graphite_silver: ['#121316', 'dark'],
+            aurora_violet: ['#110c16', 'dark'],
+            pearl_light: ['#f6f3ed', 'light'],
+            high_contrast_light: ['#f3f4f2', 'light']
           };
           var rawApp = localStorage.getItem('afinity_appearance');
           var rawTheme = localStorage.getItem('afinity_theme');
@@ -48,6 +43,8 @@
           var cardRadius = 'rounded';
           var animations = 'standard';
           var effectIntensity = 'balanced';
+          var navigationStyle = 'floating';
+          var showNavLabels = true;
           if (rawApp) {
             var parsed = JSON.parse(rawApp);
             if (parsed && typeof parsed === 'object') {
@@ -58,6 +55,8 @@
               if (typeof parsed.cardRadius === 'string') cardRadius = parsed.cardRadius;
               if (typeof parsed.animations === 'string') animations = parsed.animations;
               if (typeof parsed.effectIntensity === 'string') effectIntensity = parsed.effectIntensity;
+              if (typeof parsed.navigationStyle === 'string') navigationStyle = parsed.navigationStyle;
+              if (typeof parsed.showNavLabels === 'boolean') showNavLabels = parsed.showNavLabels;
             }
           }
           var t = String(themeId).toLowerCase();
@@ -84,6 +83,8 @@
           root.setAttribute('data-card-radius', cardRadius);
           root.setAttribute('data-animations', animations);
           root.setAttribute('data-effect-intensity', effectIntensity);
+          root.setAttribute('data-nav-style', navigationStyle);
+          root.setAttribute('data-nav-labels', showNavLabels ? 'visible' : 'hidden');
           root.style.colorScheme = mode;
           root.style.setProperty('--color-bg-base', bg);
           if (localStorage.getItem('afinity_privacy_mode') === '1') {

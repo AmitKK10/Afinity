@@ -87,6 +87,7 @@ export const calculateGoalProgress = (
   // Filter transactions that explicitly allocated money to this goal
   const matchingTransactions = transactions.filter(
     (tx) =>
+      tx.balanceImpactMode !== 'TRACKING_ONLY' &&
       tx.goalContributionDetails &&
       tx.goalContributionDetails.goalId === goal.id &&
       tx.goalContributionDetails.contributionAmount > 0

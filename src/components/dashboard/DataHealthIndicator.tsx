@@ -7,19 +7,12 @@ import {
   ChevronDown,
   ChevronUp,
   RefreshCw,
-  ExternalLink,
   CheckCircle2,
   Info,
-  Layers,
   ArrowRight,
   Database,
-  Search,
 } from 'lucide-react';
-import {
-  ReconciliationReport,
-  ReconciliationCheck,
-  ReconciliationStatus,
-} from '../../services/reconciliationService';
+import { ReconciliationReport } from '../../services/reconciliationService';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
@@ -39,7 +32,8 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
   const [filter, setFilter] = useState<'all' | 'discrepancies' | 'warnings' | 'passed'>('all');
   const [expandedCheckId, setExpandedCheckId] = useState<string | null>(null);
 
-  const { isReconciled, overallStatus, totalChecks, reconciledCount, warningCount, discrepancyCount, checks } = report;
+  const { overallStatus, totalChecks, reconciledCount, warningCount, discrepancyCount, checks } =
+    report;
 
   const filteredChecks = checks.filter((c) => {
     if (filter === 'discrepancies') return c.status === 'discrepancy';
@@ -53,102 +47,109 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
   };
 
   return (
-    <div id="data-health-indicator-wrapper" className={cn('relative', className)}>
-      {/* Compact Status Trigger Bar */}
-      <div
+    <div id="data-health-indicator-wrapper" data-ui-v2="" className={cn('relative w-full sm:w-auto max-w-full min-w-0', className)}>
+      {/* Compact Status Trigger Bar — preserves exact mismatch warning visibility */}
+      <button
         id="data-health-trigger"
+        type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          'flex items-center justify-between gap-3 px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl border transition-all cursor-pointer select-none backdrop-blur-md shadow-sm group',
-          overallStatus === 'reconciled' &&
-            'bg-slate-900/80 hover:bg-slate-900 border-emerald-500/30 hover:border-emerald-500/50 text-emerald-400',
-          overallStatus === 'warning' &&
-            'bg-slate-900/80 hover:bg-slate-900 border-amber-500/40 hover:border-amber-500/60 text-amber-300',
-          overallStatus === 'discrepancy' &&
-            'bg-slate-900/80 hover:bg-slate-900 border-rose-500/50 hover:border-rose-500/70 text-rose-300'
+          'w-full min-w-0 overflow-hidden flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-4 py-2.5 rounded-2xl border transition-colors cursor-pointer select-none text-left bg-[var(--color-bg-card)] shadow-xs',
+          overallStatus === 'reconciled' && 'border-[var(--color-positive-border)] hover:bg-[var(--color-bg-card-hover)]',
+          overallStatus === 'warning' && 'border-[var(--color-warning-border)] hover:bg-[var(--color-bg-card-hover)]',
+          overallStatus === 'discrepancy' && 'border-[var(--color-negative-border)] hover:bg-[var(--color-bg-card-hover)]'
         )}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           <div
             className={cn(
-              'w-6 h-6 rounded-xl flex items-center justify-center flex-shrink-0 text-xs font-bold',
-              overallStatus === 'reconciled' && 'bg-emerald-500/20 text-emerald-400',
-              overallStatus === 'warning' && 'bg-amber-500/20 text-amber-400',
-              overallStatus === 'discrepancy' && 'bg-rose-500/20 text-rose-400'
+              'w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0',
+              overallStatus === 'reconciled' && 'bg-[var(--color-positive-soft)] text-[var(--color-positive)]',
+              overallStatus === 'warning' && 'bg-[var(--color-warning-soft)] text-[var(--color-warning)]',
+              overallStatus === 'discrepancy' && 'bg-[var(--color-negative-soft)] text-[var(--color-negative)]'
             )}
           >
-            {overallStatus === 'reconciled' && <ShieldCheck className="w-3.5 h-3.5" />}
-            {overallStatus === 'warning' && <AlertTriangle className="w-3.5 h-3.5" />}
-            {overallStatus === 'discrepancy' && <XCircle className="w-3.5 h-3.5" />}
+            {overallStatus === 'reconciled' && <ShieldCheck className="w-4 h-4" />}
+            {overallStatus === 'warning' && <AlertTriangle className="w-4 h-4" />}
+            {overallStatus === 'discrepancy' && <XCircle className="w-4 h-4" />}
           </div>
 
-          <div className="flex items-center gap-2 truncate">
-            <span className="text-xs font-black tracking-tight font-heading">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span
+              className="text-[11px] min-[360px]:text-xs font-semibold tracking-tight truncate"
+              style={{
+                color:
+                  overallStatus === 'reconciled'
+                    ? 'var(--color-positive)'
+                    : overallStatus === 'warning'
+                    ? 'var(--color-warning)'
+                    : 'var(--color-negative)',
+              }}
+            >
               {overallStatus === 'reconciled' && 'Data Reconciled'}
               {overallStatus === 'warning' && 'Data Integrity Notice'}
               {overallStatus === 'discrepancy' && 'Data Mismatch Detected'}
             </span>
 
-            <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-              ({reconciledCount}/{totalChecks} checks verified)
+            <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num hidden sm:inline shrink-0">
+              {reconciledCount}/{totalChecks} checks verified
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1 min-[360px]:gap-1.5 sm:gap-2 flex-shrink-0">
           {discrepancyCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 text-[10px] font-extrabold font-mono">
+            <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-[var(--color-negative-soft)] text-[var(--color-negative)] border border-[var(--color-negative-border)] text-[9.5px] min-[360px]:text-[10px] font-semibold af-tabular-num whitespace-nowrap">
               {discrepancyCount} mismatch{discrepancyCount > 1 ? 'es' : ''}
             </span>
           )}
           {warningCount > 0 && discrepancyCount === 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold font-mono">
+            <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--color-warning-border)] text-[9.5px] min-[360px]:text-[10px] font-semibold af-tabular-num whitespace-nowrap">
               {warningCount} notice{warningCount > 1 ? 's' : ''}
             </span>
           )}
 
-          <div className="p-1 rounded-lg bg-slate-800 text-slate-400 group-hover:text-white transition-colors">
+          <div className="p-0.5 min-[360px]:p-1 rounded-lg bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] shrink-0">
             {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </div>
         </div>
-      </div>
+      </button>
 
-      {/* Expanded Modal / Dropdown Details */}
+      {/* Expanded Details Panel */}
       {isOpen && (
         <>
-          {/* Backdrop on mobile */}
           <div
-            className="fixed inset-0 bg-black/60 z-40 sm:hidden"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 sm:hidden"
             onClick={() => setIsOpen(false)}
           />
 
           <div
             id="data-health-details-modal"
-            className="fixed inset-x-3 bottom-3 top-20 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[580px] bg-slate-900/98 border border-slate-700/80 rounded-3xl shadow-2xl p-4 sm:p-5 z-50 flex flex-col max-h-[85vh] sm:max-h-[640px] animate-in fade-in zoom-in-95 duration-200"
+            className="fixed inset-x-3 bottom-3 top-20 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[580px] bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] rounded-3xl shadow-2xl p-4 sm:p-5 z-50 flex flex-col max-h-[85vh] sm:max-h-[640px]"
           >
             {/* Header */}
-            <div className="flex items-center justify-between pb-3.5 border-b border-slate-800 flex-shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-cyan-950/60 border border-cyan-800/40 text-cyan-400">
+            <div className="flex items-center justify-between pb-3.5 border-b border-[var(--color-divider)] flex-shrink-0 gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-accent-primary)] shrink-0">
                   <Database className="w-4 h-4" />
                 </div>
-                <div>
-                  <h3 className="text-sm font-black text-white font-heading">
-                    Financial Data Reconciliation Report
+                <div className="min-w-0">
+                  <h3 className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                    Financial Data Reconciliation
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Real-time cross-module audit across Home, Accounts, Investments, SIPs & Cards
+                  <p className="text-[11px] text-[var(--color-text-muted)] truncate">
+                    Cross-module audit across Accounts, Investments, SIPs &amp; Cards
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {onRefresh && (
                   <button
                     type="button"
                     onClick={onRefresh}
                     title="Re-run integrity audit"
-                    className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                   </button>
@@ -156,7 +157,7 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer text-xs font-bold px-2.5"
+                  className="px-2.5 py-1.5 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer text-xs font-semibold"
                 >
                   Close
                 </button>
@@ -167,23 +168,42 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
             <div
               className={cn(
                 'mt-3 p-3 rounded-2xl border flex items-start gap-2.5 flex-shrink-0',
-                overallStatus === 'reconciled' && 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300',
-                overallStatus === 'warning' && 'bg-amber-950/40 border-amber-500/30 text-amber-300',
-                overallStatus === 'discrepancy' && 'bg-rose-950/40 border-rose-500/40 text-rose-300'
+                overallStatus === 'reconciled' &&
+                  'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)]',
+                overallStatus === 'warning' &&
+                  'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)]',
+                overallStatus === 'discrepancy' &&
+                  'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)]'
               )}
             >
               <div className="mt-0.5 shrink-0">
-                {overallStatus === 'reconciled' && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                {overallStatus === 'warning' && <AlertTriangle className="w-4 h-4 text-amber-400" />}
-                {overallStatus === 'discrepancy' && <XCircle className="w-4 h-4 text-rose-400" />}
+                {overallStatus === 'reconciled' && (
+                  <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)]" />
+                )}
+                {overallStatus === 'warning' && (
+                  <AlertTriangle className="w-4 h-4 text-[var(--color-warning)]" />
+                )}
+                {overallStatus === 'discrepancy' && (
+                  <XCircle className="w-4 h-4 text-[var(--color-negative)]" />
+                )}
               </div>
               <div className="text-xs">
-                <span className="font-extrabold block">
+                <span
+                  className="font-semibold block"
+                  style={{
+                    color:
+                      overallStatus === 'reconciled'
+                        ? 'var(--color-positive)'
+                        : overallStatus === 'warning'
+                        ? 'var(--color-warning)'
+                        : 'var(--color-negative)',
+                  }}
+                >
                   {overallStatus === 'reconciled' && 'All Financial Values are 100% Reconciled'}
                   {overallStatus === 'warning' && 'Reconciliation Active — Observations Detected'}
                   {overallStatus === 'discrepancy' && 'Action Required: Mathematical Discrepancy Found'}
                 </span>
-                <span className="text-[11px] text-slate-300 block mt-0.5 opacity-90">
+                <span className="text-[11px] text-[var(--color-text-secondary)] block mt-0.5">
                   {overallStatus === 'reconciled' &&
                     'Every total matches the underlying persisted records without duplicate counting or hardcoded divergences.'}
                   {overallStatus === 'warning' &&
@@ -194,12 +214,20 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
               </div>
             </div>
 
-            {/* Filter Pills */}
+            {/* Filter Tabs */}
             <div className="flex items-center gap-1.5 mt-3 pb-1 overflow-x-auto flex-shrink-0">
               {[
                 { key: 'all' as const, label: `All Checks (${totalChecks})` },
-                { key: 'discrepancies' as const, label: `Discrepancies (${discrepancyCount})`, hide: discrepancyCount === 0 },
-                { key: 'warnings' as const, label: `Notices (${warningCount})`, hide: warningCount === 0 },
+                {
+                  key: 'discrepancies' as const,
+                  label: `Discrepancies (${discrepancyCount})`,
+                  hide: discrepancyCount === 0,
+                },
+                {
+                  key: 'warnings' as const,
+                  label: `Notices (${warningCount})`,
+                  hide: warningCount === 0,
+                },
                 { key: 'passed' as const, label: `Reconciled (${reconciledCount})` },
               ]
                 .filter((t) => !t.hide)
@@ -209,10 +237,10 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                     type="button"
                     onClick={() => setFilter(tab.key)}
                     className={cn(
-                      'px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer',
+                      'px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer border',
                       filter === tab.key
-                        ? 'bg-slate-200 text-slate-900 font-extrabold'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] border-[var(--color-accent-primary)]'
+                        : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)] hover:text-[var(--color-text-primary)]'
                     )}
                   >
                     {tab.label}
@@ -220,8 +248,8 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                 ))}
             </div>
 
-            {/* Scrollable Audit Items List */}
-            <div className="mt-3 flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+            {/* Scrollable Audit List */}
+            <div className="mt-3 flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
               {filteredChecks.map((check) => {
                 const isExpanded = expandedCheckId === check.id;
                 return (
@@ -229,77 +257,89 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                     key={check.id}
                     id={`check-item-${check.id}`}
                     className={cn(
-                      'rounded-2xl border p-3 transition-all',
-                      check.status === 'reconciled' && 'bg-slate-950/60 border-slate-800',
-                      check.status === 'warning' && 'bg-amber-950/20 border-amber-500/30',
-                      check.status === 'discrepancy' && 'bg-rose-950/30 border-rose-500/40'
+                      'rounded-2xl border p-3 transition-colors',
+                      check.status === 'reconciled' &&
+                        'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)]',
+                      check.status === 'warning' &&
+                        'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)]',
+                      check.status === 'discrepancy' &&
+                        'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)]'
                     )}
                   >
-                    {/* Item Header */}
                     <div
                       onClick={() => toggleExpand(check.id)}
                       className="flex items-start justify-between gap-2 cursor-pointer select-none"
                     >
-                      <div className="flex items-start gap-2">
+                      <div className="flex items-start gap-2 min-w-0">
                         <div className="mt-0.5 shrink-0">
                           {check.status === 'reconciled' && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-positive)]" />
                           )}
                           {check.status === 'warning' && (
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                            <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-warning)]" />
                           )}
                           {check.status === 'discrepancy' && (
-                            <XCircle className="w-3.5 h-3.5 text-rose-400" />
+                            <XCircle className="w-3.5 h-3.5 text-[var(--color-negative)]" />
                           )}
                         </div>
-                        <div>
-                          <div className="font-extrabold text-white text-xs flex items-center gap-1.5 flex-wrap">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[var(--color-text-primary)] text-xs flex items-center gap-1.5 flex-wrap">
                             <span>{check.title}</span>
                             <span
                               className={cn(
-                                'text-[9px] px-1.5 py-0.2 rounded font-mono font-bold uppercase',
-                                check.status === 'reconciled' && 'bg-emerald-500/20 text-emerald-300',
-                                check.status === 'warning' && 'bg-amber-500/20 text-amber-300',
-                                check.status === 'discrepancy' && 'bg-rose-500/20 text-rose-300'
+                                'text-[9px] px-1.5 py-0.5 rounded uppercase font-semibold tracking-wider',
+                                check.status === 'reconciled' &&
+                                  'bg-[var(--color-positive-soft)] text-[var(--color-positive)]',
+                                check.status === 'warning' &&
+                                  'bg-[var(--color-warning-soft)] text-[var(--color-warning)]',
+                                check.status === 'discrepancy' &&
+                                  'bg-[var(--color-negative-soft)] text-[var(--color-negative)]'
                               )}
                             >
                               {check.status}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5">{check.message}</p>
+                          <p className="text-[11px] text-[var(--color-text-secondary)] mt-0.5">
+                            {check.message}
+                          </p>
                         </div>
                       </div>
 
-                      <div className="text-slate-400 hover:text-white p-1">
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <div className="text-[var(--color-text-muted)] p-1 shrink-0">
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
                       </div>
                     </div>
 
-                    {/* Expandable Details: Comparison & Guidance */}
                     {isExpanded && (
-                      <div className="mt-3 pt-2.5 border-t border-slate-800/80 space-y-2.5 text-[11px] animate-in fade-in duration-150">
-                        {/* Expected vs Actual Pill */}
+                      <div className="mt-3 pt-2.5 border-t border-[var(--color-divider)] space-y-2.5 text-[11px]">
                         {(check.expectedValue !== undefined || check.actualValue !== undefined) && (
-                          <div className="grid grid-cols-2 gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800">
+                          <div className="grid grid-cols-2 gap-3 p-2.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)]">
                             <div>
-                              <span className="text-[10px] text-slate-400 block font-medium">
+                              <span className="text-[10px] text-[var(--color-text-muted)] block font-medium">
                                 {check.expectedLabel || 'Expected Value'}
                               </span>
-                              <span className="font-mono font-bold text-white">
+                              <span className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
                                 {typeof check.expectedValue === 'number'
                                   ? formatRupee(check.expectedValue)
                                   : String(check.expectedValue)}
                               </span>
                             </div>
                             <div>
-                              <span className="text-[10px] text-slate-400 block font-medium">
+                              <span className="text-[10px] text-[var(--color-text-muted)] block font-medium">
                                 {check.actualLabel || 'Actual Value'}
                               </span>
                               <span
-                                className={cn(
-                                  'font-mono font-bold',
-                                  check.status === 'discrepancy' ? 'text-rose-400' : 'text-emerald-400'
-                                )}
+                                className="font-semibold af-tabular-num"
+                                style={{
+                                  color:
+                                    check.status === 'discrepancy'
+                                      ? 'var(--color-negative)'
+                                      : 'var(--color-positive)',
+                                }}
                               >
                                 {typeof check.actualValue === 'number'
                                   ? formatRupee(check.actualValue)
@@ -309,37 +349,37 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                           </div>
                         )}
 
-                        {/* Guidance */}
-                        <div className="p-2 rounded-xl bg-slate-900/90 border border-slate-800 flex items-start gap-2">
-                          <Info className="w-3.5 h-3.5 text-cyan-400 mt-0.5 shrink-0" />
-                          <div className="text-slate-300">
-                            <span className="font-bold text-white block">Audit Guidance</span>
+                        <div className="p-2.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-start gap-2">
+                          <Info className="w-3.5 h-3.5 text-[var(--color-accent-primary)] mt-0.5 shrink-0" />
+                          <div className="text-[var(--color-text-secondary)]">
+                            <span className="font-semibold text-[var(--color-text-primary)] block">
+                              Audit Guidance
+                            </span>
                             <span>{check.guidance}</span>
                           </div>
                         </div>
 
-                        {/* Affected Records if present */}
                         {check.affectedRecords && check.affectedRecords.length > 0 && (
                           <div className="space-y-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                            <span className="af-editorial-eyebrow text-[var(--color-text-muted)] block">
                               Affected Records ({check.affectedRecords.length})
                             </span>
                             <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
                               {check.affectedRecords.map((rec) => (
                                 <div
                                   key={rec.id}
-                                  className="p-1.5 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2"
+                                  className="p-2 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2"
                                 >
                                   <div className="min-w-0">
-                                    <span className="font-bold text-slate-200 truncate block">
+                                    <span className="font-semibold text-[var(--color-text-primary)] truncate block">
                                       {rec.name}
                                     </span>
-                                    <span className="text-[10px] text-slate-400 block truncate">
+                                    <span className="text-[10px] text-[var(--color-text-muted)] block truncate">
                                       {rec.detail}
                                     </span>
                                   </div>
                                   {rec.type && (
-                                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 shrink-0 font-mono">
+                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] shrink-0">
                                       {rec.type}
                                     </span>
                                   )}
@@ -349,7 +389,6 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                           </div>
                         )}
 
-                        {/* Action link */}
                         {check.relatedRoute && (
                           <button
                             type="button"
@@ -357,7 +396,7 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                               setIsOpen(false);
                               navigate(check.relatedRoute!);
                             }}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors pt-1 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-accent-primary)] hover:underline pt-1 cursor-pointer"
                           >
                             <span>Open Related Module</span>
                             <ArrowRight className="w-3 h-3" />
@@ -370,18 +409,19 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
               })}
             </div>
 
-            {/* Footer link to Data Integrity Center */}
-            <div className="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
-              <span className="text-[11px] font-mono text-slate-500">Comprehensive Diagnostics</span>
+            {/* Footer */}
+            <div className="pt-3 mt-2 border-t border-[var(--color-divider)] flex items-center justify-between gap-2 flex-shrink-0">
+              <span className="text-[11px] text-[var(--color-text-dim)]">Ledger Diagnostics</span>
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
                   navigate('/integrity');
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-400 hover:text-cyan-300 font-heading cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer"
               >
-                <span>Full Reconciliation Center →</span>
+                <span>Full Reconciliation Center</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

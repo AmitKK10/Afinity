@@ -1,14 +1,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Wallet,
   Building2,
   Banknote,
   Smartphone,
-  ShieldCheck,
   CreditCard,
   ArrowRight,
-  Sparkles,
 } from 'lucide-react';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
@@ -39,144 +36,130 @@ export const LiquiditySnapshotCard: React.FC<LiquiditySnapshotCardProps> = ({
   const navigate = useNavigate();
 
   return (
-    <div
+    <section
       id="liquidity-snapshot-card"
+      data-ui-v2=""
       className={cn(
-        'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[#0a1426] via-[#091222] to-[#070c18] border border-cyan-500/30 shadow-xl space-y-4',
+        'rounded-3xl p-5 sm:p-6 bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-sm space-y-5',
         className
       )}
     >
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 flex-shrink-0">
-            <Wallet className="w-4 h-4 stroke-[2.5]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider font-heading">
-                Available Liquid Money
-              </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-800 text-cyan-300 font-mono">
-                Immediate Access
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Unencumbered liquid cash across banks, physical cash vault, and wallets
-            </p>
-          </div>
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-[var(--color-divider)]">
+        <div>
+          <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+            Immediate Reserves
+          </span>
+          <h3 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
+            Available Liquid Money
+          </h3>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('/accounts')}
-          className="text-xs font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer mt-1"
         >
-          <span>View All Accounts</span>
+          <span>View Accounts</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Hero Liquid Total Highlight */}
-      <div className="p-4 rounded-2xl bg-slate-900/80 border border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Hero Liquid Figure */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <span className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider block font-heading">
-            Total Accessible Liquid Capital
+          <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
+            Total Accessible Capital
           </span>
-          <div className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight mt-0.5">
+          <div className="font-heading text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] tracking-tight af-tabular-num mt-0.5">
             {formatRupee(liquidTotal)}
           </div>
         </div>
-
-        <div className="flex items-center gap-2 text-xs">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-800/50 text-emerald-300">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="font-semibold">Direct Liquidity</span>
-          </div>
-        </div>
+        <span className="text-[11px] font-medium text-[var(--color-positive)]">
+          Direct liquidity
+        </span>
       </div>
 
-      {/* 3 Pillars: Bank, Cash, Wallets (Requirement 4) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-        {/* Bank Balances */}
-        <div
+      {/* 3 Pillars separated by clean hairline rules */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-divider)] border-y border-[var(--color-divider)]">
+        <button
+          type="button"
           onClick={() => navigate('/accounts')}
-          className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-blue-500/40 transition-all cursor-pointer group flex flex-col justify-between"
+          className="py-3.5 sm:pr-4 text-left hover:opacity-85 transition-opacity cursor-pointer flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1.5">
-            <span className="flex items-center gap-1.5 font-bold font-heading text-slate-300">
-              <Building2 className="w-3.5 h-3.5 text-blue-400" />
-              <span>Bank Accounts</span>
+          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1">
+            <span className="flex items-center gap-1.5 font-medium text-[var(--color-text-secondary)]">
+              <Building2 className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Bank Accounts
             </span>
-            <span className="text-[10px] font-mono text-slate-500">
-              {bankCount} {bankCount === 1 ? 'account' : 'accounts'}
-            </span>
+            <span className="text-[10px] af-tabular-num">{bankCount}</span>
           </div>
-          <div className="text-lg font-bold font-mono text-white mt-1">
+          <div className="font-heading text-lg font-semibold text-[var(--color-text-primary)] af-tabular-num">
             {formatRupee(bankTotal)}
           </div>
-          <span className="text-[10px] text-slate-500 mt-1">
-            Operational checking &amp; savings
+          <span className="text-[10px] text-[var(--color-text-dim)] mt-0.5">
+            Checking &amp; savings
           </span>
-        </div>
+        </button>
 
-        {/* Physical Cash Vault */}
-        <div
+        <button
+          type="button"
           onClick={onOpenCashModal}
-          className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-amber-500/40 transition-all cursor-pointer group flex flex-col justify-between"
+          className="py-3.5 sm:px-4 text-left hover:opacity-85 transition-opacity cursor-pointer flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1.5">
-            <span className="flex items-center gap-1.5 font-bold font-heading text-slate-300">
-              <Banknote className="w-3.5 h-3.5 text-amber-400" />
-              <span>Physical Cash</span>
+          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1">
+            <span className="flex items-center gap-1.5 font-medium text-[var(--color-text-secondary)]">
+              <Banknote className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Physical Cash
             </span>
-            <span className="text-[10px] font-mono text-amber-400/80 group-hover:underline">
+            <span className="text-[10px] text-[var(--color-accent-primary)] font-semibold">
               Recount
             </span>
           </div>
-          <div className="text-lg font-bold font-mono text-white mt-1">
+          <div className="font-heading text-lg font-semibold text-[var(--color-text-primary)] af-tabular-num">
             {formatRupee(cashTotal)}
           </div>
-          <span className="text-[10px] text-slate-500 mt-1">
-            Cash vault &amp; hand denominations
+          <span className="text-[10px] text-[var(--color-text-dim)] mt-0.5">
+            Vault &amp; cash in hand
           </span>
-        </div>
+        </button>
 
-        {/* Digital Wallets */}
-        <div
+        <button
+          type="button"
           onClick={() => navigate('/accounts')}
-          className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-teal-500/40 transition-all cursor-pointer group flex flex-col justify-between"
+          className="py-3.5 sm:pl-4 text-left hover:opacity-85 transition-opacity cursor-pointer flex flex-col justify-between"
         >
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1.5">
-            <span className="flex items-center gap-1.5 font-bold font-heading text-slate-300">
-              <Smartphone className="w-3.5 h-3.5 text-teal-400" />
-              <span>Digital Wallets</span>
+          <div className="flex items-center justify-between text-xs text-[var(--color-text-muted)] mb-1">
+            <span className="flex items-center gap-1.5 font-medium text-[var(--color-text-secondary)]">
+              <Smartphone className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Digital Wallets
             </span>
-            <span className="text-[10px] font-mono text-slate-500">
-              {walletCount} {walletCount === 1 ? 'wallet' : 'wallets'}
-            </span>
+            <span className="text-[10px] af-tabular-num">{walletCount}</span>
           </div>
-          <div className="text-lg font-bold font-mono text-white mt-1">
+          <div className="font-heading text-lg font-semibold text-[var(--color-text-primary)] af-tabular-num">
             {formatRupee(walletTotal)}
           </div>
-          <span className="text-[10px] text-slate-500 mt-1">
-            Fast UPI &amp; prepaid store balances
+          <span className="text-[10px] text-[var(--color-text-dim)] mt-0.5">
+            UPI &amp; prepaid balances
           </span>
-        </div>
+        </button>
       </div>
 
-      {/* Credit Card Dues Separation Notice (Requirement 4: Held separate from liquid assets) */}
-      <div className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 text-slate-400">
-          <CreditCard className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+      {/* Credit Card Dues Separation Note */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
+        <div className="flex items-center gap-2">
+          <CreditCard className="w-3.5 h-3.5 text-[var(--color-negative)] shrink-0" />
           <span>
-            Credit Card Outstanding: <strong className="text-purple-300 font-mono">{formatRupee(creditCardTotal)}</strong>
+            Credit Card Outstanding:{' '}
+            <strong className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
+              {formatRupee(creditCardTotal)}
+            </strong>
           </span>
         </div>
-        <span className="text-[10.5px] text-slate-500 font-mono">
-          Held separate • Operating liability, not an immediate cash deduction
+        <span className="text-[11px] text-[var(--color-text-dim)]">
+          Held separate from liquid assets
         </span>
       </div>
-    </div>
+    </section>
   );
 };

@@ -18,3 +18,4 @@ export * from './QuickAction';
 export * from './SectionHeader';
 export * from './SelectionSheet';
 export * from './Skeleton';
+export * from './Toast';

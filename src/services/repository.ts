@@ -5096,6 +5096,52 @@ class RepositoryService {
     const transactionId = generateId('cf_tx');
 
     const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+
+    // MM-01: Strictly balance-neutral TRACKING_ONLY mode (zero mutations to accounts, balances, history, or snapshots)
+    if (input.balanceImpactMode === 'TRACKING_ONLY') {
+      const trackingTx: CashflowTransaction = {
+        id: transactionId,
+        type: 'EXPENSE',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: Math.round(rawAmount * 100) / 100,
+        date: input.date,
+        paymentSourceType: input.paymentSourceType || 'external',
+        paymentSourceId: input.paymentSourceId,
+        paymentSourceName: input.paymentSourceName || 'Tracking Only',
+        paymentSourceDetails: 'Tracking Only (No balance impact)',
+        merchant: input.merchant?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        copiedFromTransactionId: input.copiedFromTransactionId,
+        balanceImpactMode: 'TRACKING_ONLY',
+        source: 'AFINITY_NATIVE',
+        reportingCategory: 'expense',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.transaction('rw', [cfTable, db.auditEvents], async () => {
+        await cfTable.add(trackingTx);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'ACCOUNT_UPDATED',
+          entityType: 'cashflow_tracking',
+          entityId: transactionId,
+          entityName: trackingTx.merchant || subcategory.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'EXPENSE',
+            amount: trackingTx.amount,
+            balanceImpactMode: 'TRACKING_ONLY',
+            category: category.name,
+            subcategory: subcategory.name,
+          },
+        });
+      });
+      return trackingTx;
+    }
     let paymentSourceName = '';
     let paymentSourceDetails = '';
 
@@ -5948,6 +5994,9 @@ class RepositoryService {
     if (tx.type !== 'EXPENSE') {
       throw new Error('Only expense transactions can be refunded');
     }
+    if (tx.balanceImpactMode === 'TRACKING_ONLY') {
+      throw new Error('Refunds are disabled for Tracking-Only transactions because they are not linked to live account balances.');
+    }
 
     const totalBill = Number(tx.totalAmount || tx.amount || 0);
     const currentRefunded = Number(tx.refundDetails?.totalRefunded || 0);
@@ -6204,6 +6253,55 @@ class RepositoryService {
     const transactionId = generateId('cf_tx');
 
     const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+
+    // MM-01: Strictly balance-neutral TRACKING_ONLY mode (zero mutations to accounts, balances, goals, or snapshots)
+    if (input.balanceImpactMode === 'TRACKING_ONLY') {
+      const trackingTx: CashflowTransaction = {
+        id: transactionId,
+        type: 'INCOME',
+        categoryId: category.id,
+        categoryName: category.name,
+        subcategoryId: subcategory.id,
+        subcategoryName: subcategory.name,
+        amount: Math.round(amount * 100) / 100,
+        date: input.date,
+        paymentSourceType: input.paymentSourceType || 'external',
+        paymentSourceId: input.paymentSourceId,
+        paymentSourceName: input.paymentSourceName || 'Tracking Only',
+        paymentSourceDetails: 'Tracking Only (No balance impact)',
+        destinationType: input.paymentSourceType || 'external',
+        destinationId: input.paymentSourceId,
+        destinationName: input.paymentSourceName || 'Tracking Only',
+        merchant: input.description?.trim() || undefined,
+        description: input.description?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        balanceImpactMode: 'TRACKING_ONLY',
+        source: 'AFINITY_NATIVE',
+        reportingCategory: 'income',
+        createdAt: now,
+        updatedAt: now,
+      };
+      await db.transaction('rw', [cfTable, db.auditEvents], async () => {
+        await cfTable.add(trackingTx);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'ACCOUNT_UPDATED',
+          entityType: 'cashflow_tracking',
+          entityId: transactionId,
+          entityName: trackingTx.description || subcategory.name,
+          timestamp: now,
+          metadata: {
+            cashflowTransactionId: transactionId,
+            type: 'INCOME',
+            amount: trackingTx.amount,
+            balanceImpactMode: 'TRACKING_ONLY',
+            category: category.name,
+            subcategory: subcategory.name,
+          },
+        });
+      });
+      return trackingTx;
+    }
     let paymentSourceName = '';
     let paymentSourceDetails = '';
 
@@ -6493,6 +6591,66 @@ class RepositoryService {
 
     const now = new Date().toISOString();
     const txDate = date || now.split('T')[0];
+
+    // MM-01: Strictly balance-neutral TRACKING_ONLY transfer (no balance or InternalTransferRecord mutations)
+    if (input.balanceImpactMode === 'TRACKING_ONLY') {
+      const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+      const trackingTx: CashflowTransaction = {
+        id: generateId('ctx'),
+        type: 'TRANSFER',
+        categoryId: 'cat_transfer',
+        categoryName: 'Transfer',
+        subcategoryId: 'sub_transfer',
+        subcategoryName: `${fromEntityType.toUpperCase()} → ${toEntityType.toUpperCase()}`,
+        amount: Math.round(numAmount * 100) / 100,
+        date: txDate,
+        paymentSourceType: fromEntityType,
+        paymentSourceId: fromEntityId,
+        paymentSourceName: `${fromEntityType.toUpperCase()} Account`,
+        paymentSourceDetails: 'Tracking Only (No balance impact)',
+        destinationType: toEntityType,
+        destinationId: toEntityId,
+        destinationName: `${toEntityType.toUpperCase()} Account`,
+        destinationDetails: 'Tracking Only (No balance impact)',
+        description: `Transfer (Tracking Only)`,
+        notes: notes?.trim() || undefined,
+        balanceImpactMode: 'TRACKING_ONLY',
+        source: 'AFINITY_NATIVE',
+        reportingCategory: 'transfer',
+        createdAt: now,
+        updatedAt: now,
+      };
+      const transferStub: InternalTransferRecord = {
+        id: generateId('trf_track'),
+        fromEntityType,
+        fromEntityId,
+        fromEntityName: trackingTx.paymentSourceName || fromEntityId,
+        toEntityType,
+        toEntityId,
+        toEntityName: trackingTx.destinationName || toEntityId,
+        amount: trackingTx.amount,
+        timestamp: now,
+        transferType: `${fromEntityType}_to_${toEntityType}` as any,
+        notes: `[TRACKING ONLY] ${notes || 'No balance impact'}`,
+      };
+      await db.transaction('rw', [cfTable, db.auditEvents], async () => {
+        await cfTable.add(trackingTx);
+        await db.auditEvents.add({
+          id: generateId('audit'),
+          type: 'CASHFLOW_TRANSFER',
+          entityType: 'cashflow_tracking',
+          entityId: trackingTx.id,
+          timestamp: now,
+          metadata: {
+            amount: trackingTx.amount,
+            balanceImpactMode: 'TRACKING_ONLY',
+            fromEntityId,
+            toEntityId,
+          },
+        });
+      });
+      return { transfer: transferStub, cashflowTransaction: trackingTx };
+    }
 
     // 1. Source Account Resolution & Balance Validation
     let fromName = '';
@@ -6785,6 +6943,75 @@ class RepositoryService {
       transfer: transferRecord,
       cashflowTransaction: cashflowTx,
     };
+  }
+
+  /**
+   * MM-01: Safe edit for TRACKING_ONLY Cashflow transactions.
+   * Strictly refuses to modify LINKED_ACCOUNTING records and never touches any balance.
+   */
+  async updateTrackingOnlyTransaction(
+    id: string,
+    updates: Partial<Pick<CashflowTransaction, 'amount' | 'date' | 'merchant' | 'description' | 'notes' | 'categoryId' | 'categoryName' | 'subcategoryId' | 'subcategoryName'>>
+  ): Promise<CashflowTransaction> {
+    assertVaultWritable('update tracking-only transaction');
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    const existing = await cfTable.get(id);
+    if (!existing) throw new Error('Transaction not found');
+    if (existing.balanceImpactMode !== 'TRACKING_ONLY') {
+      throw new Error('Only Tracking-Only transactions can be edited without balance reversal.');
+    }
+    if (updates.amount !== undefined) {
+      const amt = Number(updates.amount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        throw new Error('Amount must be greater than ₹0');
+      }
+      updates.amount = Math.round(amt * 100) / 100;
+    }
+    const now = new Date().toISOString();
+    const updated: CashflowTransaction = {
+      ...existing,
+      ...updates,
+      balanceImpactMode: 'TRACKING_ONLY',
+      updatedAt: now,
+    };
+    await db.transaction('rw', [cfTable, db.auditEvents], async () => {
+      await cfTable.put(updated);
+      await db.auditEvents.add({
+        id: generateId('audit'),
+        type: 'ACCOUNT_UPDATED',
+        entityType: 'cashflow_tracking',
+        entityId: id,
+        timestamp: now,
+        metadata: { action: 'update', balanceImpactMode: 'TRACKING_ONLY' },
+      });
+    });
+    return updated;
+  }
+
+  /**
+   * MM-01: Safe delete for TRACKING_ONLY Cashflow transactions.
+   * Strictly refuses to delete LINKED_ACCOUNTING records and never touches any balance.
+   */
+  async deleteTrackingOnlyTransaction(id: string): Promise<void> {
+    assertVaultWritable('delete tracking-only transaction');
+    const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
+    const existing = await cfTable.get(id);
+    if (!existing) return;
+    if (existing.balanceImpactMode !== 'TRACKING_ONLY') {
+      throw new Error('Only Tracking-Only transactions can be deleted without balance reversal.');
+    }
+    const now = new Date().toISOString();
+    await db.transaction('rw', [cfTable, db.auditEvents], async () => {
+      await cfTable.delete(id);
+      await db.auditEvents.add({
+        id: generateId('audit'),
+        type: 'ACCOUNT_DELETED',
+        entityType: 'cashflow_tracking',
+        entityId: id,
+        timestamp: now,
+        metadata: { action: 'delete', balanceImpactMode: 'TRACKING_ONLY', amount: existing.amount },
+      });
+    });
   }
 
   // ==================== TASK 14: CASHFLOW ↔ INVESTMENTS & SIP INTEGRATION ====================
@@ -7337,6 +7564,8 @@ const COORDINATED_WRITE_METHODS = new Set<string>([
   'recordExpenseRefund',
   'addCashflowIncome',
   'executeCashflowTransfer',
+  'updateTrackingOnlyTransaction',
+  'deleteTrackingOnlyTransaction',
   'recordInvestmentContribution',
   'updateSettings',
   'recordRecurringSkip',

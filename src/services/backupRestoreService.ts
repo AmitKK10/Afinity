@@ -964,17 +964,20 @@ export async function validateBackupPayload(
       errors.push(`Cashflow transaction "${tx.id}" has unsupported transaction type "${String(tx.type)}".`);
     }
 
+    const isTrackingOnly = tx.balanceImpactMode === 'TRACKING_ONLY';
     const sourceType = tx.paymentSourceType;
     const sourceId = tx.paymentSourceId;
 
-    if (sourceType === 'bank' && sourceId && !accountIds.has(sourceId)) {
-      errors.push(`Cashflow transaction "${tx.id}" references non-existent bank account ID "${sourceId}".`);
-    } else if (sourceType === 'cash' && sourceId && !cashIds.has(sourceId)) {
-      errors.push(`Cashflow transaction "${tx.id}" references non-existent cash holding ID "${sourceId}".`);
-    } else if (sourceType === 'wallet' && sourceId && !walletIds.has(sourceId)) {
-      errors.push(`Cashflow transaction "${tx.id}" references non-existent wallet ID "${sourceId}".`);
-    } else if (sourceType === 'credit_card' && sourceId && !cardIds.has(sourceId)) {
-      errors.push(`Cashflow transaction "${tx.id}" references non-existent credit card ID "${sourceId}".`);
+    if (!isTrackingOnly) {
+      if (sourceType === 'bank' && sourceId && !accountIds.has(sourceId)) {
+        errors.push(`Cashflow transaction "${tx.id}" references non-existent bank account ID "${sourceId}".`);
+      } else if (sourceType === 'cash' && sourceId && !cashIds.has(sourceId)) {
+        errors.push(`Cashflow transaction "${tx.id}" references non-existent cash holding ID "${sourceId}".`);
+      } else if (sourceType === 'wallet' && sourceId && !walletIds.has(sourceId)) {
+        errors.push(`Cashflow transaction "${tx.id}" references non-existent wallet ID "${sourceId}".`);
+      } else if (sourceType === 'credit_card' && sourceId && !cardIds.has(sourceId)) {
+        errors.push(`Cashflow transaction "${tx.id}" references non-existent credit card ID "${sourceId}".`);
+      }
     }
 
     if (tx.investmentDetails?.investmentId && !holdingIds.has(tx.investmentDetails.investmentId)) {

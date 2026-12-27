@@ -1,19 +1,16 @@
 import React from 'react';
 import {
-  BookOpen,
   ArrowDownLeft,
   ArrowUpRight,
-  TrendingUp,
   AlertTriangle,
   ChevronRight,
   Plus,
   Coins,
 } from 'lucide-react';
 import { FinancialCard } from '../ui/FinancialCard';
-import { Badge } from '../ui/Badge';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { KhatabookEntry } from '../../types';
-import { formatRupee, formatFinancialDate } from '../../utils/formatters';
+import { formatRupee } from '../../utils/formatters';
 import {
   normalizeKhatabookType,
   getKhatabookRemainingAmount,
@@ -36,10 +33,13 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
 
   const isNetPositive = khatabookSummary.netPosition >= 0;
 
-  // Active entries (top 3 urgent/highest)
   const activeEntries = React.useMemo(() => {
     return khatabookEntries
-      .filter((e) => (e.status || '').toString().toUpperCase() !== 'ARCHIVED' && getKhatabookStatus(e) !== 'PAID')
+      .filter(
+        (e) =>
+          (e.status || '').toString().toUpperCase() !== 'ARCHIVED' &&
+          getKhatabookStatus(e) !== 'PAID'
+      )
       .sort((a, b) => {
         const aStatus = getKhatabookStatus(a);
         const bStatus = getKhatabookStatus(b);
@@ -52,42 +52,37 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
 
   if (khatabookEntries.length === 0) {
     return (
-      <FinancialCard
-        variant="elevated"
-        padding="p-4 sm:p-5"
-        className="relative overflow-hidden"
-      >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white font-heading">Dues & Receivables</h3>
-                <span className="text-[10px] text-slate-400">Receivables & Payables Ledger</span>
-              </div>
+      <FinancialCard variant="elevated" padding="p-5 sm:p-6" className="relative overflow-hidden">
+        <div data-ui-v2="" className="space-y-4">
+          <div className="flex items-start justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
+            <div>
+              <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+                Personal Ledger
+              </span>
+              <h3 className="font-heading text-lg font-semibold text-[var(--color-text-primary)]">
+                Dues &amp; Receivables
+              </h3>
             </div>
             <button
               type="button"
               id="home-khatabook-view-all-btn"
               onClick={onNavigateToKhatabook}
-              className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all border border-cyan-500/20"
+              className="text-xs font-semibold text-[var(--color-accent-primary)] inline-flex items-center gap-0.5 hover:underline cursor-pointer mt-1"
             >
               <span>View All</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-950/60 border border-dashed border-slate-800 text-center space-y-2">
-            <p className="text-xs text-slate-400">
-              No active dues or receivables recorded. Track loans given to friends or money owed.
+          <div className="py-6 px-4 rounded-2xl bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-subtle)] text-center space-y-2.5">
+            <p className="text-xs text-[var(--color-text-muted)]">
+              No active dues or receivables recorded. Track loans or money owed cleanly here.
             </p>
             <button
               type="button"
               id="home-khatabook-empty-add-btn"
               onClick={onAddEntry}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold font-heading cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Record First Due</span>
@@ -99,46 +94,36 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
   }
 
   return (
-    <FinancialCard
-      variant="elevated"
-      padding="p-4 sm:p-5"
-      className="relative overflow-hidden"
-    >
-      <div className="space-y-3">
+    <FinancialCard variant="elevated" padding="p-5 sm:p-6" className="relative overflow-hidden">
+      <div data-ui-v2="" className="space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <BookOpen className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-bold text-white font-heading">Dues & Receivables</h3>
-                <Badge variant="cyan" size="sm">
-                  {khatabookSummary.personCount} {khatabookSummary.personCount === 1 ? 'Person' : 'People'}
-                </Badge>
-              </div>
-              <span className="text-[10px] text-slate-400">Receivables & Payables Ledger</span>
-            </div>
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
+          <div>
+            <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+              Personal Ledger · {khatabookSummary.personCount}{' '}
+              {khatabookSummary.personCount === 1 ? 'Person' : 'People'}
+            </span>
+            <h3 className="font-heading text-lg font-semibold text-[var(--color-text-primary)]">
+              Dues &amp; Receivables
+            </h3>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               id="home-khatabook-add-btn"
               onClick={onAddEntry}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs flex items-center gap-1 cursor-pointer font-medium transition-all"
+              className="px-2.5 py-1.5 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
               title="Add New Entry"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span className="hidden sm:inline">Add</span>
             </button>
-
             <button
               type="button"
               id="home-khatabook-view-all-btn"
               onClick={onNavigateToKhatabook}
-              className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all border border-cyan-500/20"
+              className="px-2.5 py-1.5 rounded-xl text-[var(--color-accent-primary)] text-xs font-semibold inline-flex items-center gap-0.5 hover:underline cursor-pointer"
             >
               <span>View All</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -146,37 +131,25 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
           </div>
         </div>
 
-        {/* 3 Metric Pills */}
-        <div className="grid grid-cols-3 gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800/80 text-center">
-          <div>
-            <span className="text-[10px] text-cyan-400/90 font-semibold block flex items-center justify-center gap-1">
-              <ArrowDownLeft className="w-3 h-3 text-cyan-400" />
-              Receive
-            </span>
-            <span className="font-bold text-cyan-300 font-mono text-xs sm:text-sm">
+        {/* 3 Hairline Columns */}
+        <div className="grid grid-cols-3 divide-x divide-[var(--color-divider)] py-1 text-center">
+          <div className="pr-2">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Receive</span>
+            <span className="font-heading font-semibold text-[var(--color-positive)] text-sm sm:text-base af-tabular-num">
               +{formatRupee(khatabookSummary.totalReceivables)}
             </span>
           </div>
-
-          <div>
-            <span className="text-[10px] text-rose-400/90 font-semibold block flex items-center justify-center gap-1">
-              <ArrowUpRight className="w-3 h-3 text-rose-400" />
-              Owe
-            </span>
-            <span className="font-bold text-rose-300 font-mono text-xs sm:text-sm">
-              -{formatRupee(khatabookSummary.totalPayables)}
+          <div className="px-2">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Owe</span>
+            <span className="font-heading font-semibold text-[var(--color-negative)] text-sm sm:text-base af-tabular-num">
+              −{formatRupee(khatabookSummary.totalPayables)}
             </span>
           </div>
-
-          <div>
-            <span className="text-[10px] text-slate-400 font-semibold block flex items-center justify-center gap-1">
-              <TrendingUp className="w-3 h-3 text-slate-400" />
-              Net
-            </span>
+          <div className="pl-2">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Net</span>
             <span
-              className={`font-black font-mono text-xs sm:text-sm ${
-                isNetPositive ? 'text-emerald-400' : 'text-amber-400'
-              }`}
+              className="font-heading font-semibold text-sm sm:text-base af-tabular-num"
+              style={{ color: isNetPositive ? 'var(--color-positive)' : 'var(--color-warning)' }}
             >
               {isNetPositive ? '+' : ''}
               {formatRupee(khatabookSummary.netPosition)}
@@ -184,20 +157,20 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
           </div>
         </div>
 
-        {/* Overdue alert if any */}
         {khatabookSummary.overdueCount > 0 && (
-          <div className="px-2.5 py-1.5 rounded-lg bg-rose-950/40 border border-rose-800/50 flex items-center justify-between text-xs text-rose-300">
-            <span className="flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" />
-              <strong>{khatabookSummary.overdueCount} Overdue</strong>
+          <div className="px-3 py-2 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-between text-xs text-[var(--color-negative)]">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              {khatabookSummary.overdueCount} Overdue
             </span>
-            <span className="font-bold font-mono">{formatRupee(khatabookSummary.overdueAmount)}</span>
+            <span className="font-semibold af-tabular-num">
+              {formatRupee(khatabookSummary.overdueAmount)}
+            </span>
           </div>
         )}
 
-        {/* Active items preview */}
         {activeEntries.length > 0 && (
-          <div className="space-y-1.5 pt-1">
+          <div className="divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
             {activeEntries.map((entry) => {
               const type = normalizeKhatabookType(entry.entryType || entry.type);
               const isReceivable = type === 'RECEIVABLE';
@@ -207,15 +180,20 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
               return (
                 <div
                   key={entry.id}
-                  className="p-2 rounded-xl bg-slate-900/60 border border-slate-800/60 flex items-center justify-between gap-2 text-xs hover:border-slate-700 transition-all"
+                  className="py-3 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                        isReceivable
-                          ? 'bg-cyan-500/10 text-cyan-400'
-                          : 'bg-rose-500/10 text-rose-400'
-                      }`}
+                      className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: isReceivable
+                          ? 'var(--color-positive-soft)'
+                          : 'var(--color-negative-soft)',
+                        borderColor: isReceivable
+                          ? 'var(--color-positive-border)'
+                          : 'var(--color-negative-border)',
+                        color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+                      }}
                     >
                       {isReceivable ? (
                         <ArrowDownLeft className="w-3.5 h-3.5" />
@@ -224,14 +202,17 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <span className="font-bold text-white block truncate text-[11px]">
+                      <span className="font-semibold text-[var(--color-text-primary)] block truncate text-[13px]">
                         {entry.personName}
                       </span>
                       {entry.dueDate && (
                         <span
-                          className={`text-[10px] block ${
-                            dueInfo.isOverdue ? 'text-rose-400 font-semibold' : 'text-slate-400'
-                          }`}
+                          className="text-[11px] block"
+                          style={{
+                            color: dueInfo.isOverdue
+                              ? 'var(--color-negative)'
+                              : 'var(--color-text-muted)',
+                          }}
                         >
                           {dueInfo.displayText}
                         </span>
@@ -239,27 +220,24 @@ export const KhatabookHomeWidget: React.FC<KhatabookHomeWidgetProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     <span
-                      className={`font-mono font-bold text-xs ${
-                        isReceivable ? 'text-cyan-400' : 'text-rose-400'
-                      }`}
+                      className="font-heading font-semibold text-xs sm:text-sm af-tabular-num"
+                      style={{
+                        color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+                      }}
                     >
-                      {isReceivable ? '+' : '-'}
+                      {isReceivable ? '+' : '−'}
                       {formatRupee(remaining)}
                     </span>
                     <button
                       type="button"
                       id={`home-settle-entry-${entry.id}`}
                       onClick={() => onSettleEntry(entry)}
-                      className={`p-1.5 rounded-lg text-white font-bold cursor-pointer transition-all shadow-sm ${
-                        isReceivable
-                          ? 'bg-cyan-600 hover:bg-cyan-500'
-                          : 'bg-rose-600 hover:bg-rose-500'
-                      }`}
+                      className="p-2 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-accent-primary)] text-[var(--color-text-primary)] hover:text-[var(--color-text-inverse)] border border-[var(--color-border-subtle)] cursor-pointer transition-colors"
                       title={isReceivable ? 'Receive Money' : 'Pay Money'}
                     >
-                      <Coins className="w-3 h-3" />
+                      <Coins className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

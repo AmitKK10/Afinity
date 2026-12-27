@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   LayoutDashboard,
   WalletCards,
@@ -23,10 +24,21 @@ import {
   Tags,
   ArrowLeftRight,
   LineChart,
+  Eye,
+  EyeOff,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { AfinityLogo } from '../brand/AfinityLogo';
 import { useSecurity } from '../../context/SecurityContext';
 import { useFinancialData } from '../../context/FinancialDataContext';
+import {
+  getSystemThemePreference,
+  useSystemThemeSync,
+} from '../../hooks/useSystemThemeSync';
+import { extractPortableAppearance } from '../../services/themeEngine';
+import { useMotionConfig } from '../ui/Effects';
+import { SIDEBAR_GROUPS, isRouteActive } from '../../utils/navigationConfig';
 import { formatLastSyncedTime } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
@@ -35,6 +47,19 @@ interface DesktopSidebarProps {
   onOpenSecondaryModal?: (key: string) => void;
 }
 
+const SIDEBAR_ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
+  LayoutDashboard,
+  WalletCards,
+  TrendingUp,
+  CreditCard,
+  PieChart,
+  ArrowLeftRight,
+  ShieldCheck,
+  ShieldAlert,
+};
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'afinity_sidebar_collapsed';
+
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onQuickUpdateClick,
   onOpenSecondaryModal,
@@ -42,9 +67,20 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
   const { isPasscodeConfigured, lockVault } = useSecurity();
-  const { lastSyncedAt, isSyncing } = useFinancialData();
+  const { lastSyncedAt, isSyncing, isOffline, updateUserSettings } = useFinancialData();
+  const { appearance, updateAppearance } = useSystemThemeSync();
+  const { canAnimate } = useMotionConfig();
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
-  const prevSyncedRef = useRef<number | null>(lastSyncedAt ? new Date(lastSyncedAt).getTime() : null);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const prevSyncedRef = useRef<number | null>(
+    lastSyncedAt ? new Date(lastSyncedAt).getTime() : null
+  );
 
   useEffect(() => {
     if (isSyncing) {
@@ -57,7 +93,11 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
 
   useEffect(() => {
     const cur = lastSyncedAt ? new Date(lastSyncedAt).getTime() : null;
-    if (prevSyncedRef.current !== null && cur !== null && cur !== prevSyncedRef.current) {
+    if (
+      prevSyncedRef.current !== null &&
+      cur !== null &&
+      cur !== prevSyncedRef.current
+    ) {
       setIsSpinning(true);
       const timer = setTimeout(() => setIsSpinning(false), 800);
       prevSyncedRef.current = cur;
@@ -66,20 +106,43 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
     prevSyncedRef.current = cur;
   }, [lastSyncedAt]);
 
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  };
+
+  const handleTogglePrivacy = () => {
+    const next = updateAppearance({ privacyMode: !appearance.privacyMode });
+    const portable = extractPortableAppearance(next);
+    const sysPref = getSystemThemePreference();
+    const legacyTheme =
+      next.themeId === 'high_contrast_light'
+        ? 'light_contrast'
+        : next.themeId === 'pearl_light'
+        ? 'light'
+        : next.themeId === 'system'
+        ? sysPref
+        : next.themeId;
+
+    void updateUserSettings({
+      theme: legacyTheme,
+      numberingSystem: next.numberingSystem,
+      appearance: portable,
+    }).catch(() => {
+      // Visual masking remains active locally
+    });
+  };
+
   const isSyncActive = isSyncing || isSpinning;
 
-  const mainNav = [
-    { key: 'home', label: 'Home', path: '/', icon: LayoutDashboard, matchPaths: ['/', '/dashboard', '/home'] },
-    { key: 'health', label: 'Financial Health', path: '/health', icon: ShieldCheck, matchPaths: ['/health', '/financial-health', '/insights'] },
-    { key: 'accounts', label: 'Accounts & Cash', path: '/accounts', icon: WalletCards, matchPaths: ['/accounts', '/banks', '/cash', '/cash-denominations', '/wallets', '/khatabook', '/dues-receivables'] },
-    { key: 'cashflow', label: 'Cashflow', path: '/cashflow', icon: ArrowLeftRight, matchPaths: ['/cashflow', '/cashflow/upcoming', '/cashflow/analytics'] },
-    { key: 'investments', label: 'Investments', path: '/investments', icon: TrendingUp, matchPaths: ['/investments', '/portfolio', '/ipo', '/ipo-tracker'] },
-    { key: 'credit', label: 'Credit Cards', path: '/credit', icon: CreditCard, matchPaths: ['/credit', '/credit-cards', '/creditcards'] },
-    { key: 'analysis', label: 'Analytics', path: '/analysis', icon: PieChart, matchPaths: ['/analysis', '/analytics', '/snapshots'] },
-  ];
-
   const secondaryNav = [
-    { key: 'integrity', label: 'Data Integrity', path: '/integrity', icon: ShieldAlert },
     { key: 'sips', label: 'SIPs & Safety', path: '/investments?tab=sips', icon: Calendar },
     { key: 'pdf_export', label: 'PDF Statements', icon: FileText },
     { key: 'cash', label: 'Cash Denominations', icon: Banknote },
@@ -96,84 +159,126 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside
       id="afinity-desktop-sidebar"
-      className="hidden md:flex flex-col w-64 lg:w-[272px] border-r p-5 h-screen sticky top-0 flex-shrink-0 z-30 select-none"
-      style={{
-        backgroundColor: 'var(--color-bg-sidebar)',
-        borderRightColor: 'var(--color-border-subtle)',
-      }}
+      data-ui-v2=""
+      className={cn(
+        'af-sidebar-surface hidden md:flex flex-col h-screen sticky top-0 flex-shrink-0 z-30 select-none',
+        collapsed ? 'w-[78px] px-3 py-4' : 'w-64 lg:w-[272px] p-4'
+      )}
     >
-      {/* Brand */}
-      <div className="pb-5 border-b" style={{ borderBottomColor: 'var(--color-border-subtle)' }}>
+      {/* Brand + Collapse Toggle */}
+      <div
+        className={cn(
+          'pb-4 border-b flex items-center',
+          collapsed ? 'flex-col gap-2.5' : 'justify-between gap-2'
+        )}
+        style={{ borderBottomColor: 'var(--color-border-subtle)' }}
+      >
         <AfinityLogo
           size="md"
-          showWordmark
-          showTagline
+          showWordmark={!collapsed}
+          showTagline={!collapsed}
           onClick={() => navigate('/')}
         />
+        <button
+          type="button"
+          id="sidebar-collapse-toggle"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="af-shell-icon-btn !min-w-[34px] !min-h-[34px] !rounded-lg cursor-pointer shrink-0"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="w-4 h-4" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" />
+          )}
+        </button>
       </div>
 
       {/* Primary Action */}
-      <div className="my-5">
+      <div className="my-4">
         <button
           type="button"
           id="sidebar-quick-update-btn"
           onClick={onQuickUpdateClick}
-          className="af-btn-primary w-full py-2.5 px-4 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer font-heading shadow-sm"
+          aria-label="Quick Update Financials"
+          title="Quick Update"
+          className={cn(
+            'af-btn-primary w-full font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer font-heading shadow-sm',
+            collapsed ? 'min-h-[44px] px-0 rounded-xl' : 'py-2.5 px-4'
+          )}
         >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Quick Update</span>
+          <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
+          {!collapsed && <span>Quick Update</span>}
         </button>
       </div>
 
-      {/* Navigation */}
-      <div className="flex-1 overflow-y-auto space-y-6 pr-1">
-        <div>
-          <span
-            className="text-xs font-medium px-3 block mb-2 font-heading"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            Overview
-          </span>
-          <nav aria-label="Primary navigation" className="space-y-0.5">
-            {mainNav.map((item) => {
-              const Icon = item.icon;
-              const isActive = item.matchPaths.includes(location.pathname);
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  id={`sidebar-nav-${item.key}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => navigate(item.path)}
-                  className={cn(
-                    'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer text-left font-heading whitespace-nowrap',
-                    isActive ? 'font-semibold border' : 'font-medium hover:bg-[var(--color-bg-hover)]'
-                  )}
-                  style={
-                    isActive
-                      ? {
-                          backgroundColor: 'var(--color-accent-primary-soft)',
-                          color: 'var(--color-accent-primary-hover)',
-                          borderColor: 'var(--color-info-border)',
-                        }
-                      : { color: 'var(--color-text-secondary)' }
-                  }
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+      {/* Grouped Navigation */}
+      <div className="flex-1 overflow-y-auto space-y-5 pr-0.5 no-scrollbar">
+        {SIDEBAR_GROUPS.map((group) => (
+          <div key={group.id}>
+            {!collapsed && (
+              <span className="af-editorial-eyebrow px-3 block mb-1.5">
+                {group.title}
+              </span>
+            )}
+            <nav aria-label={group.title} className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = SIDEBAR_ICON_MAP[item.iconName] ?? LayoutDashboard;
+                const isActive = isRouteActive(location.pathname, item.matchPaths);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    id={`sidebar-nav-${item.key}`}
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-label={item.label}
+                    title={collapsed ? item.label : undefined}
+                    onClick={() => navigate(item.path)}
+                    className={cn(
+                      'relative w-full flex items-center rounded-xl text-[13.5px] transition-colors cursor-pointer whitespace-nowrap',
+                      collapsed
+                        ? 'justify-center min-h-[42px] px-0'
+                        : 'gap-3 px-3 py-2.5 text-left',
+                      isActive ? 'font-semibold' : 'font-medium hover:bg-[var(--color-bg-hover)]'
+                    )}
+                    style={{
+                      color: isActive
+                        ? 'var(--color-accent-primary-hover)'
+                        : 'var(--color-text-secondary)',
+                    }}
+                  >
+                    {isActive &&
+                      (canAnimate ? (
+                        <motion.span
+                          layoutId="af-sidebar-active"
+                          aria-hidden="true"
+                          transition={{ type: 'spring', stiffness: 460, damping: 36, mass: 0.7 }}
+                          className="af-nav-active-pill absolute inset-0 rounded-xl -z-0"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="af-nav-active-pill absolute inset-0 rounded-xl -z-0"
+                        />
+                      ))}
 
+                    <Icon className="relative z-10 w-[18px] h-[18px] shrink-0" />
+                    {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        ))}
+
+        {/* Tools & Ledgers */}
         <div>
-          <span
-            className="text-xs font-medium px-3 block mb-2 font-heading"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            Tools & Ledgers
-          </span>
+          {!collapsed && (
+            <span className="af-editorial-eyebrow px-3 block mb-1.5">
+              Tools &amp; Ledgers
+            </span>
+          )}
           <div className="space-y-0.5">
             {secondaryNav.map((item) => {
               const Icon = item.icon;
@@ -181,6 +286,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                 <button
                   key={item.key}
                   type="button"
+                  title={collapsed ? item.label : undefined}
+                  aria-label={item.label}
                   onClick={() => {
                     if (item.key === 'sips') {
                       navigate('/investments?tab=sips');
@@ -196,11 +303,16 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                       onOpenSecondaryModal?.(item.key);
                     }
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-normal hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer text-left whitespace-nowrap"
+                  className={cn(
+                    'w-full flex items-center rounded-xl text-[13px] font-medium hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer whitespace-nowrap',
+                    collapsed
+                      ? 'justify-center min-h-[38px] px-0'
+                      : 'gap-3 px-3 py-2 text-left'
+                  )}
                   style={{ color: 'var(--color-text-secondary)' }}
                 >
-                  <Icon className="w-4 h-4 shrink-0 opacity-70" />
-                  <span className="truncate">{item.label}</span>
+                  <Icon className="w-4 h-4 shrink-0 opacity-75" />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               );
             })}
@@ -208,52 +320,118 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </div>
       </div>
 
-      {/* Vault Footer */}
+      {/* Privacy Mode & Vault Footer */}
       <div
-        className="pt-4 border-t mt-auto flex items-center gap-2"
+        className="pt-3.5 mt-3 border-t space-y-2"
         style={{ borderTopColor: 'var(--color-border-subtle)' }}
       >
         <button
           type="button"
-          onClick={() => onOpenSecondaryModal?.('settings')}
-          className="af-card-subtle flex-1 flex items-center gap-3 p-2.5 hover:bg-[var(--color-bg-hover)] transition-colors text-left cursor-pointer min-w-0"
+          id="sidebar-privacy-toggle"
+          onClick={handleTogglePrivacy}
+          aria-pressed={appearance.privacyMode}
+          title={appearance.privacyMode ? 'Disable Privacy Mode' : 'Enable Privacy Mode'}
+          className={cn(
+            'w-full flex items-center rounded-xl border text-xs font-semibold transition-colors cursor-pointer',
+            collapsed
+              ? 'justify-center min-h-[40px] px-0'
+              : 'justify-between px-3 py-2'
+          )}
+          style={
+            appearance.privacyMode
+              ? {
+                  backgroundColor: 'var(--color-accent-primary-soft)',
+                  borderColor: 'var(--color-border-highlight)',
+                  color: 'var(--color-accent-primary)',
+                }
+              : {
+                  backgroundColor: 'var(--color-bg-subtle)',
+                  borderColor: 'var(--color-border-subtle)',
+                  color: 'var(--color-text-secondary)',
+                }
+          }
         >
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-semibold text-xs shrink-0"
-            style={{ background: 'var(--gradient-cta)' }}
-          >
-            AF
-          </div>
-          <div className="min-w-0 flex-1">
-            <p
-              className="text-xs font-semibold truncate font-heading"
-              style={{ color: 'var(--color-text-primary)' }}
-            >
-              Personal Vault
-            </p>
-            <div
-              className="flex items-center gap-1.5 text-[11px] font-medium truncate"
-              style={{ color: 'var(--color-positive)' }}
-            >
-              {isSyncActive && <RefreshCw className="w-3 h-3 animate-spin shrink-0" />}
-              <span className="truncate tabular-nums">
-                {isSyncActive ? 'Syncing' : `Synced ${formatLastSyncedTime(lastSyncedAt)}`}
-              </span>
-            </div>
-          </div>
+          <span className="flex items-center gap-2 min-w-0">
+            {appearance.privacyMode ? (
+              <EyeOff className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+            )}
+            {!collapsed && <span className="truncate">Privacy Mode</span>}
+          </span>
+          {!collapsed && (
+            <span className="text-[10px] font-bold uppercase tracking-wide shrink-0">
+              {appearance.privacyMode ? 'On' : 'Off'}
+            </span>
+          )}
         </button>
 
-        {isPasscodeConfigured && (
+        <div className={cn('flex items-center gap-1.5', collapsed && 'flex-col')}>
           <button
             type="button"
-            onClick={lockVault}
-            title="Lock Financial Vault Now"
-            aria-label="Lock Financial Vault Now"
-            className="af-btn-secondary min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl cursor-pointer shrink-0 hover:text-rose-400"
+            onClick={() => onOpenSecondaryModal?.('settings')}
+            title="Personal Vault Preferences"
+            className={cn(
+              'af-card-subtle flex items-center gap-2.5 p-2 hover:bg-[var(--color-bg-hover)] transition-colors text-left cursor-pointer min-w-0',
+              collapsed ? 'w-full justify-center' : 'flex-1'
+            )}
           >
-            <Lock className="w-4 h-4" />
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 font-heading"
+              style={{
+                background: 'var(--gradient-cta)',
+                color: 'var(--color-accent-contrast)',
+              }}
+            >
+              AF
+            </div>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p
+                  className="text-xs font-semibold truncate font-heading"
+                  style={{ color: 'var(--color-text-primary)' }}
+                >
+                  Personal Vault
+                </p>
+                <div
+                  className="flex items-center gap-1 text-[10px] font-semibold truncate"
+                  style={{
+                    color: isSyncActive
+                      ? 'var(--color-info)'
+                      : isOffline
+                      ? 'var(--color-warning)'
+                      : 'var(--color-positive)',
+                  }}
+                >
+                  {isSyncActive && <RefreshCw className="w-2.5 h-2.5 animate-spin shrink-0" />}
+                  <span className="truncate tabular-nums">
+                    {isSyncActive
+                      ? 'Syncing'
+                      : isOffline
+                      ? 'Offline Vault'
+                      : `Synced ${formatLastSyncedTime(lastSyncedAt)}`}
+                  </span>
+                </div>
+              </div>
+            )}
           </button>
-        )}
+
+          {isPasscodeConfigured && (
+            <button
+              type="button"
+              id="sidebar-lock-btn"
+              onClick={lockVault}
+              title="Lock Financial Vault Now"
+              aria-label="Lock Financial Vault Now"
+              className={cn(
+                'af-shell-icon-btn cursor-pointer shrink-0 hover:!text-[var(--color-negative)] hover:!border-[var(--color-negative-border)]',
+                collapsed && 'w-full'
+              )}
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
     </aside>
   );

@@ -3,8 +3,9 @@
  * Step 2: Financial Data Engine & Local Persistence
  */
 
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import { DesktopSidebar } from './components/navigation/DesktopSidebar';
 import { BottomNav } from './components/navigation/BottomNav';
 import { TopHeader } from './components/navigation/TopHeader';
@@ -19,12 +20,13 @@ import { PasscodeLockScreen } from './components/security/PasscodeLockScreen';
 import { PwaInstallBanner } from './components/pwa/PwaInstallBanner';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { PageSkeleton, VaultLoadError } from './components/ui/PageState';
-import { AmbientBackdrop } from './components/ui/Effects';
+import { AmbientBackdrop, useMotionConfig } from './components/ui/Effects';
+import { ToastNotification, ToastPayload, ToastTone } from './components/ui/Toast';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
 import { isVaultMutationInProgress } from './services/backupRestoreService';
 import { hasUnsavedForms } from './utils/appSafety';
+import { getPageMeta } from './utils/navigationConfig';
 import {
-  CheckCircle2,
   RefreshCw,
   WifiOff,
   X,
@@ -55,7 +57,8 @@ const AndroidWidgetModal = lazy(() => import('./components/widgets/AndroidWidget
 const CategoryManagementModal = lazy(() => import('./components/categories/CategoryManagementModal').then((m) => ({ default: m.CategoryManagementModal })));
 
 function LayoutWrapper() {
-  useSystemThemeSync();
+  const { appearance } = useSystemThemeSync();
+  const { canAnimate } = useMotionConfig();
   const location = useLocation();
   const navigate = useNavigate();
   const { isLocked } = useSecurity();
@@ -64,10 +67,17 @@ function LayoutWrapper() {
   const [isSecondaryMenuOpen, setIsSecondaryMenuOpen] = useState<boolean>(false);
   const [activeModalKey, setActiveModalKey] = useState<string | null>(null);
   const [pdfCategory, setPdfCategory] = useState<PdfReportCategory>('all');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastPayload | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [waitingSwWorker, setWaitingSwWorker] = useState<ServiceWorker | null>(null);
 
   const { isOffline, isLoading, loadError, retryInitialLoad } = useFinancialData();
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   // Listen for external open PDF events across views
   useEffect(() => {
@@ -123,71 +133,13 @@ function LayoutWrapper() {
     }
   }, []);
 
-  const getPageMeta = (pathname: string) => {
-    switch (pathname) {
-      case '/':
-      case '/dashboard':
-      case '/home':
-        return { title: 'Executive Command Center', subtitle: 'Overview of assets, liabilities & net-worth' };
-      case '/accounts':
-        return { title: 'Accounts & Liquid Cash', subtitle: 'Bank accounts, FDs, lockers & Dues & Receivables' };
-      case '/cash':
-      case '/cash-denominations':
-        return { title: 'Physical Cash Vault', subtitle: 'Cash denominations, currency breakdown & locker notes' };
-      case '/dues-receivables':
-      case '/khatabook':
-        return { title: 'Dues & Receivables Ledger', subtitle: 'Lending, borrowing & peer-to-peer receivables' };
-      case '/banks':
-        return { title: 'Bank Accounts & FDs', subtitle: 'Savings, salary, current accounts & fixed deposits' };
-      case '/wallets':
-        return { title: 'Digital Wallets & Balances', subtitle: 'Prepaid wallets, gift cards & cashback rewards' };
-      case '/investments':
-      case '/portfolio':
-        return { title: 'Investment Portfolio', subtitle: 'Mutual funds, direct equities, gold & IPOs' };
-      case '/ipo':
-      case '/ipo-tracker':
-        return { title: 'IPO Applications Tracker', subtitle: 'Active bids, blocked funds & allotment status' };
-      case '/credit':
-      case '/credit-cards':
-      case '/creditcards':
-        return { title: 'Credit Cards & Limits', subtitle: 'Outstanding dues, billing cycles & shared limit pools' };
-      case '/analysis':
-      case '/analytics':
-      case '/snapshots':
-        return { title: 'Portfolio Analytics', subtitle: 'Historical snapshots, trajectory & solvency' };
-      case '/widgets':
-      case '/android-widgets':
-        return { title: 'Android Home Screen Widgets', subtitle: 'Live native widget companion & deep-link hub' };
-      case '/categories':
-      case '/money-categories':
-        return { title: 'Cashflow Categories', subtitle: 'Manage income & expense categories for Cashflow' };
-      case '/cashflow':
-        return { title: 'CASHFLOW', subtitle: 'Track your income, expenses & money movement' };
-      case '/cashflow/upcoming':
-        return { title: 'Upcoming & Recurring Commitments', subtitle: 'Scheduled events, recurring commitments & expected cash movements' };
-      case '/cashflow/analytics':
-        return { title: 'Cashflow Analytics & Audit Trail', subtitle: 'Spending trends, category breakdown & transaction auditability' };
-      case '/health':
-      case '/financial-health':
-      case '/insights':
-        return { title: 'Financial Health & Insights', subtitle: 'Savings rate, emergency runway & personalized financial checks' };
-      case '/integrity':
-      case '/data-integrity':
-      case '/reconciliation':
-        return { title: 'Data Integrity & Reconciliation', subtitle: 'Audit checks, cross-ledger consistency & vault diagnostics' };
-      case '/design-showcase':
-        return { title: 'Design System Showcase', subtitle: 'Development-only V2 theme, typography & component laboratory' };
-      default:
-        return { title: 'Afinity Command Center', subtitle: 'Personal financial vault' };
-    }
-  };
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3500);
-  };
+  const showToast = useCallback((msg: string, tone?: ToastTone, durationMs = 3500) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message: msg, tone, durationMs });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, durationMs);
+  }, []);
 
   const handleApplySwUpdate = () => {
     if (!waitingSwWorker) return;
@@ -235,12 +187,19 @@ function LayoutWrapper() {
       {/* Offline Banner */}
       {isOffline && (
         <div
+          data-ui-v2=""
           role="status"
           aria-live="polite"
-          className="bg-[var(--color-warning)] text-slate-950 font-bold text-xs py-1.5 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50"
+          className="font-semibold text-xs py-2 px-4 text-center flex items-center justify-center gap-2 sticky top-0 z-50 border-b"
+          style={{
+            backgroundColor: 'var(--color-warning-soft)',
+            borderBottomColor: 'var(--color-warning-border)',
+            color: 'var(--color-warning)',
+            backdropFilter: 'blur(var(--af-glass-blur, 10px))',
+          }}
         >
           <WifiOff className="w-4 h-4 shrink-0" />
-          <span>Offline Mode Active — All financial data is being read and saved to local IndexedDB storage.</span>
+          <span>Offline Mode — All updates save safely to local IndexedDB storage.</span>
         </div>
       )}
 
@@ -254,13 +213,14 @@ function LayoutWrapper() {
         />
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 pb-24 md:pb-12">
+        <div className="flex-1 flex flex-col min-w-0 pb-32 md:pb-12">
           {/* Top Sticky Header */}
           <TopHeader
             title={pageMeta.title}
             subtitle={pageMeta.subtitle}
             onOpenMenu={() => setIsSecondaryMenuOpen(true)}
             onQuickUpdateClick={() => setIsQuickUpdateOpen(true)}
+            onOpenSettings={() => setActiveModalKey('settings')}
           />
 
           {/* Page View Container */}
@@ -272,6 +232,12 @@ function LayoutWrapper() {
                 <VaultLoadError message={loadError} onRetry={() => { void retryInitialLoad(); }} />
               ) : (
               <Suspense fallback={<PageSkeleton />}>
+              <motion.div
+                key={location.pathname}
+                initial={canAnimate ? { opacity: 0, y: 8 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: canAnimate ? 0.2 : 0, ease: [0.16, 1, 0.3, 1] }}
+              >
               <Routes>
                 {/* Home & Executive Dashboard */}
               <Route
@@ -403,6 +369,7 @@ function LayoutWrapper() {
                 element={<HomePage onQuickUpdateClick={() => setIsQuickUpdateOpen(true)} />}
               />
             </Routes>
+              </motion.div>
               </Suspense>
               )}
             </ErrorBoundary>
@@ -538,19 +505,31 @@ function LayoutWrapper() {
         {/* Non-intrusive Service Worker Update Banner */}
         {waitingSwWorker && (
           <div
+            data-ui-v2=""
             role="status"
             aria-live="polite"
-            className="fixed z-40 left-3 right-3 bottom-[78px] md:bottom-6 md:left-auto md:right-6 md:max-w-sm rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-highlight)] shadow-[var(--shadow-lg)] px-4 py-3 flex items-center gap-3 text-xs text-[var(--color-text-primary)]"
+            className="af-glass-strong fixed z-40 left-3 right-3 bottom-[96px] md:bottom-6 md:left-auto md:right-6 md:max-w-sm rounded-2xl border shadow-[var(--card-shadow-elevated)] px-4 py-3 flex items-center gap-3 text-xs"
+            style={{
+              borderColor: 'var(--color-border-highlight)',
+              color: 'var(--color-text-primary)',
+            }}
           >
-            <RefreshCw className="w-4 h-4 text-[var(--color-accent-primary-hover)] shrink-0" />
+            <RefreshCw
+              className="w-4 h-4 shrink-0"
+              style={{ color: 'var(--color-accent-primary)' }}
+            />
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-[var(--color-text-primary)] font-heading">Update ready</p>
-              <p className="text-[11px] text-[var(--color-text-secondary)]">Reload safely when you finish your current task.</p>
+              <p className="font-bold font-heading" style={{ color: 'var(--color-text-primary)' }}>
+                Update ready
+              </p>
+              <p className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+                Reload safely when you finish your current task.
+              </p>
             </div>
             <button
               type="button"
               onClick={handleApplySwUpdate}
-              className="af-btn-primary px-3 min-h-[36px] rounded-xl font-bold text-[11px] shrink-0 cursor-pointer"
+              className="af-btn-primary px-3 min-h-[38px] rounded-xl font-bold text-[11px] shrink-0 cursor-pointer"
             >
               Update
             </button>
@@ -558,24 +537,22 @@ function LayoutWrapper() {
               type="button"
               aria-label="Dismiss update notification"
               onClick={() => setWaitingSwWorker(null)}
-              className="min-w-[32px] min-h-[32px] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] rounded-lg cursor-pointer shrink-0"
+              className="af-shell-icon-btn !min-w-[34px] !min-h-[34px] !bg-transparent !border-transparent cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
 
-        {/* Global Toast Notification */}
-        {toastMessage && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed top-5 left-1/2 -translate-x-1/2 max-w-[calc(100vw-2rem)] z-50 px-4 py-2.5 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-highlight)] shadow-[var(--shadow-lg)] flex items-center gap-2.5 text-xs font-semibold text-[var(--color-text-primary)] animate-in slide-in-from-top-4 duration-300"
-          >
-            <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)] flex-shrink-0" />
-            <span className="truncate sm:whitespace-normal">{toastMessage}</span>
-          </div>
-        )}
+        {/* Global Semantic Toast Notification */}
+        <ToastNotification
+          toast={toast}
+          privacyMode={appearance.privacyMode}
+          onDismiss={() => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+            setToast(null);
+          }}
+        />
       </div>
     </>
   );

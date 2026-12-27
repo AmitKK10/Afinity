@@ -40,6 +40,7 @@ export interface InitialIncomeValues {
   scheduledEventId?: string;
   occurrenceDate?: string;
   goalContributionDetails?: GoalContributionDetails;
+  balanceImpactMode?: 'TRACKING_ONLY' | 'LINKED_ACCOUNTING';
 }
 
 interface AddIncomeModalProps {
@@ -62,6 +63,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
     wallets,
     addIncomeTransaction,
     financialGoals,
+    settings,
   } = useFinancialData();
 
   // Active financial goals for allocation (Task 13)
@@ -354,6 +356,10 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
         scheduledEventId: initialValues?.scheduledEventId,
         occurrenceDate: initialValues?.occurrenceDate,
         goalContributionDetails,
+        balanceImpactMode:
+          initialValues?.balanceImpactMode ??
+          settings?.defaultCashflowRecordingMode ??
+          'TRACKING_ONLY',
       };
 
       await addIncomeTransaction(input);

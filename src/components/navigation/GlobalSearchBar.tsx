@@ -1,10 +1,12 @@
 /**
- * Afinity Global Command & Search Engine
+ * Afinity Global Command & Search Engine (UI Redesign 02)
  * Real-time fast omni-search for Banks, Fixed Deposits, Investments,
  * Credit Cards, Digital Wallets, Physical Cash & Khatabook ledgers.
+ * Fully theme-aware with Privacy Mode masking and grouped results.
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -17,33 +19,48 @@ import {
   Coins,
   Users,
   Rocket,
-  ArrowRight,
-  Sparkles,
-  Command,
-  CornerDownLeft,
   ChevronRight,
-  Layers,
   Clock,
 } from 'lucide-react';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { formatRupee } from '../../utils/formatters';
+import { useSystemThemeSync } from '../../hooks/useSystemThemeSync';
+import { PRIVACY_MASK, formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
-export type SearchCategoryFilter = 'all' | 'banks' | 'investments' | 'credit' | 'wallets_cash' | 'khatabook';
+export type SearchCategoryFilter =
+  | 'all'
+  | 'banks'
+  | 'investments'
+  | 'credit'
+  | 'wallets_cash'
+  | 'khatabook';
+
+export type SearchEntityCategory =
+  | 'bank'
+  | 'fd'
+  | 'investment'
+  | 'sip'
+  | 'credit_card'
+  | 'wallet'
+  | 'cash'
+  | 'khatabook'
+  | 'ipo';
 
 export interface SearchResultItem {
   id: string;
   title: string;
   subtitle: string;
-  category: 'bank' | 'fd' | 'investment' | 'sip' | 'credit_card' | 'wallet' | 'cash' | 'khatabook' | 'ipo';
+  category: SearchEntityCategory;
   categoryLabel: string;
+  groupKey: Exclude<SearchCategoryFilter, 'all'>;
+  groupLabel: string;
   amount?: number;
   amountLabel?: string;
   amountType?: 'asset' | 'liability' | 'neutral';
   route: string;
   state?: Record<string, unknown>;
   icon: React.ComponentType<{ className?: string }>;
-  accentColor: string;
+  tone: 'accent' | 'positive' | 'warning' | 'negative' | 'info' | 'neutral';
   badge?: string;
   metadata?: string;
 }
@@ -52,9 +69,53 @@ interface GlobalSearchBarProps {
   className?: string;
 }
 
+function getToneBoxStyle(tone: SearchResultItem['tone']): React.CSSProperties {
+  switch (tone) {
+    case 'positive':
+      return {
+        backgroundColor: 'var(--color-positive-soft)',
+        borderColor: 'var(--color-positive-border)',
+        color: 'var(--color-positive)',
+      };
+    case 'warning':
+      return {
+        backgroundColor: 'var(--color-warning-soft)',
+        borderColor: 'var(--color-warning-border)',
+        color: 'var(--color-warning)',
+      };
+    case 'negative':
+      return {
+        backgroundColor: 'var(--color-negative-soft)',
+        borderColor: 'var(--color-negative-border)',
+        color: 'var(--color-negative)',
+      };
+    case 'info':
+      return {
+        backgroundColor: 'var(--color-info-soft)',
+        borderColor: 'var(--color-info-border)',
+        color: 'var(--color-info)',
+      };
+    case 'accent':
+      return {
+        backgroundColor: 'var(--color-accent-primary-soft)',
+        borderColor: 'var(--color-border-highlight)',
+        color: 'var(--color-accent-primary)',
+      };
+    default:
+      return {
+        backgroundColor: 'var(--color-bg-subtle)',
+        borderColor: 'var(--color-border-default)',
+        color: 'var(--color-text-secondary)',
+      };
+  }
+}
+
 export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { appearance } = useSystemThemeSync();
+  const privacyMode = appearance.privacyMode;
+
   const {
     bankAccounts,
     fixedDeposits,
@@ -75,7 +136,6 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsContainerRef = useRef<HTMLDivElement>(null);
 
-  // Close search whenever route/location changes (e.g. from bottom nav or sidebar)
   useEffect(() => {
     if (isOpen) {
       setIsOpen(false);
@@ -84,7 +144,6 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     }
   }, [location.pathname, location.search, location.hash]);
 
-  // Clean close search helper
   const closeSearch = useCallback(() => {
     setIsOpen(false);
     setQuery('');
@@ -94,15 +153,12 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     }
   }, []);
 
-  // Android hardware/gesture back button & external close events
   useEffect(() => {
     if (!isOpen) return;
 
-    // Push lightweight state entry for Android back button interception
     window.history.pushState({ isGlobalSearchOverlay: true }, '');
 
     const handlePopState = () => {
-      // Android / browser hardware back button pressed -> close search overlay first
       setIsOpen(false);
       setQuery('');
       setSelectedIndex(0);
@@ -123,7 +179,6 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     };
   }, [isOpen]);
 
-  // Global Keyboard Shortcut: Cmd+K / Ctrl+K / '/' to open search
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -142,12 +197,12 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Focus input on modal open
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
+      return () => clearTimeout(timer);
     } else {
       setQuery('');
       setActiveCategory('all');
@@ -155,11 +210,10 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     }
   }, [isOpen]);
 
-  // Index all entities for fast searching
+  // Index all financial entities with explicit Privacy Mode masking on sensitive amounts
   const allSearchableItems: SearchResultItem[] = useMemo(() => {
     const items: SearchResultItem[] = [];
 
-    // 1. Bank Accounts
     (bankAccounts || []).forEach((acc) => {
       const typeDisplay = acc.accountType
         ? `${acc.accountType.charAt(0).toUpperCase() + acc.accountType.slice(1)} A/C`
@@ -173,19 +227,20 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         subtitle: [bankName, last4Display, typeDisplay].filter(Boolean).join(' • '),
         category: 'bank',
         categoryLabel: 'Bank Account',
+        groupKey: 'banks',
+        groupLabel: 'Banks & Fixed Deposits',
         amount: acc.balance,
         amountLabel: 'Balance',
         amountType: 'asset',
         route: '/banks',
         state: { targetAccountId: acc.id },
         icon: Building2,
-        accentColor: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+        tone: 'info',
         badge: acc.accountType?.toUpperCase(),
         metadata: `${acc.name} ${bankName} ${acc.last4 || ''} ${acc.ifscCode || ''} ${acc.accountType}`,
       });
     });
 
-    // 2. Fixed Deposits
     (fixedDeposits || []).forEach((fd) => {
       items.push({
         id: `fd-${fd.id}`,
@@ -195,19 +250,20 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         }`,
         category: 'fd',
         categoryLabel: 'Fixed Deposit',
+        groupKey: 'banks',
+        groupLabel: 'Banks & Fixed Deposits',
         amount: fd.principal || fd.balance,
         amountLabel: 'Principal',
         amountType: 'asset',
         route: '/banks',
         state: { targetFdId: fd.id, initialTab: 'banks' },
         icon: Building2,
-        accentColor: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
+        tone: 'warning',
         badge: fd.interestRate ? `${fd.interestRate}% FD` : 'FD',
         metadata: `${fd.name} ${fd.bankName} ${fd.interestRate} fixed deposit maturity`,
       });
     });
 
-    // 3. Investments (Stocks, Mutual Funds, Gold, etc.)
     (investments || []).forEach((inv) => {
       const assetTypeDisplay = inv.assetType || inv.type || 'Asset';
       const brokerDisplay = inv.broker || inv.platform || '';
@@ -219,21 +275,26 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         subtitle: [symbolDisplay, assetTypeDisplay, brokerDisplay].filter(Boolean).join(' • '),
         category: 'investment',
         categoryLabel: 'Investment',
-        amount: inv.currentValue || (inv.currentPrice && inv.quantity ? inv.currentPrice * inv.quantity : inv.investedAmount),
+        groupKey: 'investments',
+        groupLabel: 'Investments, SIPs & IPOs',
+        amount:
+          inv.currentValue ||
+          (inv.currentPrice && inv.quantity ? inv.currentPrice * inv.quantity : inv.investedAmount),
         amountLabel: 'Valuation',
         amountType: 'asset',
         route: '/investments',
         state: { targetHoldingId: inv.id },
         icon: TrendingUp,
-        accentColor: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30',
+        tone: 'accent',
         badge: inv.symbol || assetTypeDisplay.toUpperCase(),
         metadata: `${inv.name} ${inv.symbol || ''} ${inv.isin || ''} ${inv.broker || ''} ${inv.assetType || ''}`,
       });
     });
 
-    // 4. SIP Mandates
     (sips || []).forEach((sip) => {
-      const freqDisplay = sip.frequency ? `${sip.frequency.charAt(0).toUpperCase() + sip.frequency.slice(1)} SIP` : 'Monthly SIP';
+      const freqDisplay = sip.frequency
+        ? `${sip.frequency.charAt(0).toUpperCase() + sip.frequency.slice(1)} SIP`
+        : 'Monthly SIP';
       const statusDisplay = sip.sipStatus === 'active' ? 'Active' : 'Stopped';
       const dayDisplay = sip.deductionDay ? `Day ${sip.deductionDay}` : '';
 
@@ -243,23 +304,26 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         subtitle: [freqDisplay, dayDisplay, sip.platform, statusDisplay].filter(Boolean).join(' • '),
         category: 'sip',
         categoryLabel: 'SIP Mandate',
+        groupKey: 'investments',
+        groupLabel: 'Investments, SIPs & IPOs',
         amount: sip.amount,
         amountLabel: 'Deduction',
         amountType: 'neutral',
         route: '/investments',
         state: { tab: 'sips', targetSipId: sip.id },
         icon: Clock,
-        accentColor: sip.sipStatus === 'active' ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-slate-400 bg-slate-500/10 border-slate-500/30',
+        tone: sip.sipStatus === 'active' ? 'positive' : 'neutral',
         badge: sip.sipStatus === 'active' ? 'ACTIVE SIP' : 'STOPPED SIP',
         metadata: `${sip.fundName} ${sip.symbol || ''} ${sip.schemeCode || ''} ${sip.platform || ''} ${sip.category || ''} sip systematic investment`,
       });
     });
 
-    // 5. Credit Cards
     (creditCards || []).forEach((card) => {
       const issuer = card.issuer || card.bankName || 'Card';
       const last4 = card.lastFourDigits ? `•••• ${card.lastFourDigits}` : '';
-      const limitDisplay = card.creditLimit ? `Limit: ${formatRupee(card.creditLimit, { compact: true })}` : '';
+      const limitDisplay = card.creditLimit
+        ? `Limit: ${privacyMode ? PRIVACY_MASK : formatRupee(card.creditLimit, { compact: true })}`
+        : '';
 
       items.push({
         id: `card-${card.id}`,
@@ -267,19 +331,20 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         subtitle: [issuer, last4, limitDisplay].filter(Boolean).join(' • '),
         category: 'credit_card',
         categoryLabel: 'Credit Card',
+        groupKey: 'credit',
+        groupLabel: 'Credit Cards',
         amount: card.outstanding || card.outstandingBalance || 0,
         amountLabel: 'Outstanding',
         amountType: 'liability',
         route: '/credit',
         state: { targetCardId: card.id },
         icon: CreditCardIcon,
-        accentColor: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
+        tone: 'negative',
         badge: card.cardNetwork?.toUpperCase() || 'CARD',
         metadata: `${card.cardName} ${issuer} ${card.lastFourDigits} ${card.cardNetwork || ''} ${card.cardVariant || ''}`,
       });
     });
 
-    // 6. Digital Wallets
     (wallets || []).forEach((wallet) => {
       items.push({
         id: `wallet-${wallet.id}`,
@@ -287,39 +352,43 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         subtitle: `${wallet.providerName || wallet.provider} • ${wallet.owner || 'Self'}`,
         category: 'wallet',
         categoryLabel: 'Digital Wallet',
+        groupKey: 'wallets_cash',
+        groupLabel: 'Wallets & Physical Cash',
         amount: wallet.balance,
         amountLabel: 'Balance',
         amountType: 'asset',
         route: '/wallets',
         state: { targetWalletId: wallet.id },
         icon: Wallet,
-        accentColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+        tone: 'positive',
         badge: 'WALLET',
         metadata: `${wallet.name} ${wallet.provider} ${wallet.providerName || ''} ${wallet.owner || ''}`,
       });
     });
 
-    // 7. Physical Cash Accounts
     (cashHoldings || []).forEach((cash) => {
       items.push({
         id: `cash-${cash.id}`,
         title: cash.name || 'Physical Cash Vault',
-        subtitle: cash.location ? `Locker / Location: ${cash.location}` : 'Physical Denominations & Notes',
+        subtitle: cash.location
+          ? `Locker / Location: ${cash.location}`
+          : 'Physical Denominations & Notes',
         category: 'cash',
         categoryLabel: 'Physical Cash',
+        groupKey: 'wallets_cash',
+        groupLabel: 'Wallets & Physical Cash',
         amount: cash.balance,
         amountLabel: 'Cash Balance',
         amountType: 'asset',
         route: '/cash',
         state: { targetCashId: cash.id },
         icon: Coins,
-        accentColor: 'text-amber-300 bg-amber-500/10 border-amber-500/30',
+        tone: 'warning',
         badge: 'CASH',
         metadata: `${cash.name} ${cash.location || ''} physical cash denominations locker`,
       });
     });
 
-    // 8. Khatabook / Dues & Receivables
     (khatabookEntries || []).forEach((entry) => {
       const isReceivable = (entry.entryType || entry.type || '').toUpperCase() === 'RECEIVABLE';
       const noteText = entry.notes || entry.reason || '';
@@ -331,21 +400,20 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         }`,
         category: 'khatabook',
         categoryLabel: 'Dues & Receivables',
+        groupKey: 'khatabook',
+        groupLabel: 'Dues & Receivables Ledger',
         amount: entry.remainingAmount ?? entry.amount,
         amountLabel: isReceivable ? 'To Collect' : 'To Pay',
         amountType: isReceivable ? 'asset' : 'liability',
         route: '/dues-receivables',
         state: { targetPerson: entry.personName },
         icon: Users,
-        accentColor: isReceivable
-          ? 'text-teal-400 bg-teal-500/10 border-teal-500/30'
-          : 'text-purple-400 bg-purple-500/10 border-purple-500/30',
+        tone: isReceivable ? 'positive' : 'accent',
         badge: isReceivable ? 'RECEIVABLE' : 'PAYABLE',
         metadata: `${entry.personName} ${noteText} ${entry.phone || ''}`,
       });
     });
 
-    // 9. IPO Applications
     (ipoApplications || []).forEach((ipo) => {
       const statusLabel = ipo.ipoStatus || ipo.status || 'APPLIED';
       items.push({
@@ -356,13 +424,15 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
         }`,
         category: 'ipo',
         categoryLabel: 'IPO Application',
+        groupKey: 'investments',
+        groupLabel: 'Investments, SIPs & IPOs',
         amount: ipo.blockedAmount ?? ipo.applicationAmount,
         amountLabel: 'Amount Blocked',
         amountType: 'neutral',
         route: '/ipo',
         state: { targetIpoId: ipo.id },
         icon: Rocket,
-        accentColor: 'text-violet-400 bg-violet-500/10 border-violet-500/30',
+        tone: 'info',
         badge: statusLabel.toUpperCase(),
         metadata: `${ipo.companyName || ''} ${ipo.symbol || ''} ${ipo.applicationNumber || ''} ${statusLabel}`,
       });
@@ -379,26 +449,16 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     cashHoldings,
     khatabookEntries,
     ipoApplications,
+    privacyMode,
   ]);
 
-  // Filter items by category & query string
   const filteredResults = useMemo(() => {
     let list = allSearchableItems;
 
-    // Apply category filter
-    if (activeCategory === 'banks') {
-      list = list.filter((item) => item.category === 'bank' || item.category === 'fd');
-    } else if (activeCategory === 'investments') {
-      list = list.filter((item) => item.category === 'investment' || item.category === 'sip' || item.category === 'ipo');
-    } else if (activeCategory === 'credit') {
-      list = list.filter((item) => item.category === 'credit_card');
-    } else if (activeCategory === 'wallets_cash') {
-      list = list.filter((item) => item.category === 'wallet' || item.category === 'cash');
-    } else if (activeCategory === 'khatabook') {
-      list = list.filter((item) => item.category === 'khatabook');
+    if (activeCategory !== 'all') {
+      list = list.filter((item) => item.groupKey === activeCategory);
     }
 
-    // Apply search query
     const trimmedQuery = query.trim().toLowerCase();
     if (!trimmedQuery) {
       return list;
@@ -413,12 +473,36 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     });
   }, [allSearchableItems, activeCategory, query]);
 
-  // Reset selected index when results change
+  // Group results by category while keeping a continuous flat index for keyboard nav
+  const groupedResults = useMemo(() => {
+    const groups: Array<{
+      key: string;
+      label: string;
+      items: Array<{ item: SearchResultItem; flatIndex: number }>;
+    }> = [];
+    const groupMap = new Map<string, number>();
+
+    filteredResults.forEach((item, flatIndex) => {
+      const existingIdx = groupMap.get(item.groupKey);
+      if (existingIdx !== undefined) {
+        groups[existingIdx].items.push({ item, flatIndex });
+      } else {
+        groupMap.set(item.groupKey, groups.length);
+        groups.push({
+          key: item.groupKey,
+          label: item.groupLabel,
+          items: [{ item, flatIndex }],
+        });
+      }
+    });
+
+    return groups;
+  }, [filteredResults]);
+
   useEffect(() => {
     setSelectedIndex(0);
   }, [filteredResults]);
 
-  // Handle navigate to item
   const handleSelectItem = useCallback(
     (item: SearchResultItem) => {
       setIsOpen(false);
@@ -433,7 +517,6 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     [navigate]
   );
 
-  // Keyboard navigation within the modal (Up/Down/Enter/Escape)
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -452,7 +535,6 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     }
   };
 
-  // Scroll active item into view smoothly
   useEffect(() => {
     if (resultsContainerRef.current) {
       const activeEl = resultsContainerRef.current.querySelector(
@@ -464,95 +546,125 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
     }
   }, [selectedIndex]);
 
-  // Category filter buttons metadata with counts
   const categoryCounts = useMemo(() => {
     return {
       all: allSearchableItems.length,
-      banks: allSearchableItems.filter((i) => i.category === 'bank' || i.category === 'fd').length,
-      investments: allSearchableItems.filter((i) => i.category === 'investment' || i.category === 'sip' || i.category === 'ipo').length,
-      credit: allSearchableItems.filter((i) => i.category === 'credit_card').length,
-      wallets_cash: allSearchableItems.filter((i) => i.category === 'wallet' || i.category === 'cash').length,
-      khatabook: allSearchableItems.filter((i) => i.category === 'khatabook').length,
+      banks: allSearchableItems.filter((i) => i.groupKey === 'banks').length,
+      investments: allSearchableItems.filter((i) => i.groupKey === 'investments').length,
+      credit: allSearchableItems.filter((i) => i.groupKey === 'credit').length,
+      wallets_cash: allSearchableItems.filter((i) => i.groupKey === 'wallets_cash').length,
+      khatabook: allSearchableItems.filter((i) => i.groupKey === 'khatabook').length,
     };
   }, [allSearchableItems]);
 
   return (
     <>
-      {/* 1. Header Trigger Input / Button (Desktop & Mobile) */}
-      <div className={cn('relative flex items-center', className)}>
+      {/* 1. Header Triggers */}
+      <div className={cn('relative flex items-center w-full justify-end md:justify-center', className)}>
         {/* Desktop & Tablet Search Bar */}
         <button
           type="button"
           id="global-search-header-trigger"
+          data-ui-v2=""
           onClick={() => setIsOpen(true)}
           aria-label="Search accounts, investments, and cards"
-          className="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 transition-all text-xs w-48 md:w-64 lg:w-72 shadow-inner group cursor-pointer"
+          className="hidden lg:flex items-center gap-2.5 px-3 min-h-[40px] rounded-xl border text-xs w-full max-w-[280px] lg:max-w-sm group cursor-pointer transition-colors"
+          style={{
+            backgroundColor: 'var(--color-bg-input)',
+            borderColor: 'var(--color-border-default)',
+            color: 'var(--color-text-muted)',
+          }}
         >
-          <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-400 transition-colors flex-shrink-0" />
-          <span className="flex-1 text-left truncate text-[11px] md:text-xs">
+          <Search
+            className="w-3.5 h-3.5 shrink-0 transition-colors group-hover:text-[var(--color-accent-primary)]"
+          />
+          <span className="flex-1 text-left truncate text-[12px]">
             Search accounts, cards, stocks...
           </span>
-          <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-[10px] font-mono text-slate-400 group-hover:text-slate-300">
-            <span className="text-[9px]">⌘</span>
+          <kbd
+            className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-mono shrink-0"
+            style={{
+              backgroundColor: 'var(--color-bg-subtle)',
+              borderColor: 'var(--color-border-subtle)',
+              color: 'var(--color-text-dim)',
+            }}
+          >
+            <span>⌘</span>
             <span>K</span>
-          </div>
+          </kbd>
         </button>
 
-        {/* Mobile Compact Search Icon Button */}
+        {/* Mobile Compact Search Trigger */}
         <button
           type="button"
           id="global-search-mobile-trigger"
+          data-ui-v2=""
           onClick={() => setIsOpen(true)}
           aria-label="Open Global Search"
-          className="sm:hidden p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-cyan-400 transition-colors cursor-pointer"
+          className="lg:hidden af-shell-icon-btn cursor-pointer"
         >
-          <Search className="w-4 h-4" />
+          <Search className="w-[17px] h-[17px]" />
         </button>
       </div>
 
-      {/* 2. Global Search Command Palette Modal */}
-      {isOpen && (
-        <div
-          id="global-search-overlay"
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 md:pt-16 animate-in fade-in duration-150 pt-safe"
-          onClick={closeSearch}
-        >
+      {/* 2. Theme-Aware Command Palette Modal (Portaled to body above all shell chrome) */}
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-2xl bg-[#0b1120] border border-slate-700/80 rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[80vh] animate-in zoom-in-95 duration-150 ring-1 ring-white/10"
-            onClick={(e) => e.stopPropagation()}
+            id="global-search-overlay"
+            data-ui-v2=""
+            role="dialog"
+            aria-modal="true"
+            aria-label="Global Financial Search"
+            className="af-modal-overlay fixed inset-0 z-[70] flex items-start justify-center sm:p-4 sm:pt-16"
+            onClick={closeSearch}
           >
-            {/* Search Input Bar with Mobile Back + Clear Query + Prominent Close (✕) Button */}
-            <div className="flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-3.5 border-b border-slate-800 bg-[#0f172a]/95 relative">
-              {/* Mobile Back Button */}
-              <button
-                type="button"
-                id="btn-back-global-search-mobile"
-                onClick={closeSearch}
-                aria-label="Back to previous page"
-                className="sm:hidden p-1.5 -ml-1 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
-                title="Back"
+            <div
+              className="af-sheet-surface w-full h-[100dvh] sm:h-auto sm:max-h-[80vh] sm:max-w-2xl sm:rounded-2xl sm:border overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Input Bar */}
+              <div
+                className="flex items-center gap-2 px-3 sm:px-4 py-3 border-b pt-safe sm:pt-3"
+                style={{
+                  backgroundColor: 'var(--color-bg-elevated)',
+                  borderBottomColor: 'var(--color-border-default)',
+                }}
               >
-                <ArrowLeft className="w-5 h-5 text-cyan-400" />
-              </button>
+                <button
+                  type="button"
+                  id="btn-back-global-search-mobile"
+                  onClick={closeSearch}
+                  aria-label="Back to previous page"
+                  className="sm:hidden af-shell-icon-btn !bg-transparent !border-transparent cursor-pointer shrink-0"
+                  title="Back"
+                >
+                  <ArrowLeft
+                    className="w-5 h-5"
+                    style={{ color: 'var(--color-accent-primary)' }}
+                  />
+                </button>
 
-              <Search className="hidden sm:block w-5 h-5 text-cyan-400 flex-shrink-0" />
+                <Search
+                  className="hidden sm:block w-5 h-5 shrink-0"
+                  style={{ color: 'var(--color-accent-primary)' }}
+                />
 
-              <input
-                ref={inputRef}
-                type="text"
-                id="global-search-input"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={handleInputKeyDown}
-                placeholder="Search by name, bank, last 4 digits, stock symbol, broker..."
-                className="flex-1 bg-transparent text-slate-100 placeholder-slate-500 text-sm sm:text-base outline-none font-medium min-w-0"
-                autoComplete="off"
-                spellCheck="false"
-              />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  id="global-search-input"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={handleInputKeyDown}
+                  placeholder="Search banks, last 4 digits, funds, cards..."
+                  className="flex-1 bg-transparent text-base outline-none focus:outline-none focus-visible:outline-none font-medium min-w-0 min-h-[44px]"
+                  style={{ color: 'var(--color-text-primary)' }}
+                  autoComplete="off"
+                  spellCheck="false"
+                />
 
-              {/* Clear search text button (only visible when query is non-empty) */}
               {query && (
                 <button
                   type="button"
@@ -563,32 +675,34 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search text"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer flex items-center justify-center"
+                  className="af-shell-icon-btn !bg-transparent !border-transparent cursor-pointer shrink-0"
                   title="Clear text"
                 >
                   <X className="w-4 h-4" />
                 </button>
               )}
 
-              {/* Clear and Prominent Close (✕) Button */}
               <button
                 type="button"
                 id="btn-close-global-search"
                 onClick={closeSearch}
                 aria-label="Close search overlay"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 text-xs font-bold transition-all cursor-pointer select-none active:scale-95 shadow-sm min-h-[34px]"
+                className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[40px] text-xs font-semibold cursor-pointer shrink-0"
                 title="Close search (Esc)"
               >
-                <X className="w-4 h-4 text-slate-300" />
-                <span className="font-heading">Close</span>
-                <span className="hidden sm:inline-block text-[10px] font-mono px-1 py-0.2 rounded bg-slate-900 border border-slate-700 text-slate-400">
-                  ESC
-                </span>
+                <X className="w-4 h-4" />
+                <span className="font-heading hidden min-[380px]:inline">Close</span>
               </button>
             </div>
 
             {/* Category Filter Chips */}
-            <div className="flex items-center gap-1.5 px-3.5 py-2.5 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto no-scrollbar">
+            <div
+              className="flex items-center gap-1.5 px-3.5 py-2.5 border-b overflow-x-auto no-scrollbar"
+              style={{
+                backgroundColor: 'var(--color-bg-subtle)',
+                borderBottomColor: 'var(--color-border-subtle)',
+              }}
+            >
               {(
                 [
                   { key: 'all', label: 'All', count: categoryCounts.all },
@@ -596,7 +710,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
                   { key: 'investments', label: 'Investments', count: categoryCounts.investments },
                   { key: 'credit', label: 'Credit Cards', count: categoryCounts.credit },
                   { key: 'wallets_cash', label: 'Wallets & Cash', count: categoryCounts.wallets_cash },
-                  { key: 'khatabook', label: 'Dues Ledger', count: categoryCounts.khatabook },
+                  { key: 'khatabook', label: 'Dues', count: categoryCounts.khatabook },
                 ] as const
               ).map((tab) => {
                 const isActive = activeCategory === tab.key;
@@ -605,21 +719,25 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
                     key={tab.key}
                     type="button"
                     onClick={() => setActiveCategory(tab.key)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer',
+                    className="min-h-[34px] px-3 rounded-full text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer border font-heading shrink-0"
+                    style={
                       isActive
-                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                        : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 border border-slate-800'
-                    )}
+                        ? {
+                            backgroundColor: 'var(--color-accent-primary-soft)',
+                            borderColor: 'var(--color-border-highlight)',
+                            color: 'var(--color-accent-primary)',
+                          }
+                        : {
+                            backgroundColor: 'var(--color-bg-card)',
+                            borderColor: 'var(--color-border-subtle)',
+                            color: 'var(--color-text-secondary)',
+                          }
+                    }
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={cn(
-                        'text-[10px] px-1.5 py-0.2 rounded-full font-mono',
-                        isActive
-                          ? 'bg-cyan-400/20 text-cyan-200 font-bold'
-                          : 'bg-slate-800 text-slate-500'
-                      )}
+                      className="text-[10px] tabular-nums opacity-80"
+                      style={{ color: isActive ? 'var(--color-accent-primary)' : 'var(--color-text-muted)' }}
                     >
                       {tab.count}
                     </span>
@@ -628,154 +746,238 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) =
               })}
             </div>
 
-            {/* Results List */}
+            {/* Grouped Results */}
             <div
               ref={resultsContainerRef}
-              className="flex-1 overflow-y-auto p-2 sm:p-3 space-y-1.5 divide-y divide-slate-800/40 max-h-[50vh] sm:max-h-[55vh]"
+              className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4"
             >
-              {filteredResults.length > 0 ? (
-                filteredResults.map((item, idx) => {
-                  const isSelected = idx === selectedIndex;
-                  const Icon = item.icon;
-
-                  return (
-                    <div
-                      key={item.id}
-                      data-search-index={idx}
-                      onClick={() => handleSelectItem(item)}
-                      onMouseEnter={() => setSelectedIndex(idx)}
-                      className={cn(
-                        'group flex items-center justify-between gap-3 p-2.5 sm:p-3 rounded-xl transition-all cursor-pointer select-none',
-                        isSelected
-                          ? 'bg-gradient-to-r from-cyan-950/60 via-slate-900 to-slate-900 border border-cyan-500/40 shadow-md'
-                          : 'hover:bg-slate-900/70 border border-transparent'
-                      )}
+              {groupedResults.length > 0 ? (
+                groupedResults.map((group) => (
+                  <div key={group.key} className="space-y-1.5">
+                    <h4
+                      className="text-[10px] font-bold uppercase tracking-wider px-1 font-heading"
+                      style={{ color: 'var(--color-text-muted)' }}
                     >
-                      {/* Left: Icon & Details */}
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div
-                          className={cn(
-                            'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center border flex-shrink-0 transition-transform',
-                            item.accentColor,
-                            isSelected && 'scale-105 shadow-sm'
-                          )}
-                        >
-                          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
+                      {group.label}
+                    </h4>
+                    <div
+                      className="rounded-2xl border overflow-hidden divide-y"
+                      style={{
+                        backgroundColor: 'var(--color-bg-card)',
+                        borderColor: 'var(--color-border-card)',
+                      }}
+                    >
+                      {group.items.map(({ item, flatIndex }, idxInGroup) => {
+                        const isSelected = flatIndex === selectedIndex;
+                        const Icon = item.icon;
+                        const amountColor =
+                          item.amountType === 'liability'
+                            ? 'var(--color-negative)'
+                            : item.amountType === 'asset'
+                            ? 'var(--color-positive)'
+                            : 'var(--color-text-primary)';
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs sm:text-sm font-bold text-slate-100 font-heading truncate">
-                              {item.title}
-                            </span>
-                            {item.badge && (
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded border bg-slate-800/80 text-slate-300 border-slate-700 font-mono uppercase">
-                                {item.badge}
+                        return (
+                          <div
+                            key={item.id}
+                            data-search-index={flatIndex}
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleSelectItem(item)}
+                            onMouseEnter={() => setSelectedIndex(flatIndex)}
+                            className="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors cursor-pointer select-none min-h-[60px]"
+                            style={{
+                              backgroundColor: isSelected
+                                ? 'var(--color-accent-primary-soft)'
+                                : 'transparent',
+                              borderTopColor:
+                                idxInGroup > 0 ? 'var(--color-divider)' : undefined,
+                            }}
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <span
+                                className="w-10 h-10 rounded-xl flex items-center justify-center border shrink-0"
+                                style={getToneBoxStyle(item.tone)}
+                              >
+                                <Icon className="w-[18px] h-[18px]" />
                               </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                      </div>
 
-                      {/* Right: Amount & Navigate Arrow */}
-                      <div className="flex items-center gap-2.5 flex-shrink-0 text-right">
-                        {item.amount !== undefined && (
-                          <div className="flex flex-col items-end">
-                            <span
-                              className={cn(
-                                'text-xs sm:text-sm font-extrabold font-mono',
-                                item.amountType === 'liability'
-                                  ? 'text-rose-400'
-                                  : item.amountType === 'asset'
-                                  ? 'text-emerald-400'
-                                  : 'text-slate-200'
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className="text-sm font-semibold font-heading truncate"
+                                    style={{ color: 'var(--color-text-primary)' }}
+                                  >
+                                    {item.title}
+                                  </span>
+                                  {item.badge && (
+                                    <span
+                                      className="hidden min-[420px]:inline-block text-[9px] font-bold px-1.5 py-0.5 rounded border font-mono uppercase shrink-0"
+                                      style={{
+                                        backgroundColor: 'var(--color-bg-subtle)',
+                                        borderColor: 'var(--color-border-subtle)',
+                                        color: 'var(--color-text-secondary)',
+                                      }}
+                                    >
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className="text-[11px] truncate mt-0.5"
+                                  style={{ color: 'var(--color-text-muted)' }}
+                                >
+                                  {item.subtitle}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0 text-right">
+                              {item.amount !== undefined && (
+                                <div className="flex flex-col items-end">
+                                  <span
+                                    className="text-xs sm:text-sm font-bold tabular-nums font-heading"
+                                    style={{ color: amountColor }}
+                                  >
+                                    {formatRupee(item.amount, { maskIfPrivate: privacyMode })}
+                                  </span>
+                                  {item.amountLabel && (
+                                    <span
+                                      className="text-[10px] font-medium"
+                                      style={{ color: 'var(--color-text-dim)' }}
+                                    >
+                                      {item.amountLabel}
+                                    </span>
+                                  )}
+                                </div>
                               )}
-                            >
-                              {formatRupee(item.amount)}
-                            </span>
-                            {item.amountLabel && (
-                              <span className="text-[10px] text-slate-500 font-medium">
-                                {item.amountLabel}
-                              </span>
-                            )}
+                              <ChevronRight
+                                className="w-4 h-4 shrink-0"
+                                style={{
+                                  color: isSelected
+                                    ? 'var(--color-accent-primary)'
+                                    : 'var(--color-text-dim)',
+                                }}
+                              />
+                            </div>
                           </div>
-                        )}
-
-                        <div
-                          className={cn(
-                            'w-6 h-6 rounded-lg flex items-center justify-center transition-colors',
-                            isSelected
-                              ? 'bg-cyan-500 text-slate-950 font-bold'
-                              : 'text-slate-600 group-hover:text-slate-300'
-                          )}
-                        >
-                          <ChevronRight className="w-4 h-4" />
-                        </div>
-                      </div>
+                        );
+                      })}
                     </div>
-                  );
-                })
-              ) : (
-                /* Empty State when no matches */
-                <div className="py-12 text-center space-y-2">
-                  <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-500">
-                    <Search className="w-6 h-6" />
                   </div>
-                  <h3 className="text-sm font-bold text-slate-300 font-heading">
-                    No results found for &ldquo;{query}&rdquo;
+                ))
+              ) : (
+                <div className="py-12 px-4 text-center space-y-2.5">
+                  <div
+                    className="w-12 h-12 mx-auto rounded-2xl border flex items-center justify-center"
+                    style={{
+                      backgroundColor: 'var(--color-bg-subtle)',
+                      borderColor: 'var(--color-border-default)',
+                      color: 'var(--color-text-muted)',
+                    }}
+                  >
+                    <Search className="w-5 h-5" />
+                  </div>
+                  <h3
+                    className="text-sm font-bold font-heading"
+                    style={{ color: 'var(--color-text-primary)' }}
+                  >
+                    {query
+                      ? `No results found for “${query}”`
+                      : 'Nothing in this category yet'}
                   </h3>
-                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                    Try searching with a bank name, account number last 4 digits, stock symbol, or
-                    switch category filter to &ldquo;All&rdquo;.
+                  <p
+                    className="text-xs max-w-sm mx-auto leading-relaxed"
+                    style={{ color: 'var(--color-text-muted)' }}
+                  >
+                    Try searching with a bank name, last 4 digits, stock symbol, or switch the
+                    filter back to All.
                   </p>
                   {activeCategory !== 'all' && (
                     <button
                       type="button"
                       onClick={() => setActiveCategory('all')}
-                      className="mt-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
+                      className="af-btn-secondary mt-1 px-3.5 min-h-[40px] text-xs font-semibold cursor-pointer"
                     >
-                      Reset category filter
+                      Show All Records
                     </button>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Modal Footer / Keyboard Shortcuts & Quick Navigation */}
-            <div className="px-4 py-2.5 border-t border-slate-800/80 bg-[#080d1a] flex items-center justify-between text-[11px] text-slate-400">
+            {/* Footer */}
+            <div
+              className="px-4 py-2.5 border-t flex items-center justify-between text-[11px] pb-safe sm:pb-2.5"
+              style={{
+                backgroundColor: 'var(--color-bg-elevated)',
+                borderTopColor: 'var(--color-border-default)',
+                color: 'var(--color-text-muted)',
+              }}
+            >
               <div className="hidden sm:flex items-center gap-3 select-none">
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-850 border border-slate-700 text-[10px] font-mono text-slate-300">
-                    ↑
-                  </kbd>
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-850 border border-slate-700 text-[10px] font-mono text-slate-300">
-                    ↓
+                  <kbd
+                    className="px-1.5 py-0.5 rounded border text-[10px] font-mono"
+                    style={{
+                      backgroundColor: 'var(--color-bg-subtle)',
+                      borderColor: 'var(--color-border-default)',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
+                    ↑ ↓
                   </kbd>
                   <span>Navigate</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-850 border border-slate-700 text-[10px] font-mono text-slate-300">
+                  <kbd
+                    className="px-1.5 py-0.5 rounded border text-[10px] font-mono"
+                    style={{
+                      backgroundColor: 'var(--color-bg-subtle)',
+                      borderColor: 'var(--color-border-default)',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
                     ↵
                   </kbd>
-                  <span>Select</span>
+                  <span>Open</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-slate-850 border border-slate-700 text-[10px] font-mono text-slate-300">
+                  <kbd
+                    className="px-1.5 py-0.5 rounded border text-[10px] font-mono"
+                    style={{
+                      backgroundColor: 'var(--color-bg-subtle)',
+                      borderColor: 'var(--color-border-default)',
+                      color: 'var(--color-text-secondary)',
+                    }}
+                  >
                     esc
                   </kbd>
                   <span>Close</span>
                 </span>
               </div>
 
-              <div className="text-right text-[11px] text-slate-500 w-full sm:w-auto font-mono">
-                {filteredResults.length} {filteredResults.length === 1 ? 'record' : 'records'} indexed
+              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto font-mono text-[11px] tabular-nums">
+                {privacyMode && (
+                  <span
+                    className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded-full border"
+                    style={{
+                      backgroundColor: 'var(--color-accent-primary-soft)',
+                      borderColor: 'var(--color-border-highlight)',
+                      color: 'var(--color-accent-primary)',
+                    }}
+                  >
+                    Privacy On
+                  </span>
+                )}
+                <span>
+                  {filteredResults.length} {filteredResults.length === 1 ? 'record' : 'records'}
+                </span>
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

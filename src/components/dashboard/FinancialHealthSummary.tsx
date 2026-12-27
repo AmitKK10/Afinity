@@ -37,7 +37,6 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
     investments,
   } = useFinancialData();
 
-  // Active liquid cash across all bank accounts, cash, and digital wallets
   const availableCash = useMemo(() => {
     if (liquidAssets !== undefined && liquidAssets > 0) return liquidAssets;
     const bankTotal = (bankAccounts || [])
@@ -52,7 +51,6 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
     return bankTotal + cashTotal + walletTotal;
   }, [liquidAssets, bankAccounts, cashHoldings, wallets]);
 
-  // Overall Investment Valuation & Profit/Loss
   const activeHoldings = useMemo(
     () => (investments || []).filter((i) => i.status !== 'archived'),
     [investments]
@@ -71,106 +69,76 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
     {
       id: 'net_worth',
       label: 'Net Worth',
-      value: netWorth,
       formatted: formatRupee(netWorth),
-      subtext: 'Assets minus Liabilities',
-      badge: 'Total Equity',
-      badgeColor: 'text-cyan-400 bg-cyan-950/60 border-cyan-800/60',
+      subtext: 'Assets minus liabilities',
+      tag: 'Equity',
       icon: Activity,
-      iconBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-      accentColor: 'from-cyan-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: 'border-cyan-500/30 hover:border-cyan-500/60',
+      tone: 'var(--color-text-primary)',
       onClick: () => navigate('/accounts'),
     },
     {
       id: 'total_assets',
       label: 'Total Assets',
-      value: totalAssets,
       formatted: formatRupee(totalAssets),
-      subtext: 'Cash, Banks, Equities & Dues',
-      badge: 'Gross Capital',
-      badgeColor: 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
+      subtext: 'Cash, banks, holdings & dues',
+      tag: 'Assets',
       icon: Layers,
-      iconBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-      accentColor: 'from-emerald-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: 'border-emerald-500/30 hover:border-emerald-500/60',
+      tone: 'var(--color-positive)',
       onClick: () => navigate('/accounts'),
     },
     {
       id: 'total_liabilities',
       label: 'Total Liabilities',
-      value: totalLiabilities,
       formatted: formatRupee(totalLiabilities),
-      subtext: totalLiabilities > 0 ? 'Cards & Payables Due' : 'Zero Active Debt',
-      badge: totalLiabilities > 0 ? 'Exposure' : 'Debt Free',
-      badgeColor: totalLiabilities > 0 ? 'text-rose-400 bg-rose-950/60 border-rose-800/60' : 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60',
+      subtext: totalLiabilities > 0 ? 'Cards & payables due' : 'Zero active debt',
+      tag: totalLiabilities > 0 ? 'Dues' : 'Clear',
       icon: CreditCard,
-      iconBg: totalLiabilities > 0 ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-      accentColor: totalLiabilities > 0 ? 'from-rose-500/10 via-slate-900/60 to-slate-900/40' : 'from-emerald-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: totalLiabilities > 0 ? 'border-rose-500/30 hover:border-rose-500/60' : 'border-emerald-500/30 hover:border-emerald-500/60',
+      tone: totalLiabilities > 0 ? 'var(--color-negative)' : 'var(--color-positive)',
       onClick: () => navigate('/credit'),
     },
     {
       id: 'available_cash',
       label: 'Available Cash',
-      value: availableCash,
       formatted: formatRupee(availableCash),
-      subtext: 'Banks, Cash & Wallets',
-      badge: 'Liquid Reserve',
-      badgeColor: 'text-blue-400 bg-blue-950/60 border-blue-800/60',
+      subtext: 'Banks, cash & wallets',
+      tag: 'Liquid',
       icon: Wallet,
-      iconBg: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-      accentColor: 'from-blue-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: 'border-blue-500/30 hover:border-blue-500/60',
+      tone: 'var(--color-text-primary)',
       onClick: () => navigate('/banks'),
     },
     {
       id: 'investment_value',
       label: 'Investment Value',
-      value: investmentTotal,
       formatted: formatRupee(investmentTotal),
-      subtext: `${activeHoldings.length} Active Holdings`,
-      badge: 'Market Value',
-      badgeColor: 'text-violet-400 bg-violet-950/60 border-violet-800/60',
+      subtext: `${activeHoldings.length} active holding${activeHoldings.length === 1 ? '' : 's'}`,
+      tag: 'Portfolio',
       icon: Coins,
-      iconBg: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
-      accentColor: 'from-violet-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: 'border-violet-500/30 hover:border-violet-500/60',
+      tone: 'var(--color-text-primary)',
       onClick: () => navigate('/investments'),
     },
     {
       id: 'overall_pnl',
       label: 'Overall P/L',
-      value: totalPnl,
       formatted: `${isPnlPositive ? '+' : ''}${formatRupee(totalPnl)}`,
-      subtext: `${isPnlPositive ? '+' : ''}${formatPercentage(totalRetPct)} All-time Gain`,
-      badge: isPnlPositive ? 'Net Gain' : 'Drawdown',
-      badgeColor: isPnlPositive ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800/60' : 'text-rose-400 bg-rose-950/60 border-rose-800/60',
+      subtext: `${isPnlPositive ? '+' : ''}${formatPercentage(totalRetPct)} all-time`,
+      tag: isPnlPositive ? 'Gain' : 'Drawdown',
       icon: isPnlPositive ? TrendingUp : TrendingDown,
-      iconBg: isPnlPositive ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-      accentColor: isPnlPositive ? 'from-emerald-500/10 via-slate-900/60 to-slate-900/40' : 'from-rose-500/10 via-slate-900/60 to-slate-900/40',
-      borderColor: isPnlPositive ? 'border-emerald-500/30 hover:border-emerald-500/60' : 'border-rose-500/30 hover:border-rose-500/60',
+      tone: isPnlPositive ? 'var(--color-positive)' : 'var(--color-negative)',
       onClick: () => navigate('/investments'),
     },
   ];
 
   return (
-    <div id="financial-health-summary-section" className={cn('space-y-3', className)}>
+    <div id="financial-health-summary-section" data-ui-v2="" className={cn('space-y-4', className)}>
       <SectionHeader
         id="financial-health-summary-header"
         title="Financial Health Summary"
-        subtitle="Live net position, gross capital, liabilities & liquid reserves"
-        badge={
-          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-800/60 text-[10px] font-mono font-bold text-cyan-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-            Live
-          </span>
-        }
-        actionText="Full Health Diagnostics →"
+        subtitle="Net position, gross capital, liabilities & liquid reserves"
+        actionText="Full Diagnostics →"
         onActionClick={() => navigate('/health')}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {metrics.map((m) => {
           const Icon = m.icon;
           return (
@@ -180,37 +148,35 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
                 onCardClick?.(m.id);
                 m.onClick();
               }}
-              className={cn(
-                'group relative p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b border transition-all duration-200 cursor-pointer overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md hover:-translate-y-0.5',
-                m.accentColor,
-                m.borderColor
-              )}
+              className="group relative p-4 sm:p-5 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-card-hover)] transition-all cursor-pointer flex flex-col justify-between shadow-xs"
             >
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className={cn('p-1.5 rounded-xl border flex items-center justify-center shrink-0', m.iconBg)}>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary)] shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-bold text-slate-300 group-hover:text-white transition-colors font-heading truncate">
+                  <span className="text-xs font-semibold text-[var(--color-text-secondary)] truncate">
                     {m.label}
                   </span>
                 </div>
-                <span className={cn('text-[10px] px-2 py-0.5 rounded-md font-medium border font-mono shrink-0', m.badgeColor)}>
-                  {m.badge}
-                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-text-dim)]">
+                    {m.tag}
+                  </span>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] opacity-0 group-hover:opacity-100 group-hover:text-[var(--color-accent-primary)] transition-all" />
+                </div>
               </div>
 
               <div>
-                <div className="text-lg sm:text-xl font-bold font-mono tracking-tight text-white group-hover:text-cyan-300 transition-colors">
+                <div
+                  className="font-heading text-xl sm:text-2xl font-semibold tracking-tight af-tabular-num"
+                  style={{ color: m.tone }}
+                >
                   {m.formatted}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[var(--color-text-muted)] truncate mt-1">
                   {m.subtext}
                 </div>
-              </div>
-
-              <div className="absolute top-2.5 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                <ArrowUpRight className="w-3.5 h-3.5 text-cyan-400" />
               </div>
             </div>
           );

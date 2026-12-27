@@ -9,10 +9,11 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { Sparkles, Activity } from 'lucide-react';
+import { Activity } from 'lucide-react';
 import { FinancialSnapshot } from '../../types';
 import { formatRupee, formatPercentage } from '../../utils/formatters';
 import { generate30DayNetWorthTrajectory } from '../../utils/trajectoryUtils';
+import { useChartTheme } from '../ui/ChartTheme';
 import { FinancialCard } from '../ui/FinancialCard';
 import { cn } from '../../utils/cn';
 
@@ -29,49 +30,40 @@ const NetWorthTrendTooltip: React.FC<any> = ({ active, payload }) => {
     const data = payload[0].payload;
     return (
       <div
-        className="rounded-2xl p-3 border shadow-xl text-xs min-w-[170px]"
+        className="rounded-2xl p-3 border shadow-lg text-xs min-w-[175px]"
         style={{
           backgroundColor: 'var(--chart-tooltip-bg)',
           borderColor: 'var(--chart-tooltip-border)',
           color: 'var(--chart-tooltip-text)',
         }}
       >
-        <p className="font-bold mb-1.5 font-heading pb-1 border-b border-[var(--color-border-subtle)]" style={{ color: 'var(--chart-tooltip-text)' }}>
+        <p className="font-heading font-semibold mb-1.5 pb-1.5 border-b border-[var(--color-divider)] text-[var(--chart-tooltip-text)]">
           {data.fullName}
         </p>
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-cyan-600 dark:text-cyan-300 font-semibold">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-cyan-500 dark:bg-cyan-400" />
-              Net Worth:
-            </span>
-            <span className="tabular-nums font-bold">
-              {formatRupee(data.netWorth)}
-            </span>
+        <div className="space-y-1 af-tabular-num">
+          <div className="flex items-center justify-between gap-3 font-semibold text-[var(--color-accent-primary)]">
+            <span>Net Worth</span>
+            <span>{formatRupee(data.netWorth)}</span>
           </div>
           {data.delta !== undefined && (
-            <div className="flex items-center justify-between text-[11px] font-mono">
-              <span className="text-slate-400">30D Shift:</span>
-              <span className={data.delta >= 0 ? 'text-emerald-500 font-semibold' : 'text-rose-500 font-semibold'}>
-                {data.delta >= 0 ? '+' : ''}{formatRupee(data.delta)} ({formatPercentage(data.deltaPct, true)})
+            <div className="flex items-center justify-between gap-3 text-[11px]">
+              <span className="text-[var(--color-text-muted)]">30D Shift</span>
+              <span
+                className="font-semibold"
+                style={{ color: data.delta >= 0 ? 'var(--color-positive)' : 'var(--color-negative)' }}
+              >
+                {data.delta >= 0 ? '+' : ''}
+                {formatRupee(data.delta)} ({formatPercentage(data.deltaPct, true)})
               </span>
             </div>
           )}
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-medium">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              Assets:
-            </span>
-            <span className="tabular-nums">{formatRupee(data.assets)}</span>
+          <div className="flex items-center justify-between gap-3 text-[var(--color-positive)] font-medium">
+            <span>Assets</span>
+            <span>{formatRupee(data.assets)}</span>
           </div>
-          <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 font-medium">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-rose-500 dark:bg-rose-400" />
-              Liabilities:
-            </span>
-            <span className="tabular-nums">
-              {formatRupee(data.liabilities)}
-            </span>
+          <div className="flex items-center justify-between gap-3 text-[var(--color-negative)] font-medium">
+            <span>Liabilities</span>
+            <span>{formatRupee(data.liabilities)}</span>
           </div>
         </div>
       </div>
@@ -88,14 +80,16 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
   className,
 }) => {
   const [viewMode, setViewMode] = useState<'30d' | 'all'>('30d');
+  const chartTheme = useChartTheme();
 
-  // 30-day daily trajectory dataset
+  // Zero fabricated fallback — default to 0 when no snapshot exists
   const trajectory30D = useMemo(() => {
-    const nw = currentNetWorth ?? (snapshots.length > 0 ? (snapshots[snapshots.length - 1].totalNetWorth ?? 482875) : 482875);
+    const nw =
+      currentNetWorth ??
+      (snapshots.length > 0 ? snapshots[snapshots.length - 1].totalNetWorth ?? 0 : 0);
     return generate30DayNetWorthTrajectory(snapshots, nw, totalAssets, totalLiabilities);
   }, [snapshots, currentNetWorth, totalAssets, totalLiabilities]);
 
-  // All-time monthly snapshots dataset
   const allTimeData = useMemo(() => {
     return snapshots.map((s) => ({
       name: s.dateString ? s.dateString.split(' ')[0] : s.date?.slice(5) || 'Snap',
@@ -110,7 +104,7 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
     if (viewMode === '30d') {
       return trajectory30D.points.map((p) => ({
         name: p.displayDate,
-        fullName: `${p.displayDate}, 2026`,
+        fullName: p.displayDate,
         netWorth: p.netWorth,
         assets: p.assets,
         liabilities: p.liabilities,
@@ -123,29 +117,30 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      data-ui-v2=""
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
+      transition={{ duration: 0.35 }}
       className={className}
     >
       <FinancialCard
         title="Net Worth Growth Trajectory"
         subtitle={
           viewMode === '30d'
-            ? '30-day continuous net worth trajectory based on real-time movements'
-            : 'All-time historical progression and growth across recording milestones'
+            ? '30-day continuous trajectory based on recorded movements'
+            : 'Historical progression across saved snapshots'
         }
-        icon={<Activity className="w-5 h-5 text-cyan-500" />}
+        icon={<Activity className="w-5 h-5 text-[var(--color-accent-primary)]" />}
         action={
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900/90 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-heading">
+          <div className="inline-flex items-center p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[11px]">
             <button
               type="button"
               onClick={() => setViewMode('30d')}
               className={cn(
-                'px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer',
+                'px-3 py-1.5 rounded-full font-semibold transition-colors cursor-pointer',
                 viewMode === '30d'
-                  ? 'bg-cyan-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
               )}
             >
               30D Trajectory
@@ -154,10 +149,10 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
               type="button"
               onClick={() => setViewMode('all')}
               className={cn(
-                'px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer',
+                'px-3 py-1.5 rounded-full font-semibold transition-colors cursor-pointer',
                 viewMode === 'all'
-                  ? 'bg-cyan-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
               )}
             >
               All Snapshots
@@ -170,55 +165,46 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="netWorthGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor={chartTheme.series[0]} stopOpacity={0.32} />
+                  <stop offset="95%" stopColor={chartTheme.series[0]} stopOpacity={0.0} />
                 </linearGradient>
                 <linearGradient id="assetsGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                  <stop offset="5%" stopColor={chartTheme.positive} stopOpacity={0.18} />
+                  <stop offset="95%" stopColor={chartTheme.positive} stopOpacity={0.0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} vertical={false} />
               <XAxis
                 dataKey="name"
-                stroke="var(--chart-axis)"
+                stroke={chartTheme.axis}
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                stroke="var(--chart-axis)"
+                stroke={chartTheme.axis}
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(value) => formatRupee(value, { compact: true })}
               />
-
               <Tooltip content={<NetWorthTrendTooltip />} />
-
               <Area
                 type="monotone"
                 dataKey="assets"
-                stroke="#10b981"
+                stroke={chartTheme.positive}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 fillOpacity={1}
                 fill="url(#assetsGrad)"
-                isAnimationActive={true}
-                animationDuration={900}
-                animationEasing="ease-out"
               />
-
               <Area
                 type="monotone"
                 dataKey="netWorth"
-                stroke="#06b6d4"
-                strokeWidth={3}
+                stroke={chartTheme.series[0]}
+                strokeWidth={2.5}
                 fillOpacity={1}
                 fill="url(#netWorthGrad)"
-                isAnimationActive={true}
-                animationDuration={1100}
-                animationEasing="ease-out"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -227,4 +213,3 @@ export const NetWorthTrendChart: React.FC<NetWorthTrendChartProps> = ({
     </motion.div>
   );
 };
-

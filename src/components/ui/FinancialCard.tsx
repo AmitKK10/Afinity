@@ -50,7 +50,7 @@ const VARIANT_CLASSES: Record<FinancialCardVariant, string> = {
   progress: 'af-card',
   transaction:
     'af-card hover:bg-[var(--color-bg-hover)] hover:border-[var(--color-border-strong)] transition-colors',
-  status: 'af-card-elevated border-l-[3px] border-l-[var(--color-accent-primary)]',
+  status: 'af-card-elevated border border-[var(--color-border-highlight)]',
 };
 
 const GLOW_SHADOWS: Record<string, string | undefined> = {
@@ -381,9 +381,9 @@ export const StatusCard: React.FC<StatusCardProps> = ({
   return (
     <div
       data-ui-v2=""
-      style={{ borderLeftColor: styles.border }}
+      style={{ borderColor: styles.border }}
       className={cn(
-        'af-card-elevated border-l-[3px] p-4 flex items-start gap-3 justify-between',
+        'af-card-elevated border p-4 flex items-start gap-3 justify-between',
         className
       )}
     >

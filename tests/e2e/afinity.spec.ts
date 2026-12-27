@@ -125,11 +125,11 @@ test.describe('Afinity Browser QA & E2E Regression', () => {
     expect(page.url()).not.toContain('action=quick_update');
   });
 
-  test('shows no horizontal overflow across all 9 target viewports on key routes', async ({ page }) => {
-    const checkRoutes = ['/#/', '/#/accounts', '/#/cashflow', '/#/analytics', '/#/investments', '/#/credit'];
-
-    for (const vp of RESPONSIVE_VIEWPORTS) {
+  for (const vp of RESPONSIVE_VIEWPORTS) {
+    test(`shows no horizontal overflow at ${vp.width}x${vp.height} (${vp.label}) on key routes`, async ({ page }) => {
+      const checkRoutes = ['/#/', '/#/accounts', '/#/cashflow', '/#/analytics', '/#/investments', '/#/credit'];
       await page.setViewportSize({ width: vp.width, height: vp.height });
+
       for (const route of checkRoutes) {
         await page.goto(route);
         await waitForAppReady(page);
@@ -142,8 +142,8 @@ test.describe('Afinity Browser QA & E2E Regression', () => {
           `Horizontal overflow on ${route} at ${vp.width}x${vp.height} (${vp.label})`
         ).toBeLessThanOrEqual(overflow.innerWidth + 1);
       }
-    }
-  });
+    });
+  }
 
   test('registers service worker and serves cached shell offline', async ({ page, context }) => {
     await page.goto('/#/');
@@ -256,5 +256,72 @@ test.describe('Afinity Browser QA & E2E Regression', () => {
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'titanium_dark');
     }
   });
-});
 
+  test('UI Redesign 02: verifies app shell chrome, nav customization, More menu, Global Search, and Quick Update', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/#/');
+    await waitForAppReady(page);
+    await page.evaluate(() => {
+      localStorage.setItem('afinity_onboarding_completed', 'true');
+    });
+    await page.reload();
+    await waitForAppReady(page);
+
+    // Dismiss splash screen if still visible
+    await page.waitForTimeout(2600);
+
+    // Check top header & floating bottom nav
+    await expect(page.locator('#afinity-top-header')).toBeVisible();
+    await expect(page.locator('#afinity-bottom-nav')).toBeVisible();
+    await expect(page.locator('#top-header-privacy-btn')).toBeVisible();
+
+    // Test Privacy Mode toggle from header
+    await page.locator('#top-header-privacy-btn').click();
+    await expect(page.locator('html')).toHaveClass(/af-privacy/);
+    await page.locator('#top-header-privacy-btn').click();
+    await expect(page.locator('html')).not.toHaveClass(/af-privacy/);
+
+    // Open & close More Menu
+    await page.locator('#top-header-menu-btn').click();
+    await expect(page.locator('#secondary-menu-cashflow')).toBeVisible();
+    await expect(page.locator('#secondary-menu-settings')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+
+    // Open & close Global Search
+    await page.locator('#global-search-mobile-trigger').click();
+    await expect(page.locator('#global-search-overlay')).toBeVisible();
+    await page.locator('#btn-close-global-search').click();
+    await expect(page.locator('#global-search-overlay')).toBeHidden();
+
+    // Open & close Quick Update Action Center
+    await page.locator('#bottom-nav-quick-update-btn').click();
+    await expect(page.getByText('Quick Action Center')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(250);
+
+    // Verify zero horizontal overflow across small mobile widths
+    for (const w of [320, 360, 375, 390, 412, 430]) {
+      await page.setViewportSize({ width: w, height: 844 });
+      await page.waitForTimeout(120);
+      const dims = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(dims.scrollWidth, `Header/nav overflow at ${w}px`).toBeLessThanOrEqual(dims.innerWidth + 1);
+    }
+
+    // Verify Desktop sidebar & collapsible rail
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(200);
+    await expect(page.locator('#afinity-desktop-sidebar')).toBeVisible();
+    await page.locator('#sidebar-collapse-toggle').click();
+    await page.waitForTimeout(200);
+    await page.locator('#sidebar-collapse-toggle').click();
+
+    expect(errors).toEqual([]);
+  });
+});

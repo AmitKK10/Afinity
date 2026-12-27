@@ -29,6 +29,7 @@ export interface InitialTransferValues {
   financialCalendarEventId?: string;
   scheduledEventId?: string;
   occurrenceDate?: string;
+  balanceImpactMode?: 'TRACKING_ONLY' | 'LINKED_ACCOUNTING';
 }
 
 interface TransferMoneyModalProps {
@@ -60,6 +61,7 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
     cashHoldings,
     wallets,
     executeCashflowTransfer,
+    settings,
   } = useFinancialData();
 
   // Active accounts only (Credit Cards are strictly excluded per financial rules)
@@ -238,6 +240,10 @@ export const TransferMoneyModal: React.FC<TransferMoneyModalProps> = ({
         financialCalendarEventId: initialValues?.financialCalendarEventId,
         scheduledEventId: initialValues?.scheduledEventId,
         occurrenceDate: initialValues?.occurrenceDate,
+        balanceImpactMode:
+          initialValues?.balanceImpactMode ??
+          settings?.defaultCashflowRecordingMode ??
+          'TRACKING_ONLY',
       });
 
       onSuccess?.(`✓ Transferred ${formatRupee(numAmount)} from ${sourceAccount.name} to ${destAccount.name}`);

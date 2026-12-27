@@ -8,13 +8,10 @@ import {
   BookOpen,
   CreditCard as CreditCardIcon,
   ReceiptText,
-  ArrowUpRight,
-  ArrowDownRight,
   ChevronRight,
 } from 'lucide-react';
 import { FinancialCard } from '../ui/FinancialCard';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
-import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
 
 const gridContainerVariants = {
@@ -22,19 +19,19 @@ const gridContainerVariants = {
   visible: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.05,
-      delayChildren: 0.04,
+      staggerChildren: 0.04,
+      delayChildren: 0.02,
     },
   },
 };
 
 const cardItemVariants: any = {
-  hidden: { opacity: 0, y: 16 },
+  hidden: { opacity: 0, y: 12 },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.45,
+      duration: 0.35,
       ease: [0.22, 1, 0.36, 1],
     },
   },
@@ -67,95 +64,73 @@ export const AssetLiabilityGrid: React.FC<AssetLiabilityGridProps> = ({
     {
       id: 'investments',
       label: 'Investments',
-      sublabel: 'Stocks • MFs • Gold',
+      sublabel: 'Market holdings & funds',
       amount: investmentTotal,
       icon: TrendingUp,
-      iconColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-      badge: 'Portfolio',
-      badgeVariant: 'emerald' as const,
-      changeText: '+4.8% MTD',
+      tag: 'Portfolio',
     },
     {
       id: 'banks',
-      label: 'Banks & FDs',
-      sublabel: '3 Accounts + 1 FD',
+      label: 'Banks & Deposits',
+      sublabel: 'Deposits & liquid reserves',
       amount: bankTotal,
       icon: Building2,
-      iconColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-      badge: 'Liquid',
-      badgeVariant: 'blue' as const,
+      tag: 'Liquid',
     },
     {
       id: 'cash',
       label: 'Cash in Hand',
-      sublabel: 'Locker & Pocket notes',
+      sublabel: 'Physical currency holdings',
       amount: cashTotal,
       icon: Banknote,
-      iconColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-      badge: 'Physical',
-      badgeVariant: 'gold' as const,
+      tag: 'Cash',
     },
     {
       id: 'wallets',
       label: 'Digital Wallets',
-      sublabel: 'Amazon Pay & Paytm',
+      sublabel: 'UPI & prepaid balances',
       amount: walletTotal,
       icon: Smartphone,
-      iconColor: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
-      badge: 'UPI/Wallet',
-      badgeVariant: 'cyan' as const,
+      tag: 'Wallet',
     },
     {
       id: 'receivables',
-      label: 'Receivables (Khatabook)',
-      sublabel: 'Money owed to you',
+      label: 'Receivables',
+      sublabel: 'Open dues owed to you',
       amount: receivablesTotal,
       icon: BookOpen,
-      iconColor: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-      badge: '2 People',
-      badgeVariant: 'slate' as const,
+      tag: 'Ledger',
     },
   ];
 
   const liabilityItems = [
     {
       id: 'credit_cards',
-      label: 'Credit Cards Outstanding',
-      sublabel: '4 Active Cards',
+      label: 'Credit Cards',
+      sublabel: 'Outstanding statement balances',
       amount: creditCardTotal,
       icon: CreditCardIcon,
-      iconColor: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-      badge: '11.8% Avg Util',
-      badgeVariant: 'coral' as const,
-      isLiability: true,
+      tag: 'Cards',
     },
     {
       id: 'payables',
-      label: 'Payables (Bills & Dues)',
-      sublabel: 'Society Maintenance',
+      label: 'Payables & Dues',
+      sublabel: 'Pending bills & obligations',
       amount: payablesTotal,
       icon: ReceiptText,
-      iconColor: 'bg-slate-800 text-slate-300 border-slate-700',
-      badge: 'Due Aug 28',
-      badgeVariant: 'slate' as const,
-      isLiability: true,
+      tag: 'Dues',
     },
   ];
 
   return (
-    <div className={cn('space-y-4', className)}>
+    <div data-ui-v2="" className={cn('space-y-6', className)}>
       {/* Assets Section */}
       <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <div className="flex items-center gap-2">
-            <div className="p-1 rounded-md bg-emerald-500/15 text-emerald-400">
-              <ArrowUpRight className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 font-heading">
-              Assets Breakdown
-            </h3>
-          </div>
-          <span className="text-xs font-semibold text-emerald-400 tabular-nums">
+        <div className="flex items-center justify-between mb-3 px-0.5 border-b border-[var(--color-divider)] pb-2">
+          <h3 className="af-editorial-eyebrow text-[var(--color-text-secondary)]">
+            Assets Breakdown
+          </h3>
+          <span className="text-[11px] font-medium text-[var(--color-positive)] af-tabular-num">
             {assetItems.length} categories
           </span>
         </div>
@@ -176,30 +151,32 @@ export const AssetLiabilityGrid: React.FC<AssetLiabilityGridProps> = ({
                   onClick={() => onSelectCategory?.(item.id)}
                   className="flex flex-col justify-between p-4 group h-full"
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className={cn('p-2 rounded-xl border flex-shrink-0 transition-transform group-hover:scale-105', item.iconColor)}>
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] text-[var(--color-accent-primary)] flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-200 group-hover:text-white transition-colors font-heading">
+                      <div className="min-w-0">
+                        <h4 className="text-[13px] font-semibold text-[var(--color-text-primary)] truncate">
                           {item.label}
                         </h4>
-                        <p className="text-[11px] text-slate-400 font-normal">
+                        <p className="text-[11px] text-[var(--color-text-muted)] truncate">
                           {item.sublabel}
                         </p>
                       </div>
                     </div>
-                    {item.badge && (
-                      <Badge variant={item.badgeVariant} size="sm">
-                        {item.badge}
-                      </Badge>
-                    )}
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-text-dim)] shrink-0 mt-0.5">
+                      {item.tag}
+                    </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-slate-800/60">
-                    <MoneyDisplay amount={item.amount} size="lg" />
-                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
+                  <div className="flex items-center justify-between pt-3 border-t border-[var(--color-divider)]">
+                    <MoneyDisplay
+                      amount={item.amount}
+                      size="lg"
+                      className="font-heading text-[var(--color-text-primary)]"
+                    />
+                    <ChevronRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </FinancialCard>
               </motion.div>
@@ -210,16 +187,11 @@ export const AssetLiabilityGrid: React.FC<AssetLiabilityGridProps> = ({
 
       {/* Liabilities Section */}
       <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <div className="flex items-center gap-2">
-            <div className="p-1 rounded-md bg-rose-500/15 text-rose-400">
-              <ArrowDownRight className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 font-heading">
-              Liabilities & Dues
-            </h3>
-          </div>
-          <span className="text-xs font-semibold text-rose-400 tabular-nums">
+        <div className="flex items-center justify-between mb-3 px-0.5 border-b border-[var(--color-divider)] pb-2">
+          <h3 className="af-editorial-eyebrow text-[var(--color-text-secondary)]">
+            Liabilities &amp; Dues
+          </h3>
+          <span className="text-[11px] font-medium text-[var(--color-negative)] af-tabular-num">
             {liabilityItems.length} categories
           </span>
         </div>
@@ -238,32 +210,35 @@ export const AssetLiabilityGrid: React.FC<AssetLiabilityGridProps> = ({
                   id={`liability-card-${item.id}`}
                   hoverEffect
                   onClick={() => onSelectCategory?.(item.id)}
-                  className="flex flex-col justify-between p-4 group border-rose-950/30 hover:border-rose-800/50 h-full"
+                  className="flex flex-col justify-between p-4 group h-full"
                 >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className={cn('p-2 rounded-xl border flex-shrink-0 transition-transform group-hover:scale-105', item.iconColor)}>
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl border border-[var(--color-negative-border)] bg-[var(--color-negative-soft)] text-[var(--color-negative)] flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-105">
                         <Icon className="w-4 h-4" />
                       </div>
-                      <div>
-                        <h4 className="text-xs font-bold text-slate-200 group-hover:text-white transition-colors font-heading">
+                      <div className="min-w-0">
+                        <h4 className="text-[13px] font-semibold text-[var(--color-text-primary)] truncate">
                           {item.label}
                         </h4>
-                        <p className="text-[11px] text-slate-400 font-normal">
+                        <p className="text-[11px] text-[var(--color-text-muted)] truncate">
                           {item.sublabel}
                         </p>
                       </div>
                     </div>
-                    {item.badge && (
-                      <Badge variant={item.badgeVariant} size="sm">
-                        {item.badge}
-                      </Badge>
-                    )}
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-text-dim)] shrink-0 mt-0.5">
+                      {item.tag}
+                    </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-slate-800/60">
-                    <MoneyDisplay amount={item.amount} size="lg" colorOverride="coral" />
-                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all" />
+                  <div className="flex items-center justify-between pt-3 border-t border-[var(--color-divider)]">
+                    <MoneyDisplay
+                      amount={item.amount}
+                      size="lg"
+                      colorOverride="coral"
+                      className="font-heading"
+                    />
+                    <ChevronRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-negative)] group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </FinancialCard>
               </motion.div>

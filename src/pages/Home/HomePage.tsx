@@ -179,18 +179,43 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
   const resolvedLayout = getResolvedDashboardLayout(settings);
   const { cardOrder, hiddenCards, visibleCards, preset } = resolvedLayout;
 
-  // Dynamic values depending on period selection
-  const getPeriodMultiplier = (period: TimePeriod) => {
-    switch (period) {
-      case '1M': return { changeAmount: 18420, changePct: 3.96 };
-      case '3M': return { changeAmount: 37075, changePct: 8.32 };
-      case '6M': return { changeAmount: 83775, changePct: 20.99 };
-      case '1Y': return { changeAmount: 100475, changePct: 26.27 };
-      case 'ALL': return { changeAmount: 135400, changePct: 38.96 };
-    }
-  };
+  // Real period delta derived from persisted snapshots (zero fabricated figures)
+  const periodStats = React.useMemo(() => {
+    const validSnaps = (snapshots || [])
+      .map((s) => ({
+        date: s.date ? new Date(s.date).getTime() : 0,
+        nw: Number(s.totalNetWorth ?? s.netWorth ?? 0),
+      }))
+      .filter((s) => s.date > 0)
+      .sort((a, b) => a.date - b.date);
 
-  const periodStats = getPeriodMultiplier(selectedPeriod);
+    if (validSnaps.length === 0) {
+      return { changeAmount: 0, changePct: 0 };
+    }
+
+    const nowMs = Date.now();
+    const daysMap: Record<TimePeriod, number | null> = {
+      '1M': 30,
+      '3M': 90,
+      '6M': 180,
+      '1Y': 365,
+      ALL: null,
+    };
+    const days = daysMap[selectedPeriod];
+    let baseline = validSnaps[0].nw;
+    if (days !== null) {
+      const cutoff = nowMs - days * 86_400_000;
+      const candidate = validSnaps.find((s) => s.date >= cutoff);
+      baseline = candidate ? candidate.nw : validSnaps[0].nw;
+    }
+
+    const changeAmount = netWorth - baseline;
+    const changePct = baseline !== 0 ? (changeAmount / Math.abs(baseline)) * 100 : 0;
+    return {
+      changeAmount,
+      changePct: Number(changePct.toFixed(2)),
+    };
+  }, [snapshots, selectedPeriod, netWorth]);
 
   const activeBanks = (bankAccounts || []).filter((b) => b?.status === 'active');
   const activeFds = (fixedDeposits || []).filter((f) => f?.status === 'active');
@@ -258,29 +283,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
     [activeInvs]
   );
 
-  // Cashflow calculations for Quick Snapshot
-  const cashflowMetrics = React.useMemo(() => {
-    const fdMonthlyYield = Math.round(
+  // Authoritative FD yield estimate (only real FD principal & rate)
+  const fdMonthlyYield = React.useMemo(() => {
+    return Math.round(
       activeFds.reduce((sum, fd) => {
         const principal = Number(fd.principal || fd.balance || 0);
         const rate = Number(fd.interestRate || 0);
         return sum + (principal * (rate / 100)) / 12;
       }, 0)
     );
-    const estimatedBaseSalary = 125000;
-    const monthlyInflow = estimatedBaseSalary + fdMonthlyYield + Math.min(12450, receivablesTotal);
-    const monthlyOutflow = Math.max(38000, creditCardTotal + Math.min(25000, payablesTotal) + 24000);
-    const monthlyNetCashflow = monthlyInflow - monthlyOutflow;
-    const savingsRate = monthlyInflow > 0 ? Math.max(0, Math.min(100, Math.round((monthlyNetCashflow / monthlyInflow) * 100))) : 54;
-
-    return {
-      fdMonthlyYield,
-      monthlyInflow,
-      monthlyOutflow,
-      monthlyNetCashflow,
-      savingsRate,
-    };
-  }, [activeFds, receivablesTotal, creditCardTotal, payablesTotal]);
+  }, [activeFds]);
 
   // Authoritative Current Month Cashflow Metrics (Requirement 5)
   const currentMonthCashflowMetrics = React.useMemo(() => {
@@ -547,7 +559,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             ? (tx.totalAmount || tx.splitDetails?.totalAmount || tx.amount)
             : tx.amount,
           date: todayStr,
-          paymentSourceType: tx.paymentSourceType,
+          paymentSourceType: tx.paymentSourceType === 'external' ? 'bank' : tx.paymentSourceType,
           paymentSourceId: tx.paymentSourceId,
           merchant: tx.merchant || tx.description || '',
           notes: tx.notes || '',
@@ -557,6 +569,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             ? (tx.splitDetails?.myShare !== undefined ? tx.splitDetails.myShare : tx.amount)
             : undefined,
           participants: cleanParticipants,
+          balanceImpactMode: tx.balanceImpactMode === 'TRACKING_ONLY' ? 'TRACKING_ONLY' : undefined,
         });
         setIsAddExpenseOpen(true);
         break;
@@ -733,16 +746,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             totalLiabilities={totalLiabilities}
             selectedPeriod={selectedPeriod}
             onPeriodChange={setSelectedPeriod}
-            lastUpdated={`Synced ${formatLastSyncedTime(lastSyncedAt)}`}
+            lastUpdated={formatLastSyncedTime(lastSyncedAt)}
             onQuickUpdate={onQuickUpdateClick}
             snapshots={snapshots}
             snapshotMode={snapshotHeroMode}
             onSnapshotModeChange={setSnapshotHeroMode}
-            monthlyInflow={cashflowMetrics.monthlyInflow}
-            monthlyOutflow={cashflowMetrics.monthlyOutflow}
-            monthlyNetCashflow={cashflowMetrics.monthlyNetCashflow}
-            savingsRate={cashflowMetrics.savingsRate}
-            fdMonthlyYield={cashflowMetrics.fdMonthlyYield}
+            monthlyInflow={currentMonthCashflowMetrics.income}
+            monthlyOutflow={currentMonthCashflowMetrics.expenses}
+            monthlyNetCashflow={currentMonthCashflowMetrics.netCashflow}
+            savingsRate={
+              currentMonthCashflowMetrics.income > 0
+                ? Math.round(
+                    (currentMonthCashflowMetrics.netCashflow /
+                      currentMonthCashflowMetrics.income) *
+                      100
+                  )
+                : 0
+            }
+            fdMonthlyYield={fdMonthlyYield}
             creditCardDues={creditCardTotal}
             receivablesDue={receivablesTotal}
             payablesDue={payablesTotal}
@@ -843,7 +864,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
       case 'investments_summary':
         if (activeInvs.length === 0) return null;
         return (
-          <div className="space-y-3">
+          <div data-ui-v2="" className="space-y-3">
             <SectionHeader
               title="Investment Portfolio"
               subtitle="Market valuation, unrealized returns, and asset class holdings"
@@ -854,84 +875,104 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             <div
               id="home-investment-summary-card"
               onClick={() => navigate('/investments')}
-              className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-cyan-950/40 via-slate-900/90 to-slate-900 border border-cyan-500/30 hover:border-cyan-500/50 transition-all cursor-pointer shadow-lg group space-y-3.5"
+              className="p-5 sm:p-6 rounded-3xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] transition-colors cursor-pointer shadow-sm group space-y-4"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform flex-shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary)] flex-shrink-0">
                     <TrendingUp className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-300 uppercase tracking-wider font-heading">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                         Investment Value
                       </span>
                       <span
-                        className={`text-[10px] px-2 py-0.2 rounded-md font-bold font-mono border ${
-                          investmentValuation.isPositive
-                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
-                            : 'bg-rose-950/60 text-rose-300 border-rose-800/50'
-                        }`}
+                        className="text-[10px] px-2 py-0.5 rounded-md font-semibold af-tabular-num border"
+                        style={{
+                          backgroundColor: investmentValuation.isPositive
+                            ? 'var(--color-positive-soft)'
+                            : 'var(--color-negative-soft)',
+                          borderColor: investmentValuation.isPositive
+                            ? 'var(--color-positive-border)'
+                            : 'var(--color-negative-border)',
+                          color: investmentValuation.isPositive
+                            ? 'var(--color-positive)'
+                            : 'var(--color-negative)',
+                        }}
                       >
                         {investmentValuation.isPositive ? '+' : ''}
                         {formatPercentage(investmentValuation.totalRetPct, true)}
                       </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5">
+                    <div className="font-heading text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1">
                       {formatRupee(investmentValuation.totalVal)}
                     </div>
                   </div>
                 </div>
 
                 {/* Profit/Loss & Invested Status */}
-                <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80">
+                <div className="flex items-center justify-between sm:justify-end gap-5 pt-3 sm:pt-0 border-t sm:border-t-0 border-[var(--color-divider)]">
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 block font-medium">Invested Amount</span>
-                    <div className="text-xs sm:text-sm font-bold font-mono text-slate-200 mt-0.5">
+                    <span className="text-[10px] text-[var(--color-text-dim)] block font-medium">
+                      Invested
+                    </span>
+                    <div className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] af-tabular-num mt-0.5">
                       {formatRupee(investmentValuation.totalInvested)}
                     </div>
                   </div>
 
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 block font-medium">Profit / Loss</span>
+                    <span className="text-[10px] text-[var(--color-text-dim)] block font-medium">
+                      Profit / Loss
+                    </span>
                     <div
-                      className={`text-xs sm:text-sm font-bold font-mono mt-0.5 ${
-                        investmentValuation.isPositive ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
+                      className="font-heading text-sm sm:text-base font-semibold af-tabular-num mt-0.5"
+                      style={{
+                        color: investmentValuation.isPositive
+                          ? 'var(--color-positive)'
+                          : 'var(--color-negative)',
+                      }}
                     >
                       {investmentValuation.isPositive ? '+' : ''}
                       {formatRupee(investmentValuation.totalPnl)}
                     </div>
                   </div>
 
-                  <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 group-hover:bg-cyan-600 group-hover:text-white transition-all flex-shrink-0">
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
                 </div>
               </div>
 
-              {/* Number of Stocks, ETFs, Mutual Funds Pill Strip */}
-              <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-xs">
-                <div className="px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-1.5">
-                  <span className="text-slate-400">Stocks:</span>
-                  <span className="font-mono font-bold text-cyan-400">{holdingCounts.stocksCount}</span>
+              {/* Holding Counts Hairline Strip */}
+              <div className="pt-3.5 border-t border-[var(--color-divider)] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--color-text-muted)]">Stocks</span>
+                  <span className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                    {holdingCounts.stocksCount}
+                  </span>
                 </div>
-                <div className="px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-1.5">
-                  <span className="text-slate-400">ETFs:</span>
-                  <span className="font-mono font-bold text-blue-400">{holdingCounts.etfCount}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--color-text-muted)]">ETFs</span>
+                  <span className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                    {holdingCounts.etfCount}
+                  </span>
                 </div>
-                <div className="px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-1.5">
-                  <span className="text-slate-400">Mutual Funds:</span>
-                  <span className="font-mono font-bold text-emerald-400">{holdingCounts.mfCount}</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--color-text-muted)]">Mutual Funds</span>
+                  <span className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                    {holdingCounts.mfCount}
+                  </span>
                 </div>
                 {holdingCounts.goldCount > 0 && (
-                  <div className="px-2.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center gap-1.5">
-                    <span className="text-slate-400">Gold / SGB:</span>
-                    <span className="font-mono font-bold text-amber-300">{holdingCounts.goldCount}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[var(--color-text-muted)]">Gold / SGB</span>
+                    <span className="font-semibold text-[var(--color-accent-primary)] af-tabular-num">
+                      {holdingCounts.goldCount}
+                    </span>
                   </div>
                 )}
                 {investmentValuation.latestTimestamp && (
-                  <span className="text-[10px] text-slate-500 ml-auto hidden sm:inline">
+                  <span className="text-[11px] text-[var(--color-text-dim)] ml-auto hidden sm:inline">
                     Updated {formatPriceUpdatedTime(investmentValuation.latestTimestamp)}
                   </span>
                 )}
@@ -943,21 +984,21 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
       case 'credit_cards_summary': {
         if (activeCards.length === 0) {
           return (
-            <div className="space-y-3">
+            <div data-ui-v2="" className="space-y-3">
               <SectionHeader
                 title="Credit Cards & Dues"
                 subtitle="Live exposure, overall utilization, and upcoming statement deadlines"
                 actionText="Add Card"
                 onActionClick={() => navigate('/credit')}
               />
-              <div className="p-5 rounded-3xl bg-slate-900/60 border border-dashed border-slate-800 text-center space-y-2">
-                <p className="text-xs text-slate-400">
+              <div className="p-6 rounded-3xl bg-[var(--color-bg-card)] border border-dashed border-[var(--color-border-subtle)] text-center space-y-2.5">
+                <p className="text-xs text-[var(--color-text-muted)]">
                   No credit cards added yet. Track statement balances, limits, and payment deadlines.
                 </p>
                 <button
                   type="button"
                   onClick={() => navigate('/credit')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold font-heading cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
                   <span>Add Credit Card</span>
@@ -979,58 +1020,73 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
         ).length;
 
         let safetyStatusLabel = 'Unavailable';
-        let safetyStatusClass = 'bg-slate-800/80 text-slate-300 border-slate-700';
+        let safetyTone: 'neutral' | 'positive' | 'warning' | 'negative' = 'neutral';
         let safetyDetailText = 'Safety data unavailable';
-        let safetyDetailClass = 'text-slate-400';
 
         if (hasSafetyReport) {
           if (creditSafetyReport.totalCardsWithAutoPay === 0) {
             if (creditPosition.totalCreditLiability <= 0) {
               safetyStatusLabel = 'All Dues Settled';
-              safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
+              safetyTone = 'positive';
               safetyDetailText = 'No Outstanding Dues';
-              safetyDetailClass = 'text-emerald-400';
             } else {
               safetyStatusLabel = 'Manual Pay';
-              safetyStatusClass = 'bg-cyan-950/70 text-cyan-300 border-cyan-800/60';
+              safetyTone = 'neutral';
               safetyDetailText = 'Auto-Pay Not Enabled';
-              safetyDetailClass = 'text-cyan-300';
             }
           } else if (
             creditSafetyReport.totalAutoPayCommitment <= 0 &&
             !creditSafetyReport.hasInsufficientBalance
           ) {
             safetyStatusLabel = 'All Dues Settled';
-            safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
+            safetyTone = 'positive';
             safetyDetailText = 'No Upcoming Auto-Pay Due';
-            safetyDetailClass = 'text-emerald-400';
           } else if (creditSafetyReport.hasInsufficientBalance) {
             if (insufficientBankCount > 0) {
               safetyStatusLabel = 'Payment Deficit';
-              safetyStatusClass = 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+              safetyTone = 'negative';
               safetyDetailText = `Shortfall ${formatRupee(creditSafetyReport.totalShortfall)}`;
-              safetyDetailClass = 'text-rose-400';
             } else if (noBankLinkedCount > 0) {
               safetyStatusLabel = 'Bank Unlinked';
-              safetyStatusClass = 'bg-amber-950/70 text-amber-300 border-amber-800/60';
+              safetyTone = 'warning';
               safetyDetailText = `${noBankLinkedCount} Auto-Pay Card${noBankLinkedCount === 1 ? '' : 's'} Missing Bank`;
-              safetyDetailClass = 'text-amber-400';
             } else {
               safetyStatusLabel = 'Payment Deficit';
-              safetyStatusClass = 'bg-rose-950/70 text-rose-300 border-rose-800/60';
+              safetyTone = 'negative';
               safetyDetailText = `Shortfall ${formatRupee(creditSafetyReport.totalShortfall)}`;
-              safetyDetailClass = 'text-rose-400';
             }
           } else {
             safetyStatusLabel = 'Safe Coverage';
-            safetyStatusClass = 'bg-emerald-950/70 text-emerald-300 border-emerald-800/60';
-            safetyDetailText = '✓ Fully Covered by Bank';
-            safetyDetailClass = 'text-emerald-400';
+            safetyTone = 'positive';
+            safetyDetailText = 'Fully Covered by Bank';
           }
         }
 
+        const toneStyles = {
+          neutral: {
+            bg: 'var(--color-bg-subtle)',
+            border: 'var(--color-border-subtle)',
+            text: 'var(--color-text-secondary)',
+          },
+          positive: {
+            bg: 'var(--color-positive-soft)',
+            border: 'var(--color-positive-border)',
+            text: 'var(--color-positive)',
+          },
+          warning: {
+            bg: 'var(--color-warning-soft)',
+            border: 'var(--color-warning-border)',
+            text: 'var(--color-warning)',
+          },
+          negative: {
+            bg: 'var(--color-negative-soft)',
+            border: 'var(--color-negative-border)',
+            text: 'var(--color-negative)',
+          },
+        }[safetyTone];
+
         return (
-          <div className="space-y-3">
+          <div data-ui-v2="" className="space-y-3">
             <SectionHeader
               title="Credit Cards & Dues"
               subtitle="Live exposure, overall utilization, and upcoming statement deadlines"
@@ -1038,72 +1094,100 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
               onActionClick={() => navigate('/credit')}
             />
 
-            {/* Compact Credit Summary Widget */}
             <div
               onClick={() => navigate('/credit')}
-              className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-rose-950/40 via-slate-900/90 to-slate-900 border border-rose-500/30 hover:border-rose-500/50 transition-all cursor-pointer shadow-lg group space-y-3"
+              className="p-5 sm:p-6 rounded-3xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] transition-colors cursor-pointer shadow-sm group space-y-4"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 group-hover:scale-105 transition-transform flex-shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)] flex-shrink-0">
                     <CreditCard className="w-5 h-5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-300 uppercase tracking-wider font-heading">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                         Credit Outstanding
                       </span>
-                      <span className={`text-[10px] px-2 py-0.2 rounded-md font-bold border ${utilInfo.badgeClass}`}>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${utilInfo.badgeClass}`}>
                         {creditPosition.totalUtilization}% Utilized
                       </span>
-                      <span className={`text-[10px] px-2 py-0.2 rounded-md font-bold font-mono border ${safetyStatusClass}`}>
+                      <span
+                        className="text-[10px] px-2 py-0.5 rounded-md font-semibold border"
+                        style={{
+                          backgroundColor: toneStyles.bg,
+                          borderColor: toneStyles.border,
+                          color: toneStyles.text,
+                        }}
+                      >
                         {safetyStatusLabel}
                       </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-extrabold text-white font-mono mt-0.5">
+                    <div className="font-heading text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1">
                       {formatRupee(creditPosition.totalCreditLiability)}
                     </div>
                   </div>
                 </div>
 
                 {/* Nearest Due Date or Status */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80">
+                <div className="flex items-center justify-between sm:justify-end gap-3 pt-3 sm:pt-0 border-t sm:border-t-0 border-[var(--color-divider)]">
                   <div className="text-left sm:text-right">
-                    <span className="text-[10px] text-slate-400 block font-medium">Nearest Payment Deadline</span>
+                    <span className="text-[10px] text-[var(--color-text-dim)] block font-medium">
+                      Nearest Payment Deadline
+                    </span>
                     {nearestDueInfo ? (
-                      <div className="text-xs font-bold text-slate-200 mt-0.5">
-                        <span className={nearestDueInfo.cycle.daysUntilDue <= 3 ? 'text-amber-300 font-extrabold' : 'text-slate-200'}>
-                          {formatRupee(nearestDueInfo.out)} due {nearestDueInfo.cycle.currentDueDate ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate) : 'Soon'}
+                      <div className="text-xs font-semibold text-[var(--color-text-primary)] mt-0.5">
+                        <span
+                          style={{
+                            color:
+                              nearestDueInfo.cycle.daysUntilDue <= 3
+                                ? 'var(--color-warning)'
+                                : 'var(--color-text-primary)',
+                          }}
+                        >
+                          {formatRupee(nearestDueInfo.out)} due{' '}
+                          {nearestDueInfo.cycle.currentDueDate
+                            ? formatFinancialDate(nearestDueInfo.cycle.currentDueDate)
+                            : 'Soon'}
                         </span>
-                        <span className="text-slate-400 font-normal"> • {nearestDueInfo.card.displayName || nearestDueInfo.card.cardName}</span>
+                        <span className="text-[var(--color-text-muted)] font-normal">
+                          {' '}· {nearestDueInfo.card.displayName || nearestDueInfo.card.cardName}
+                        </span>
                       </div>
                     ) : (
-                      <div className="text-xs font-bold text-emerald-400 mt-0.5 flex items-center sm:justify-end gap-1">
+                      <div className="text-xs font-semibold text-[var(--color-positive)] mt-0.5 flex items-center sm:justify-end gap-1">
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>All Dues Settled</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 group-hover:bg-rose-600 group-hover:text-white transition-all flex-shrink-0">
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
+                  <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
                 </div>
               </div>
 
-              {/* Requirement 11: Total Available Credit Limit & Utilization */}
-              <div className="pt-2.5 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
-                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">Available Limit</span>
-                  <span className="font-bold text-cyan-300">{formatRupee(availableCreditLimit)}</span>
+              {/* Hairline Limit Summary */}
+              <div className="pt-3.5 border-t border-[var(--color-divider)] grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div>
+                  <span className="text-[11px] text-[var(--color-text-muted)] block">
+                    Available Limit
+                  </span>
+                  <span className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                    {formatRupee(availableCreditLimit)}
+                  </span>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">Total Limit Pool</span>
-                  <span className="font-bold text-slate-200">{formatRupee(creditPosition.totalCreditLimit)}</span>
+                <div>
+                  <span className="text-[11px] text-[var(--color-text-muted)] block">
+                    Total Limit Pool
+                  </span>
+                  <span className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                    {formatRupee(creditPosition.totalCreditLimit)}
+                  </span>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] text-slate-400 font-sans block">Payment Safety</span>
-                  <span className={cn('font-bold text-[11px]', safetyDetailClass)}>
+                <div className="col-span-2 sm:col-span-1">
+                  <span className="text-[11px] text-[var(--color-text-muted)] block">
+                    Payment Safety
+                  </span>
+                  <span className="text-xs font-semibold" style={{ color: toneStyles.text }}>
                     {safetyDetailText}
                   </span>
                 </div>
@@ -1176,19 +1260,22 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
       className="space-y-4 sm:space-y-5"
     >
       {/* Dashboard Top Customization Utility Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/60 border border-slate-800/80 backdrop-blur-sm">
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cyan-950/60 border border-cyan-800/50 text-cyan-300 text-xs font-bold font-heading">
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+      <div
+        data-ui-v2=""
+        className="flex flex-wrap items-center justify-between gap-3 py-2.5 border-b border-[var(--color-divider)]"
+      >
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0 max-w-full w-full sm:w-auto">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-primary)]">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
             <span className="capitalize">{preset} Layout</span>
           </div>
 
-          <span className="text-xs text-slate-400 font-medium">
-            {visibleCards.length} of {cardOrder.length} cards active
+          <span className="text-xs text-[var(--color-text-muted)] af-tabular-num">
+            {visibleCards.length} / {cardOrder.length} cards
           </span>
 
           {hiddenCards.size > 0 && !isEditMode && (
-            <span className="text-[11px] text-amber-400/90 font-mono bg-amber-950/40 px-2 py-0.5 rounded-lg border border-amber-800/40">
+            <span className="text-[11px] font-medium text-[var(--color-warning)]">
               {hiddenCards.size} hidden
             </span>
           )}
@@ -1197,76 +1284,72 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
           <DataHealthIndicator
             report={reconciliationReport}
             onRefresh={() => refreshAllData()}
+            className="max-w-full min-w-0"
           />
+        </div>
 
-          {/* Quick Status Pill */}
+        <div className="flex items-center gap-2 ml-auto">
           <button
             type="button"
             onClick={() => refreshAllData()}
             disabled={isSyncing}
-            title="IndexedDB Local Vault Status. Click to refresh."
-            className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/80 hover:bg-slate-800/80 border border-slate-800 text-[11px] text-slate-400 hover:text-slate-200 transition-all cursor-pointer"
+            title="Refresh local ledger"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[11px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-mono text-[10px] text-emerald-400/90 font-medium">
-              {isSyncing ? 'Syncing...' : `Synced ${formatLastSyncedTime(lastSyncedAt)}`}
-            </span>
-            <RefreshCw className={cn('w-2.5 h-2.5 text-slate-500', isSyncing && 'animate-spin text-cyan-400')} />
+            <RefreshCw className={cn('w-3 h-3', isSyncing && 'animate-spin')} />
+            <span>{isSyncing ? 'Syncing…' : `Synced ${formatLastSyncedTime(lastSyncedAt)}`}</span>
           </button>
-        </div>
 
-        <div className="flex items-center gap-2 ml-auto">
-          {/* Toggle In-Place Live Reorder Mode */}
           <button
             type="button"
             id="dashboard-live-edit-mode-btn"
             onClick={() => setIsEditMode(!isEditMode)}
             className={cn(
-              'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border',
+              'px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer border',
               isEditMode
-                ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-md shadow-cyan-500/20'
-                : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700 hover:text-white'
+                ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] border-[var(--color-accent-primary)]'
+                : 'bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-card-hover)] text-[var(--color-text-primary)] border-[var(--color-border-default)]'
             )}
           >
             {isEditMode ? (
               <>
                 <Check className="w-3.5 h-3.5" />
-                <span>Done Editing</span>
+                <span>Done</span>
               </>
             ) : (
               <>
-                <GripVertical className="w-3.5 h-3.5 text-slate-400" />
-                <span>Quick Reorder</span>
+                <GripVertical className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+                <span>Reorder</span>
               </>
             )}
           </button>
 
-          {/* Full Customization Modal Trigger */}
           <button
             type="button"
             id="dashboard-customize-modal-trigger-btn"
             onClick={() => setIsCustomizeModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-cyan-300 hover:text-cyan-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+            className="px-3 py-1.5 rounded-xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-card-hover)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <LayoutGrid className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Customize Layout</span>
+            <LayoutGrid className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            <span>Customize</span>
           </button>
         </div>
       </div>
 
       {/* Live Customization Active Banner */}
       {isEditMode && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-cyan-950/80 to-blue-950/80 border border-cyan-500/60 shadow-lg flex items-center justify-between gap-3 text-xs animate-in fade-in zoom-in-95">
+        <div
+          data-ui-v2=""
+          className="p-4 rounded-2xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-accent-primary)] flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300 flex-shrink-0">
-              <GripVertical className="w-4 h-4" />
-            </div>
+            <GripVertical className="w-4 h-4 text-[var(--color-accent-primary)] flex-shrink-0" />
             <div>
-              <p className="font-bold text-white font-heading">
-                Live Reorder &amp; Toggle Mode Active
+              <p className="font-semibold text-[var(--color-text-primary)]">
+                Reorder &amp; Visibility Mode
               </p>
-              <p className="text-[11px] text-cyan-200/80">
-                Use the top-right controls on each card below to reorder with arrows or toggle visibility.
+              <p className="text-[11px] text-[var(--color-text-secondary)]">
+                Use the controls above each card to change order or hide it.
               </p>
             </div>
           </div>
@@ -1275,14 +1358,14 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             <button
               type="button"
               onClick={() => setIsCustomizeModalOpen(true)}
-              className="px-2.5 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-bold transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-[11px] font-semibold cursor-pointer"
             >
-              Preset Manager
+              Presets
             </button>
             <button
               type="button"
               onClick={() => setIsEditMode(false)}
-              className="px-3 py-1 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-[11px] font-bold transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)] text-[11px] font-semibold cursor-pointer"
             >
               Done
             </button>
@@ -1304,23 +1387,25 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             variants={dashboardItemVariants}
             className={cn(
               'relative transition-all',
-              isEditMode && 'p-3 sm:p-4 rounded-2xl border border-cyan-500/40 bg-slate-900/40 ring-1 ring-cyan-500/20',
-              isEditMode && isCardHidden && 'opacity-60 border-dashed border-slate-700 bg-slate-950/60'
+              isEditMode &&
+                'p-3 sm:p-4 rounded-3xl border border-[var(--color-accent-primary)] bg-[var(--color-bg-subtle)]',
+              isEditMode &&
+                isCardHidden &&
+                'opacity-65 border-dashed border-[var(--color-border-strong)]'
             )}
           >
-            {/* Inline Card Customization Header Bar (Visible in Edit Mode) */}
             {isEditMode && (
-              <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-800/80 bg-slate-950/70 p-2.5 rounded-2xl">
+              <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[var(--color-divider)]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="px-2 py-0.5 rounded-lg bg-cyan-950 border border-cyan-800 text-cyan-400 font-mono text-[11px] font-bold">
+                  <span className="text-[11px] font-semibold text-[var(--color-accent-primary)] af-tabular-num">
                     #{index + 1}
                   </span>
-                  <span className="text-xs font-bold text-white font-heading truncate">
+                  <span className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
                     {cardDef.title}
                   </span>
                   {isCardHidden && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-950/60 text-rose-300 border border-rose-800/40">
-                      Hidden from Dashboard
+                    <span className="text-[10px] font-semibold text-[var(--color-negative)]">
+                      Hidden
                     </span>
                   )}
                 </div>
@@ -1331,7 +1416,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                     onClick={() => handleInlineMove(cardId, 'up')}
                     disabled={index === 0}
                     title="Move up"
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
                   </button>
@@ -1341,7 +1426,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                     onClick={() => handleInlineMove(cardId, 'down')}
                     disabled={index === cardOrder.length - 1}
                     title="Move down"
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                   >
                     <ChevronDown className="w-3.5 h-3.5" />
                   </button>
@@ -1349,22 +1434,20 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                   <button
                     type="button"
                     onClick={() => handleInlineHide(cardId)}
-                    title={isCardHidden ? 'Show card on dashboard' : 'Hide card from dashboard'}
-                    className={cn(
-                      'px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border',
-                      isCardHidden
-                        ? 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
-                        : 'bg-cyan-950 text-cyan-300 border-cyan-800 hover:bg-cyan-900'
-                    )}
+                    title={isCardHidden ? 'Show card' : 'Hide card'}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] hover:border-[var(--color-accent-primary)]"
                   >
-                    {isCardHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {isCardHidden ? (
+                      <Eye className="w-3.5 h-3.5" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    )}
                     <span className="hidden sm:inline">{isCardHidden ? 'Show' : 'Hide'}</span>
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Card Main Render */}
             {cardContent}
           </motion.div>
         );
@@ -1372,20 +1455,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
 
       {/* Hidden Cards Indicator Footer when not in edit mode */}
       {hiddenCards.size > 0 && !isEditMode && (
-        <div className="p-4 rounded-3xl bg-slate-900/40 border border-slate-800/80 text-center flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+        <div
+          data-ui-v2=""
+          className="p-4 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--color-text-muted)]"
+        >
           <div className="flex items-center gap-2">
-            <EyeOff className="w-4 h-4 text-slate-500 flex-shrink-0" />
+            <EyeOff className="w-4 h-4 flex-shrink-0" />
             <span>
-              {hiddenCards.size} card{hiddenCards.size > 1 ? 's are' : ' is'} currently hidden based on your custom preferences.
+              {hiddenCards.size} card{hiddenCards.size > 1 ? 's are' : ' is'} currently hidden.
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setIsCustomizeModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold transition-colors cursor-pointer flex-shrink-0"
+            className="px-3 py-1.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-semibold cursor-pointer flex-shrink-0"
           >
-            Manage Card Visibility
+            Manage Visibility
           </button>
         </div>
       )}
@@ -1497,7 +1583,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl text-xs font-bold text-white">
+        <div
+          data-ui-v2=""
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-xl text-xs font-semibold text-[var(--color-text-primary)]"
+        >
           {toastMessage}
         </div>
       )}

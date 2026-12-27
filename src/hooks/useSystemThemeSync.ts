@@ -118,12 +118,24 @@ export function useSystemThemeSync() {
     };
 
     const handleLegacyThemeEvent = (e: Event) => {
-      const detail = (e as CustomEvent<{ theme?: string | null }>)?.detail;
-      if (detail && detail.theme !== undefined) {
-        setAppearanceState((prev) => ({
-          ...prev,
-          themeId: detail.theme ? normalizeThemeId(detail.theme) : 'system',
-        }));
+      const detail = (e as CustomEvent<{ theme?: string | null; themeId?: ThemeId }>)?.detail;
+      if (detail?.themeId) {
+        setAppearanceState((prev) =>
+          prev.themeId === detail.themeId ? prev : { ...prev, themeId: detail.themeId! }
+        );
+      } else if (detail && detail.theme !== undefined) {
+        setAppearanceState((prev) => {
+          const incoming = detail.theme ? normalizeThemeId(detail.theme) : 'system';
+          // Do not clobber a curated preset of the same color mode when a generic legacy 'dark'/'light' event echoes
+          const prevMode = getThemeDefinition(prev.themeId, getSystemThemePreference()).mode;
+          if (
+            (detail.theme === 'dark' && prevMode === 'dark') ||
+            (detail.theme === 'light' && prevMode === 'light')
+          ) {
+            return prev;
+          }
+          return { ...prev, themeId: incoming };
+        });
       }
     };
 
@@ -157,7 +169,10 @@ export function useSystemThemeSync() {
         );
         window.dispatchEvent(
           new CustomEvent(THEME_CHANGE_EVENT, {
-            detail: { theme: getLegacyThemeMode(merged.themeId, getSystemThemePreference()) },
+            detail: {
+              theme: getLegacyThemeMode(merged.themeId, getSystemThemePreference()),
+              themeId: merged.themeId,
+            },
           })
         );
       }

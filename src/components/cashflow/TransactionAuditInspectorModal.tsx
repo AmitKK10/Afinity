@@ -83,6 +83,18 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
 
   // Compute Net Worth impact
   const getNetWorthImpact = () => {
+    if (transaction.balanceImpactMode === 'TRACKING_ONLY') {
+      return {
+        amount: 0,
+        label: '₹0 (Tracking Only)',
+        desc:
+          transaction.source === 'MONEY_MANAGER'
+            ? 'Historical Money Manager import recorded in Tracking-Only mode. Included in Cashflow analytics with zero impact on existing account balances or Net Worth.'
+            : 'Recorded in Tracking-Only mode. Included in Cashflow analytics with zero impact on live account balances or Net Worth.',
+        color: 'text-amber-400',
+        bg: 'bg-amber-950/35 border-amber-700/50',
+      };
+    }
     switch (transaction.type) {
       case 'TRANSFER':
         return {
@@ -216,6 +228,16 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
                   Smart Split
                 </span>
               )}
+              {transaction.source === 'MONEY_MANAGER' && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-700/60 text-indigo-300 font-mono">
+                  Imported • Money Manager
+                </span>
+              )}
+              {transaction.balanceImpactMode === 'TRACKING_ONLY' && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-700/60 text-amber-300 font-mono">
+                  Tracking Only
+                </span>
+              )}
             </div>
             <div className="text-sm font-bold text-white">
               {transaction.merchant || transaction.description || 'Transaction Record'}
@@ -301,6 +323,42 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
             </p>
           </div>
         </div>
+
+        {/* 2b. MM-01 Source Provenance Card */}
+        {(transaction.source === 'MONEY_MANAGER' || transaction.balanceImpactMode === 'TRACKING_ONLY') && (
+          <div className="p-4 rounded-2xl bg-indigo-950/20 border border-indigo-800/40 space-y-2 text-xs font-mono">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-indigo-300 uppercase tracking-wider font-heading flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Source Provenance</span>
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-950/80 border border-amber-700/50 text-amber-300 font-bold">
+                Balance Impact: ₹0
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-300">
+              <div>Source: <span className="text-white font-semibold">{transaction.source === 'MONEY_MANAGER' ? 'Money Manager Excel/CSV' : 'Afinity Manual'}</span></div>
+              {transaction.sourceAccountName && (
+                <div>Original Account: <span className="text-white font-semibold">{transaction.sourceAccountName}</span></div>
+              )}
+              {transaction.sourceCategoryName && (
+                <div>Original Category: <span className="text-white font-semibold">{transaction.sourceCategoryName}{transaction.sourceSubcategoryName ? ` • ${transaction.sourceSubcategoryName}` : ''}</span></div>
+              )}
+              {transaction.sourceTransactionType && (
+                <div>Source Type: <span className="text-white font-semibold">{transaction.sourceTransactionType}</span></div>
+              )}
+              {transaction.sourceTime && (
+                <div>Original Time: <span className="text-white font-semibold">{transaction.sourceTime}</span></div>
+              )}
+              {transaction.importBatchId && (
+                <div className="truncate">Batch ID: <span className="text-indigo-300">{transaction.importBatchId}</span></div>
+              )}
+              {transaction.sourceFingerprint && (
+                <div className="sm:col-span-2 truncate">Fingerprint: <span className="text-slate-400">{transaction.sourceFingerprint}</span></div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 3. Account Money Flow Breakdown */}
         <div className="p-4 rounded-2xl bg-[#0b1325] border border-slate-800 space-y-3">

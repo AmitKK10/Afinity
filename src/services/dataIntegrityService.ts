@@ -185,6 +185,10 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
   let check1Failed = 0;
 
   for (const tx of inputs.cashflowTransactions || []) {
+    if (tx.balanceImpactMode === 'TRACKING_ONLY') {
+      check1Passed++;
+      continue;
+    }
     const txId = tx.id;
     const srcType = tx.paymentSourceType;
     const srcId = tx.paymentSourceId;

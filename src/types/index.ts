@@ -1212,7 +1212,10 @@ export type AuditEventType =
   | 'BACKUP_CREATED'
   | 'BACKUP_RESTORED'
   | 'IMPORT_COMPLETED'
-  | 'IMPORT_REJECTED';
+  | 'IMPORT_REJECTED'
+  | 'MM_IMPORT_COMPLETED'
+  | 'MM_IMPORT_ROLLED_BACK'
+  | 'MM_IMPORT_BATCH_UNDONE';
 
 export interface AuditEvent {
   id: string;
@@ -1455,6 +1458,10 @@ export interface UserSettings {
   financialGoals?: FinancialGoal[];
   // Portable Appearance Preferences (Task 20.6 — device-local privacyMode excluded)
   appearance?: import('../services/themeEngine').PortableAppearancePreferences;
+  // MM-01 Historical Import & Tracking-Only Mode
+  defaultCashflowRecordingMode?: BalanceImpactMode;
+  moneyManagerImportBatches?: MoneyManagerImportBatch[];
+  moneyManagerAccountMappings?: Record<string, MoneyManagerAccountMapping>;
 }
 
 /** Aggregated Portfolio Summary */
@@ -1580,9 +1587,52 @@ export interface RestoreExecutionResult {
   postCommitNetWorth?: number;
 }
 
-/** Cashflow Transaction Engine (Task 3, 5, 9 & 14) */
+/** Cashflow Transaction Engine (Task 3, 5, 9, 14 & MM-01) */
 export type CashflowTransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'CARD_PAYMENT' | 'INVESTMENT';
 export type CashflowPaymentSourceType = 'bank' | 'cash' | 'wallet' | 'credit_card';
+export type BalanceImpactMode = 'TRACKING_ONLY' | 'LINKED_ACCOUNTING';
+export type TransactionSource = 'AFINITY_NATIVE' | 'MONEY_MANAGER';
+export type MoneyManagerAccountMappingMode = 'mapped' | 'external' | 'unmapped';
+export type MoneyManagerClassificationFlag =
+  | 'confirmed'
+  | 'ambiguous'
+  | 'transfer_excluded'
+  | 'refund_like'
+  | 'cashback_like'
+  | 'investment_like'
+  | 'card_payment_like'
+  | 'loan_like';
+
+export interface MoneyManagerAccountMapping {
+  sourceName: string;
+  mode: MoneyManagerAccountMappingMode;
+  mappedAccountId?: string;
+  mappedAccountType?: CashflowPaymentSourceType;
+  mappedAccountName?: string;
+}
+
+export interface MoneyManagerImportBatch {
+  batchId: string;
+  fileName: string;
+  sheetName?: string;
+  importedAt: string;
+  recordCount: number;
+  incomeCount: number;
+  expenseCount: number;
+  transferCount: number;
+  skippedCount: number;
+  duplicateCount: number;
+  incomeTotal: number;
+  expenseTotal: number;
+  transferTotal: number;
+  netCashflow: number;
+  dateRange: { start: string; end: string } | null;
+  sourceAccounts: string[];
+  createdCategoriesCount: number;
+  createdSubcategoriesCount: number;
+  balanceVerified: boolean;
+  accountMappings?: Record<string, MoneyManagerAccountMapping>;
+}
 
 /** Cashflow Investment Contribution Details (Task 14) */
 export interface CashflowInvestmentDetails {
@@ -1657,11 +1707,11 @@ export interface CashflowTransaction {
   amount: number; // For split expenses: myShare. For transfers/card payments: transferred amount
   totalAmount?: number; // Total bill paid at the source (when split)
   date: string; // ISO date YYYY-MM-DD
-  paymentSourceType: CashflowPaymentSourceType;
+  paymentSourceType: CashflowPaymentSourceType | 'external';
   paymentSourceId: string;
   paymentSourceName?: string;
   paymentSourceDetails?: string;
-  destinationType?: CashflowPaymentSourceType;
+  destinationType?: CashflowPaymentSourceType | 'external';
   destinationId?: string;
   destinationName?: string;
   destinationDetails?: string;
@@ -1685,6 +1735,22 @@ export interface CashflowTransaction {
   investmentDetails?: CashflowInvestmentDetails;
   // Quick Copy Linkage (Task 18 & 19)
   copiedFromTransactionId?: string;
+  // MM-01 Historical Import & Tracking-Only Mode (optional, backward-compatible)
+  balanceImpactMode?: BalanceImpactMode;
+  source?: TransactionSource;
+  importBatchId?: string;
+  sourceTransactionId?: string;
+  sourceFingerprint?: string;
+  sourceAccountName?: string;
+  sourceToAccountName?: string;
+  sourceCategoryName?: string;
+  sourceSubcategoryName?: string;
+  sourceTransactionType?: string;
+  sourceCurrency?: string;
+  sourceTime?: string;
+  sourceNote?: string;
+  classificationFlag?: MoneyManagerClassificationFlag;
+  reportingCategory?: 'income' | 'expense' | 'transfer';
   createdAt: string;
   updatedAt: string;
 }
@@ -1719,6 +1785,7 @@ export interface CreateTransferTransactionInput {
   financialCalendarEventId?: string;
   scheduledEventId?: string;
   occurrenceDate?: string;
+  balanceImpactMode?: BalanceImpactMode;
 }
 
 export interface CreateExpenseTransactionInput {
@@ -1726,8 +1793,9 @@ export interface CreateExpenseTransactionInput {
   subcategoryId: string;
   amount: number;
   date: string; // YYYY-MM-DD
-  paymentSourceType: CashflowPaymentSourceType;
+  paymentSourceType: CashflowPaymentSourceType | 'external';
   paymentSourceId: string;
+  paymentSourceName?: string;
   merchant?: string;
   notes?: string;
   isSplit?: boolean;
@@ -1753,6 +1821,7 @@ export interface CreateExpenseTransactionInput {
   scheduledEventId?: string;
   occurrenceDate?: string;
   copiedFromTransactionId?: string;
+  balanceImpactMode?: BalanceImpactMode;
 }
 
 export interface RecordExpenseRefundInput {
@@ -1770,8 +1839,9 @@ export interface CreateIncomeTransactionInput {
   subcategoryId: string;
   amount: number;
   date: string; // YYYY-MM-DD
-  paymentSourceType: 'bank' | 'cash' | 'wallet';
+  paymentSourceType: 'bank' | 'cash' | 'wallet' | 'external';
   paymentSourceId: string;
+  paymentSourceName?: string;
   description?: string;
   notes?: string;
   recurringCommitmentId?: string;
@@ -1780,6 +1850,7 @@ export interface CreateIncomeTransactionInput {
   occurrenceDate?: string;
   // Financial Goal Contribution Linkage (Task 13)
   goalContributionDetails?: GoalContributionDetails;
+  balanceImpactMode?: BalanceImpactMode;
 }
 
 /** Recurring Commitments & Scheduled Events (Task 11) */

@@ -128,6 +128,7 @@ export function generateScheduledOccurrences(params: {
     cardId?: string
   ): CashflowTransaction | undefined => {
     return cashflowTransactions.find((tx) => {
+      if (tx.balanceImpactMode === 'TRACKING_ONLY') return false;
       // Direct scheduled event ID match
       if (tx.scheduledEventId && tx.scheduledEventId === occurrenceId) return true;
 
@@ -394,6 +395,7 @@ export function isOccurrenceAlreadyRecorded(
   if (occurrence.status === 'RECORDED' && occurrence.linkedTransactionId) return true;
 
   return cashflowTransactions.some((tx) => {
+    if (tx.balanceImpactMode === 'TRACKING_ONLY') return false;
     if (tx.scheduledEventId && tx.scheduledEventId === occurrence.id) return true;
     if (
       tx.recurringCommitmentId &&

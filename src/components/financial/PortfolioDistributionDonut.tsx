@@ -11,18 +11,16 @@ import {
 } from 'recharts';
 import type { PieSectorShapeProps } from 'recharts/types/polar/Pie';
 import {
-  PieChart as PieChartIcon,
   Banknote,
   Building2,
   TrendingUp,
   Wallet,
   HandCoins,
   CreditCard,
-  Layers,
   ArrowRight,
-  ShieldCheck,
 } from 'lucide-react';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee } from '../../utils/formatters';
+import { useChartTheme } from '../ui/ChartTheme';
 import { cn } from '../../utils/cn';
 
 interface AssetClassItem {
@@ -31,7 +29,6 @@ interface AssetClassItem {
   category: 'cash' | 'bank' | 'investment' | 'wallet' | 'receivables' | 'credit' | 'payables';
   value: number;
   color: string;
-  gradient: [string, string];
   icon: React.ElementType;
   route: string;
   type: 'asset' | 'liability';
@@ -63,10 +60,9 @@ const renderPortfolioSectorShape = (props: PieSectorShapeProps, selectedIndex: n
       startAngle={startAngle}
       endAngle={endAngle}
       fill={fill}
-      opacity={selectedIndex === null || expanded ? 1 : 0.45}
+      opacity={selectedIndex === null || expanded ? 1 : 0.42}
       style={{
-        filter: expanded ? 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' : undefined,
-        transition: 'opacity 200ms ease',
+        transition: 'opacity 180ms ease',
         cursor: 'pointer',
       }}
     />
@@ -78,24 +74,21 @@ const PortfolioDistributionTooltip: React.FC<any> = ({ active, payload, viewMode
     const item = payload[0].payload;
     return (
       <div
-        className="border p-3 rounded-2xl shadow-xl text-xs space-y-1 min-w-[150px]"
+        className="border p-3 rounded-2xl shadow-lg text-xs space-y-1 min-w-[155px]"
         style={{
           backgroundColor: 'var(--chart-tooltip-bg)',
           borderColor: 'var(--chart-tooltip-border)',
           color: 'var(--chart-tooltip-text)',
         }}
       >
-        <div className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>
-          <span
-            className="w-2.5 h-2.5 rounded-full"
-            style={{ backgroundColor: item.color }}
-          />
+        <div className="flex items-center gap-1.5 font-semibold text-[var(--chart-tooltip-text)]">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
           <span>{item.name}</span>
         </div>
-        <div className="font-mono text-sm font-extrabold tabular-nums" style={{ color: 'var(--chart-tooltip-text)' }}>
+        <div className="font-heading text-sm font-semibold af-tabular-num text-[var(--chart-tooltip-text)]">
           {formatRupee(item.value)}
         </div>
-        <div className="text-[11px] font-mono font-semibold" style={{ color: 'var(--color-accent-primary)' }}>
+        <div className="text-[11px] font-medium af-tabular-num text-[var(--color-accent-primary)]">
           {item.formattedPct}% of {viewMode === 'assets' ? 'Total Assets' : 'Portfolio'}
         </div>
       </div>
@@ -114,14 +107,13 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
   payablesTotal,
   totalAssets,
   totalLiabilities,
-  netWorth,
   className,
 }) => {
   const navigate = useNavigate();
+  const chartTheme = useChartTheme();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<'assets' | 'all'>('assets');
 
-  // Asset classes distribution data (strictly positive asset items)
   const assetItems = useMemo<AssetClassItem[]>(() => {
     const list: AssetClassItem[] = [
       {
@@ -129,8 +121,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Investments & Equities',
         category: 'investment',
         value: Math.max(0, investmentTotal),
-        color: '#10b981', // Emerald
-        gradient: ['#34d399', '#059669'],
+        color: chartTheme.series[0],
         icon: TrendingUp,
         route: '/investments',
         type: 'asset',
@@ -140,8 +131,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Bank Accounts & FDs',
         category: 'bank',
         value: Math.max(0, bankTotal),
-        color: '#3b82f6', // Blue
-        gradient: ['#60a5fa', '#2563eb'],
+        color: chartTheme.series[1],
         icon: Building2,
         route: '/banks',
         type: 'asset',
@@ -151,8 +141,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Physical Cash Vault',
         category: 'cash',
         value: Math.max(0, cashTotal),
-        color: '#f59e0b', // Amber
-        gradient: ['#fbbf24', '#d97706'],
+        color: chartTheme.series[2],
         icon: Banknote,
         route: '/cash-denominations',
         type: 'asset',
@@ -162,8 +151,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Digital Wallets',
         category: 'wallet',
         value: Math.max(0, walletTotal),
-        color: '#8b5cf6', // Purple/Violet
-        gradient: ['#a78bfa', '#7c3aed'],
+        color: chartTheme.series[3],
         icon: Wallet,
         route: '/wallets',
         type: 'asset',
@@ -173,34 +161,26 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Dues & Receivables',
         category: 'receivables',
         value: Math.max(0, receivablesTotal),
-        color: '#06b6d4', // Cyan
-        gradient: ['#22d3ee', '#0891b2'],
+        color: chartTheme.series[4],
         icon: HandCoins,
         route: '/dues-receivables',
         type: 'asset',
       },
     ];
-
     return list.filter((item) => item.value > 0);
-  }, [investmentTotal, bankTotal, cashTotal, walletTotal, receivablesTotal]);
+  }, [investmentTotal, bankTotal, cashTotal, walletTotal, receivablesTotal, chartTheme.series]);
 
-  // Gross Assets Total (sum of active asset classes or canonical totalAssets)
   const grossAssets = useMemo(() => {
     const sum = assetItems.reduce((acc, item) => acc + item.value, 0);
     return Math.max(sum, totalAssets || 0);
   }, [assetItems, totalAssets]);
 
-  // Gross Liabilities Total
   const grossLiabilities = useMemo(() => {
     return Math.max(0, (creditCardTotal || 0) + (payablesTotal || 0), totalLiabilities || 0);
   }, [creditCardTotal, payablesTotal, totalLiabilities]);
 
-  // Net Capital = Assets minus Liabilities
-  const netCapital = useMemo(() => {
-    return grossAssets - grossLiabilities;
-  }, [grossAssets, grossLiabilities]);
+  const netCapital = useMemo(() => grossAssets - grossLiabilities, [grossAssets, grossLiabilities]);
 
-  // Liabilities items for Net Capital deductions breakdown
   const liabilityItems = useMemo<AssetClassItem[]>(() => {
     const list: AssetClassItem[] = [];
     if (creditCardTotal > 0) {
@@ -209,8 +189,7 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Credit Card Dues',
         category: 'credit',
         value: creditCardTotal,
-        color: '#f43f5e',
-        gradient: ['#fb7185', '#e11d48'],
+        color: chartTheme.negative,
         icon: CreditCard,
         route: '/credit',
         type: 'liability',
@@ -222,33 +201,23 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         name: 'Payables (You Owe)',
         category: 'payables',
         value: payablesTotal,
-        color: '#ec4899',
-        gradient: ['#f472b6', '#db2777'],
+        color: chartTheme.warning,
         icon: HandCoins,
         route: '/dues-receivables',
         type: 'liability',
       });
     }
     return list;
-  }, [creditCardTotal, payablesTotal]);
+  }, [creditCardTotal, payablesTotal, chartTheme.negative, chartTheme.warning]);
 
-  // The Pie Chart exclusively represents the Asset Allocation so assets and liabilities are never mixed
   const pieData = useMemo(() => {
-    if (grossAssets <= 0 || assetItems.length === 0) {
-      return [];
-    }
-
-    // Hare-Niemeyer / Largest Remainder algorithm to guarantee exact 100.0% sum
+    if (grossAssets <= 0 || assetItems.length === 0) return [];
     let roundedSum = 0;
     const mapped = assetItems.map((item) => {
       const rawPct = (item.value / grossAssets) * 100;
       const rounded = Math.round(rawPct * 10) / 10;
       roundedSum += rounded;
-      return {
-        ...item,
-        percentage: rawPct,
-        roundedPct: rounded,
-      };
+      return { ...item, percentage: rawPct, roundedPct: rounded };
     });
 
     const diff = Math.round((100.0 - roundedSum) * 10) / 10;
@@ -264,56 +233,42 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
       mapped[maxIdx].roundedPct = Math.round((mapped[maxIdx].roundedPct + diff) * 10) / 10;
     }
 
-    return mapped.map((item) => ({
-      ...item,
-      formattedPct: item.roundedPct.toFixed(1),
-    }));
+    return mapped.map((item) => ({ ...item, formattedPct: item.roundedPct.toFixed(1) }));
   }, [assetItems, grossAssets]);
 
-  // Active highlighted slice info
-  const activeItem = useMemo(() => {
-    if (activeIndex !== null && pieData[activeIndex]) {
-      return pieData[activeIndex];
-    }
-    return null;
-  }, [activeIndex, pieData]);
+  const activeItem = activeIndex !== null && pieData[activeIndex] ? pieData[activeIndex] : null;
 
-  if (grossAssets === 0) {
-    return null;
-  }
+  if (grossAssets === 0) return null;
 
   return (
-    <motion.div
+    <motion.section
       id="portfolio-distribution-donut-section"
-      initial={{ opacity: 0, y: 20 }}
+      data-ui-v2=""
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as any }}
+      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] as any }}
       className={cn(
-        'p-5 sm:p-6 rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900/95 dark:via-slate-900/80 dark:to-slate-950/90 border border-slate-200/90 dark:border-slate-800/80 shadow-md shadow-slate-200/40 dark:shadow-xl backdrop-blur-sm space-y-5',
+        'p-5 sm:p-6 rounded-3xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-sm space-y-5',
         className
       )}
     >
-      {/* Header with Title and Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 border border-cyan-200 dark:border-cyan-800/50 text-cyan-600 dark:text-cyan-400">
-            <PieChartIcon className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-800 dark:text-white font-heading tracking-tight flex items-center gap-2">
-              <span>Asset Distribution</span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                {pieData.length} Classes
-              </span>
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[var(--color-divider)]">
+        <div>
+          <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+            Portfolio Allocation
+          </span>
+          <div className="flex items-baseline gap-2.5">
+            <h3 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
+              Asset Distribution
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Percentage allocation across your liquid, invested &amp; credit assets
-            </p>
+            <span className="text-xs text-[var(--color-text-muted)] af-tabular-num">
+              {pieData.length} classes
+            </span>
           </div>
         </div>
 
-        {/* View Mode Toggle */}
-        <div className="flex items-center self-start sm:self-auto bg-slate-100 dark:bg-slate-950/90 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+        <div className="inline-flex items-center p-1 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[11px] self-start sm:self-auto">
           <button
             type="button"
             onClick={() => {
@@ -321,10 +276,10 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
               setActiveIndex(null);
             }}
             className={cn(
-              'px-3 py-1.5 rounded-lg font-medium transition-all font-heading select-none cursor-pointer',
+              'px-3 py-1.5 rounded-full font-semibold transition-colors cursor-pointer',
               viewMode === 'assets'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
             )}
           >
             Asset Classes
@@ -336,10 +291,10 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
               setActiveIndex(null);
             }}
             className={cn(
-              'px-3 py-1.5 rounded-lg font-medium transition-all font-heading select-none cursor-pointer',
+              'px-3 py-1.5 rounded-full font-semibold transition-colors cursor-pointer',
               viewMode === 'all'
-                ? 'bg-cyan-600 text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-[var(--color-accent-primary)] text-[var(--color-text-inverse)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
             )}
           >
             Net Capital
@@ -347,99 +302,94 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
         </div>
       </div>
 
-      {/* Main Content Grid: Donut Chart on Left, Legend Breakdown on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center pt-1">
-        {/* Donut Chart Visual */}
+      {/* Main Content */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        {/* Donut Visual */}
         <div className="lg:col-span-5 flex flex-col items-center justify-center">
           <div className="w-full h-56 sm:h-64 relative flex items-center justify-center">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  shape={(props: PieSectorShapeProps) => renderPortfolioSectorShape(props, activeIndex)}
+                  shape={(props: PieSectorShapeProps) =>
+                    renderPortfolioSectorShape(props, activeIndex)
+                  }
                   data={pieData}
                   cx="50%"
                   cy="50%"
                   innerRadius={72}
                   outerRadius={96}
-                  paddingAngle={3}
+                  paddingAngle={2.5}
                   dataKey="value"
                   stroke="none"
                   onMouseEnter={(_data, index) => setActiveIndex(index)}
                   onMouseLeave={() => setActiveIndex(null)}
                   onClick={(entry) => {
                     const route = (entry?.payload as AssetClassItem | undefined)?.route;
-                    if (route) {
-                      navigate(route);
-                    }
+                    if (route) navigate(route);
                   }}
                 >
                   {pieData.map((entry, index) => (
-                    <Cell
-                      key={`donut-cell-${entry.id}-${index}`}
-                      fill={entry.color}
-                    />
+                    <Cell key={`donut-cell-${entry.id}-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
                 <Tooltip content={<PortfolioDistributionTooltip viewMode={viewMode} />} />
               </PieChart>
             </ResponsiveContainer>
 
-            {/* Center Dynamic Label in Donut Ring */}
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
               {activeItem ? (
                 <>
                   <span
-                    className="text-[10px] font-bold uppercase tracking-wider line-clamp-1 max-w-[110px]"
+                    className="text-[10px] font-semibold uppercase tracking-wider line-clamp-1 max-w-[116px]"
                     style={{ color: activeItem.color }}
                   >
                     {activeItem.name}
                   </span>
-                  <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">
+                  <span className="font-heading text-lg font-semibold text-[var(--color-text-primary)] leading-tight mt-0.5 af-tabular-num">
                     {formatRupee(activeItem.value)}
                   </span>
-                  <span className="text-[11px] font-bold font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                  <span className="text-[11px] font-medium text-[var(--color-text-muted)] af-tabular-num mt-0.5">
                     {activeItem.formattedPct}%
                   </span>
                 </>
               ) : viewMode === 'all' ? (
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 font-heading">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                     Net Capital
                   </span>
-                  <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">
+                  <span className="font-heading text-lg font-semibold text-[var(--color-text-primary)] leading-tight mt-1 af-tabular-num">
                     {formatRupee(netCapital)}
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-sans mt-0.5">
+                  <span className="text-[10px] text-[var(--color-text-dim)] mt-0.5">
                     Assets − Liabilities
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 font-heading">
+                  <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                     Total Assets
                   </span>
-                  <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono leading-tight mt-0.5">
+                  <span className="font-heading text-lg font-semibold text-[var(--color-text-primary)] leading-tight mt-1 af-tabular-num">
                     {formatRupee(grossAssets)}
                   </span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-sans mt-0.5">
-                    100% Allocated
+                  <span className="text-[10px] text-[var(--color-text-dim)] mt-0.5">
+                    100% allocated
                   </span>
                 </>
               )}
             </div>
           </div>
 
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-1">
-            Tap on any slice to filter and navigate to that asset class
+          <span className="text-[11px] text-[var(--color-text-dim)] text-center mt-1">
+            Select any slice to inspect its module
           </span>
         </div>
 
-        {/* Legend Breakdown Grid */}
-        <div className="lg:col-span-7 space-y-2.5">
+        {/* Legend Rows */}
+        <div className="lg:col-span-7 divide-y divide-[var(--color-divider)]">
           {pieData.map((item, idx) => {
             const Icon = item.icon;
             const isHovered = activeIndex === idx;
-
             return (
               <div
                 key={item.id}
@@ -447,113 +397,91 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
                 onMouseLeave={() => setActiveIndex(null)}
                 onClick={() => navigate(item.route)}
                 className={cn(
-                  'p-3 sm:p-3.5 rounded-2xl border transition-all cursor-pointer select-none group',
-                  isHovered
-                    ? 'bg-slate-100/90 dark:bg-slate-800/90 border-slate-300 dark:border-slate-600 shadow-md scale-[1.01]'
-                    : 'bg-slate-50/80 dark:bg-slate-950/60 border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-100/60 dark:hover:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700'
+                  'py-3.5 px-2.5 -mx-2.5 rounded-xl transition-colors cursor-pointer select-none group',
+                  isHovered ? 'bg-[var(--color-bg-subtle)]' : 'hover:bg-[var(--color-bg-subtle)]'
                 )}
               >
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="p-1.5 rounded-xl border flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor: `${item.color}15`,
-                        borderColor: `${item.color}35`,
-                        color: item.color,
-                      }}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div className="truncate">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-300 transition-colors truncate">
-                          {item.name}
-                        </span>
-                      </div>
-                    </div>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <Icon className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" />
+                    <span className="text-[13px] font-semibold text-[var(--color-text-primary)] group-hover:text-[var(--color-accent-primary)] transition-colors truncate">
+                      {item.name}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2.5 text-right shrink-0">
+                  <div className="flex items-center gap-3 text-right shrink-0">
                     <div>
-                      <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white font-mono">
+                      <div className="font-heading text-sm font-semibold text-[var(--color-text-primary)] af-tabular-num">
                         {formatRupee(item.value)}
                       </div>
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
                         {item.formattedPct}%
                       </div>
                     </div>
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-400 group-hover:text-white group-hover:bg-cyan-600 transition-all">
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] transition-colors" />
                   </div>
                 </div>
 
-                {/* Progress Bar representation */}
-                <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-900 overflow-hidden">
+                <div className="w-full h-1 rounded-full bg-[var(--color-bg-subtle)] overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${item.percentage}%`,
-                      backgroundColor: item.color,
-                    }}
+                    style={{ width: `${item.percentage}%`, backgroundColor: item.color }}
                   />
                 </div>
               </div>
             );
           })}
 
-          {/* Net Capital Mode: Dedicated Liabilities and Net Worth Summary */}
           {viewMode === 'all' && (
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="pt-4 space-y-3">
               {liabilityItems.length > 0 ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-rose-500 uppercase tracking-wider px-1">
-                    <span>Liabilities &amp; Dues Offset</span>
-                    <span className="font-mono font-bold">−{formatRupee(grossLiabilities)}</span>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-negative)]">
+                    <span className="af-editorial-eyebrow">Liabilities Offset</span>
+                    <span className="af-tabular-num">−{formatRupee(grossLiabilities)}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {liabilityItems.map((liab) => {
                       const LiabIcon = liab.icon;
                       return (
-                        <div
+                        <button
                           key={liab.id}
+                          type="button"
                           onClick={() => navigate(liab.route)}
-                          className="p-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/60 dark:border-rose-900/40 flex items-center justify-between cursor-pointer hover:border-rose-400 transition-colors"
+                          className="p-2.5 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-between cursor-pointer text-left"
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="p-1 rounded-lg bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400">
-                              <LiabIcon className="w-3.5 h-3.5" />
-                            </div>
-                            <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
-                              {liab.name}
-                            </span>
-                          </div>
-                          <span className="text-xs font-mono font-bold text-rose-600 dark:text-rose-400 shrink-0">
+                          <span className="flex items-center gap-2 min-w-0 text-xs font-medium text-[var(--color-text-primary)]">
+                            <LiabIcon className="w-3.5 h-3.5 text-[var(--color-negative)] shrink-0" />
+                            <span className="truncate">{liab.name}</span>
+                          </span>
+                          <span className="text-xs font-semibold text-[var(--color-negative)] af-tabular-num shrink-0 ml-2">
                             −{formatRupee(liab.value)}
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
               ) : (
-                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 px-1 font-medium">
-                  Zero liabilities recorded • Net Capital equals Total Assets
-                </div>
+                <p className="text-[11px] text-[var(--color-positive)] font-medium">
+                  Zero liabilities recorded · Net Capital equals Total Assets
+                </p>
               )}
 
-              {/* Net Capital Result Strip */}
-              <div className="p-3 rounded-2xl bg-cyan-950/20 dark:bg-cyan-950/40 border border-cyan-500/30 flex items-center justify-between">
+              <div className="p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-bold text-cyan-400 block font-heading">
+                  <span className="text-xs font-semibold text-[var(--color-text-primary)] block">
                     Net Capital (Net Worth)
                   </span>
-                  <span className="text-[10px] text-slate-400">
-                    Gross Assets ({formatRupee(grossAssets)}) − Liabilities ({formatRupee(grossLiabilities)})
+                  <span className="text-[10px] text-[var(--color-text-dim)] af-tabular-num">
+                    {formatRupee(grossAssets)} − {formatRupee(grossLiabilities)}
                   </span>
                 </div>
-                <span className="text-sm sm:text-base font-black font-mono text-white">
+                <span className="font-heading text-base font-semibold text-[var(--color-text-primary)] af-tabular-num">
                   {formatRupee(netCapital)}
                 </span>
               </div>
@@ -561,6 +489,6 @@ export const PortfolioDistributionDonut: React.FC<PortfolioDistributionDonutProp
           )}
         </div>
       </div>
-    </motion.div>
+    </motion.section>
   );
 };

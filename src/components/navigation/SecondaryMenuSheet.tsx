@@ -12,7 +12,6 @@ import {
   Shield,
   ShieldCheck,
   ShieldAlert,
-  Download,
   Info,
   ChevronRight,
   Lock,
@@ -25,7 +24,7 @@ import {
 import { BottomSheet } from '../ui/BottomSheet';
 import { AfinityLogo } from '../brand/AfinityLogo';
 import { useSecurity } from '../../context/SecurityContext';
-import { SECONDARY_NAV_ITEMS } from '../../utils/constants';
+import { MORE_MENU_GROUPS, ModuleLauncherItem } from '../../utils/navigationConfig';
 
 interface SecondaryMenuSheetProps {
   isOpen: boolean;
@@ -35,6 +34,65 @@ interface SecondaryMenuSheetProps {
   onImportData?: () => void;
   onOpenPdfModal?: () => void;
   onOpenCategories?: () => void;
+}
+
+const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
+  ShieldAlert,
+  ShieldCheck,
+  Calendar,
+  FileText,
+  Banknote,
+  Building2,
+  Smartphone,
+  BookOpen,
+  Sparkles,
+  History,
+  ArrowLeftRight,
+  Tags,
+  UploadCloud,
+  Settings,
+  Database,
+};
+
+function getToneStyles(tone: ModuleLauncherItem['tone']): React.CSSProperties {
+  switch (tone) {
+    case 'positive':
+      return {
+        backgroundColor: 'var(--color-positive-soft)',
+        borderColor: 'var(--color-positive-border)',
+        color: 'var(--color-positive)',
+      };
+    case 'warning':
+      return {
+        backgroundColor: 'var(--color-warning-soft)',
+        borderColor: 'var(--color-warning-border)',
+        color: 'var(--color-warning)',
+      };
+    case 'negative':
+      return {
+        backgroundColor: 'var(--color-negative-soft)',
+        borderColor: 'var(--color-negative-border)',
+        color: 'var(--color-negative)',
+      };
+    case 'info':
+      return {
+        backgroundColor: 'var(--color-info-soft)',
+        borderColor: 'var(--color-info-border)',
+        color: 'var(--color-info)',
+      };
+    case 'accent':
+      return {
+        backgroundColor: 'var(--color-accent-primary-soft)',
+        borderColor: 'var(--color-border-highlight)',
+        color: 'var(--color-accent-primary)',
+      };
+    default:
+      return {
+        backgroundColor: 'var(--color-bg-elevated)',
+        borderColor: 'var(--color-border-default)',
+        color: 'var(--color-text-secondary)',
+      };
+  }
 }
 
 export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
@@ -49,84 +107,33 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
   const navigate = useNavigate();
   const { isPasscodeConfigured, lockVault } = useSecurity();
 
-  const handleItemClick = (key: string) => {
+  const handleItemClick = (item: ModuleLauncherItem) => {
     onClose();
-    switch (key) {
-      case 'health':
-        navigate('/health');
-        break;
-      case 'integrity':
-        navigate('/integrity');
-        break;
-      case 'sips':
-        navigate('/investments?tab=sips');
-        break;
-      case 'pdf_export':
-        onOpenPdfModal?.();
-        break;
-      case 'cash':
-        navigate('/cash-denominations');
-        break;
-      case 'banks':
-        navigate('/banks');
-        break;
-      case 'wallets':
-        navigate('/wallets');
-        break;
-      case 'khatabook':
-        navigate('/dues-receivables');
-        break;
-      case 'ipo':
-        navigate('/ipo-tracker');
-        break;
-      case 'widgets':
-        navigate('/widgets');
-        break;
-      case 'snapshots':
-        navigate('/analysis');
-        break;
-      case 'cashflow':
-        navigate('/cashflow');
-        break;
-      case 'categories':
-        if (onOpenCategories) {
-          onOpenCategories();
-        } else {
-          navigate('/categories');
-        }
-        break;
-      case 'import_data':
-        onImportData?.();
-        break;
-      case 'settings':
-        onOpenSettings?.();
-        break;
-      case 'backup':
-        onExportData?.();
-        break;
-      default:
-        break;
+    if (item.modalKey) {
+      switch (item.modalKey) {
+        case 'pdf_export':
+          onOpenPdfModal?.();
+          return;
+        case 'categories':
+          if (onOpenCategories) {
+            onOpenCategories();
+          } else {
+            navigate('/categories');
+          }
+          return;
+        case 'import_data':
+          onImportData?.();
+          return;
+        case 'backup':
+          onExportData?.();
+          return;
+        case 'settings':
+          onOpenSettings?.();
+          return;
+      }
     }
-  };
-
-  const getIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'ShieldAlert': return <ShieldAlert className="w-5 h-5 text-cyan-400" />;
-      case 'ShieldCheck': return <ShieldCheck className="w-5 h-5 text-emerald-400" />;
-      case 'Calendar': return <Calendar className="w-5 h-5 text-cyan-400" />;
-      case 'FileText': return <FileText className="w-5 h-5 text-cyan-400" />;
-      case 'Banknote': return <Banknote className="w-5 h-5 text-amber-400" />;
-      case 'Building2': return <Building2 className="w-5 h-5 text-blue-400" />;
-      case 'Smartphone': return <Smartphone className="w-5 h-5 text-cyan-400" />;
-      case 'BookOpen': return <BookOpen className="w-5 h-5 text-purple-400" />;
-      case 'Sparkles': return <Sparkles className="w-5 h-5 text-emerald-400" />;
-      case 'History': return <History className="w-5 h-5 text-teal-400" />;
-      case 'ArrowLeftRight': return <ArrowLeftRight className="w-5 h-5 text-cyan-400" />;
-      case 'Tags': return <Tags className="w-5 h-5 text-cyan-400" />;
-      case 'UploadCloud': return <UploadCloud className="w-5 h-5 text-cyan-400" />;
-      case 'Settings': return <Settings className="w-5 h-5 text-slate-300" />;
-      case 'Database': return <Database className="w-5 h-5 text-indigo-400" />;
-      default: return <Info className="w-5 h-5 text-slate-400" />;
+    if (item.route) {
+      navigate(item.route);
     }
   };
 
@@ -134,78 +141,150 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Financial Modules & Tools"
-      subtitle="Explore secondary ledgers, vault tools, and settings"
+      title="Modules & Tools"
+      subtitle="Ledgers, analytics, exports, and vault preferences"
     >
-      <div className="space-y-4">
-        {/* Brand Banner */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#141f38] via-[#0d162b] to-[#080d1a] border border-slate-700/60 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <AfinityLogo size="sm" showWordmark={true} showTagline={true} />
-          </div>
-          <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-            PWA v1.0.0
+      <div data-ui-v2="" className="space-y-5 pb-2">
+        {/* Theme-aware Brand Banner */}
+        <div
+          className="p-3.5 rounded-2xl border flex items-center justify-between gap-3"
+          style={{
+            background: 'var(--gradient-hero)',
+            borderColor: 'var(--color-border-default)',
+          }}
+        >
+          <AfinityLogo size="sm" showWordmark={true} showTagline={true} />
+          <span
+            className="text-[10px] font-semibold uppercase tracking-[0.14em] shrink-0"
+            style={{ color: 'var(--color-text-muted)' }}
+          >
+            Local Vault
           </span>
         </div>
 
-        {/* Modules List */}
-        <div className="space-y-1.5">
-          {SECONDARY_NAV_ITEMS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              id={`secondary-menu-${item.key}`}
-              onClick={() => handleItemClick(item.key)}
-              className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-slate-900/70 hover:bg-slate-800/80 border border-slate-800 hover:border-slate-700 transition-all text-left cursor-pointer group active:scale-[0.99]"
+        {/* Grouped Single-Layer Module Lists */}
+        {MORE_MENU_GROUPS.map((group) => (
+          <section key={group.id} className="space-y-2">
+            <h3 className="af-editorial-eyebrow px-1">
+              {group.title}
+            </h3>
+            <div
+              className="rounded-2xl border overflow-hidden divide-y"
+              style={{
+                backgroundColor: 'var(--color-bg-card)',
+                borderColor: 'var(--color-border-card)',
+                borderStyle: 'solid',
+              }}
             >
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-slate-800 border border-slate-700/60 flex-shrink-0 group-hover:scale-105 transition-transform">
-                  {getIcon(item.iconName)}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-100 group-hover:text-white font-heading">
-                    {item.label}
-                  </h4>
-                  <p className="text-xs text-slate-400 font-normal">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
-            </button>
-          ))}
-        </div>
+              {group.items.map((item, idx) => {
+                const Icon = ICON_MAP[item.iconName] ?? Info;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    id={`secondary-menu-${item.key}`}
+                    onClick={() => handleItemClick(item)}
+                    className="w-full min-h-[58px] flex items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors cursor-pointer group hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-bg-subtle)]"
+                    style={
+                      idx > 0
+                        ? { borderTopColor: 'var(--color-divider)' }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span
+                        className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105"
+                        style={getToneStyles(item.tone)}
+                      >
+                        <Icon className="w-[18px] h-[18px]" />
+                      </span>
+                      <div className="min-w-0">
+                        <h4
+                          className="text-sm font-semibold font-heading truncate leading-tight"
+                          style={{ color: 'var(--color-text-primary)' }}
+                        >
+                          {item.label}
+                        </h4>
+                        <p
+                          className="text-xs truncate mt-0.5 leading-snug"
+                          style={{ color: 'var(--color-text-muted)' }}
+                        >
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight
+                      className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                      style={{ color: 'var(--color-text-dim)' }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
 
-        {/* Security & Backup info footer */}
+        {/* Quick Vault Lock Action */}
         {isPasscodeConfigured && (
           <button
             type="button"
+            id="secondary-menu-lock-vault"
             onClick={() => {
               onClose();
               lockVault();
             }}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-rose-950/30 hover:bg-rose-900/40 border border-rose-800/50 transition-all text-left cursor-pointer group"
+            className="w-full min-h-[58px] flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-colors text-left cursor-pointer group"
+            style={{
+              backgroundColor: 'var(--color-negative-soft)',
+              borderColor: 'var(--color-negative-border)',
+            }}
           >
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-rose-900/50 border border-rose-700/50 text-rose-400">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-rose-200 group-hover:text-rose-100 font-heading">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--color-bg-card)',
+                  borderColor: 'var(--color-negative-border)',
+                  color: 'var(--color-negative)',
+                }}
+              >
+                <Lock className="w-[18px] h-[18px]" />
+              </span>
+              <div className="min-w-0">
+                <h4
+                  className="text-sm font-bold font-heading truncate"
+                  style={{ color: 'var(--color-negative)' }}
+                >
                   Lock Financial Vault Now
                 </h4>
-                <p className="text-xs text-rose-400/80 font-normal">
+                <p
+                  className="text-xs truncate mt-0.5"
+                  style={{ color: 'var(--color-text-secondary)' }}
+                >
                   Immediate screen lock protection
                 </p>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-rose-400" />
+            <ChevronRight
+              className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+              style={{ color: 'var(--color-negative)' }}
+            />
           </button>
         )}
 
-        <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 flex items-center gap-2">
-          <Shield className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-          <span>Single-user private offline-first ledger. Ready for Cloud Sync.</span>
+        <div
+          className="p-3 rounded-xl border text-[11px] flex items-center gap-2.5"
+          style={{
+            backgroundColor: 'var(--color-bg-subtle)',
+            borderColor: 'var(--color-border-subtle)',
+            color: 'var(--color-text-muted)',
+          }}
+        >
+          <Shield
+            className="w-4 h-4 shrink-0"
+            style={{ color: 'var(--color-accent-primary)' }}
+          />
+          <span>Private offline-first personal ledger stored locally on this device.</span>
         </div>
       </div>
     </BottomSheet>

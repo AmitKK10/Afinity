@@ -35,8 +35,11 @@ import {
   Coins,
   Target,
   Copy,
+  FileSpreadsheet,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useFinancialData } from '../../context/FinancialDataContext';
+import { repository } from '../../services/repository';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
 import { Modal } from '../../components/ui/Modal';
 import { AddExpenseModal, InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
@@ -56,6 +59,10 @@ import { FinancialGoalsCard } from '../../components/cashflow/FinancialGoalsCard
 import { FinancialGoalsHubModal } from '../../components/cashflow/FinancialGoalsHubModal';
 import { FinancialGoalFormModal } from '../../components/cashflow/FinancialGoalFormModal';
 import { RecordInvestmentModal, InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
+import { MoneyManagerImportModal } from '../../components/cashflow/MoneyManagerImportModal';
+import { MoneyManagerReconciliationModal } from '../../components/cashflow/MoneyManagerReconciliationModal';
+import type { MoneyManagerParseResult } from '../../services/moneyManagerParser';
+import type { FinancialStateComparison } from '../../services/moneyManagerImportService';
 import {
   CashflowTransaction,
   KhatabookEntry,
@@ -118,6 +125,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     resetAndSeedSmartSplitTestData,
     categoryBudgets,
     saveCategoryBudget,
+    settings,
+    refreshAllData,
   } = useFinancialData();
 
   // Current selected month for Cashflow period filtering
@@ -152,6 +161,35 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
   const [inspectingTransaction, setInspectingTransaction] = useState<CashflowTransaction | null>(null);
   const [isResetTestModalOpen, setIsResetTestModalOpen] = useState<boolean>(false);
   const [isResettingTest, setIsResettingTest] = useState<boolean>(false);
+
+  // MM-01 Historical Import, Reconciliation & Filters
+  const [isMmImportModalOpen, setIsMmImportModalOpen] = useState<boolean>(false);
+  const [isMmReconModalOpen, setIsMmReconModalOpen] = useState<boolean>(false);
+  const [mmReconParseResult, setMmReconParseResult] = useState<MoneyManagerParseResult | null>(null);
+  const [mmReconBalanceCmp, setMmReconBalanceCmp] = useState<FinancialStateComparison | undefined>(undefined);
+  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'AFINITY_NATIVE' | 'MONEY_MANAGER' | 'TRACKING_ONLY' | 'LINKED_ACCOUNTING'>('ALL');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE' | 'TRANSFER'>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [accountFilter, setAccountFilter] = useState<string>('ALL');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
+
+  const defaultRecordingMode = settings?.defaultCashflowRecordingMode ?? 'TRACKING_ONLY';
+
+  const handleToggleDefaultRecordingMode = async (nextMode: 'TRACKING_ONLY' | 'LINKED_ACCOUNTING') => {
+    try {
+      await repository.updateSettings({ defaultCashflowRecordingMode: nextMode });
+      await refreshAllData();
+      onToast?.(
+        nextMode === 'TRACKING_ONLY'
+          ? 'New manual Cashflow entries now default to Tracking Only (no balance changes).'
+          : 'New manual Cashflow entries now default to Linked Accounting. Existing records are untouched.'
+      );
+    } catch (err: any) {
+      onToast?.(err?.message || 'Unable to update recording mode.');
+    }
+  };
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -333,9 +371,11 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     else handleRecordExpenseFromUpcoming(occ);
   };
 
-  // Quick Copy / Duplicate Transaction (Task 18)
+  // Quick Copy / Duplicate Transaction (Task 18 & MM-01)
   const handleCopyTransaction = (tx: CashflowTransaction) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const nowLocal = new Date();
+    const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+    const preservedMode = tx.balanceImpactMode === 'TRACKING_ONLY' ? 'TRACKING_ONLY' : undefined;
 
     switch (tx.type) {
       case 'EXPENSE': {
@@ -364,7 +404,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
             ? (tx.totalAmount || tx.splitDetails?.totalAmount || tx.amount)
             : tx.amount,
           date: todayStr,
-          paymentSourceType: tx.paymentSourceType,
+          paymentSourceType: tx.paymentSourceType === 'external' ? 'bank' : tx.paymentSourceType,
           paymentSourceId: tx.paymentSourceId,
           merchant: tx.merchant || tx.description || '',
           notes: tx.notes || '',
@@ -374,6 +414,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
             ? (tx.splitDetails?.myShare !== undefined ? tx.splitDetails.myShare : tx.amount)
             : undefined,
           participants: cleanParticipants,
+          balanceImpactMode: preservedMode,
           // CRITICAL: NEVER copy original transaction IDs, audit IDs, transfer IDs, refund IDs, cashback IDs, or scheduled occurrence IDs
         });
         setIsAddExpenseModalOpen(true);
@@ -386,10 +427,11 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           subcategoryId: tx.subcategoryId,
           amount: tx.amount,
           date: todayStr,
-          paymentSourceType: ((tx.destinationType === 'credit_card' ? 'bank' : tx.destinationType) || (tx.paymentSourceType === 'credit_card' ? 'bank' : tx.paymentSourceType) || 'bank') as 'wallet' | 'cash' | 'bank',
+          paymentSourceType: (((tx.destinationType === 'credit_card' || tx.destinationType === 'external') ? 'bank' : tx.destinationType) || ((tx.paymentSourceType === 'credit_card' || tx.paymentSourceType === 'external') ? 'bank' : tx.paymentSourceType) || 'bank') as 'wallet' | 'cash' | 'bank',
           paymentSourceId: tx.destinationId || tx.paymentSourceId,
           description: tx.description || tx.merchant || '',
           notes: tx.notes || '',
+          balanceImpactMode: preservedMode,
           // CRITICAL: NEVER copy original transaction IDs, audit IDs, or scheduled occurrence IDs
         });
         setIsAddIncomeModalOpen(true);
@@ -397,8 +439,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       }
 
       case 'TRANSFER': {
-        const fromType = (tx.paymentSourceType === 'credit_card' ? 'bank' : tx.paymentSourceType) as 'bank' | 'cash' | 'wallet';
-        const toType = (tx.destinationType === 'credit_card' ? 'bank' : (tx.destinationType || 'bank')) as 'bank' | 'cash' | 'wallet';
+        const fromType = ((tx.paymentSourceType === 'credit_card' || tx.paymentSourceType === 'external') ? 'bank' : tx.paymentSourceType) as 'bank' | 'cash' | 'wallet';
+        const toType = ((tx.destinationType === 'credit_card' || tx.destinationType === 'external') ? 'bank' : (tx.destinationType || 'bank')) as 'bank' | 'cash' | 'wallet';
 
         setTransferInitialValues({
           fromEntityType: fromType,
@@ -408,6 +450,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           amount: tx.amount,
           date: todayStr,
           notes: tx.notes || '',
+          balanceImpactMode: preservedMode,
           // CRITICAL: NEVER copy original linkedTransferId, audit IDs, balance history IDs
         });
         setIsTransferModalOpen(true);
@@ -488,10 +531,50 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     now,
   ]);
 
-  // Filter transactions for currently selected month
+  // Filter transactions for currently selected month (or custom date range) + MM-01 source/mode filters
   const monthTransactions = useMemo<CashflowTransaction[]>(() => {
-    return (cashflowTransactions || []).filter((tx) => tx.date.startsWith(monthPrefix));
-  }, [cashflowTransactions, monthPrefix]);
+    return (cashflowTransactions || []).filter((tx) => {
+      if (customStartDate || customEndDate) {
+        if (customStartDate && tx.date < customStartDate) return false;
+        if (customEndDate && tx.date > customEndDate) return false;
+      } else if (!tx.date.startsWith(monthPrefix)) {
+        return false;
+      }
+      if (sourceFilter === 'MONEY_MANAGER' && tx.source !== 'MONEY_MANAGER') return false;
+      if (sourceFilter === 'AFINITY_NATIVE' && tx.source === 'MONEY_MANAGER') return false;
+      if (sourceFilter === 'TRACKING_ONLY' && tx.balanceImpactMode !== 'TRACKING_ONLY') return false;
+      if (sourceFilter === 'LINKED_ACCOUNTING' && tx.balanceImpactMode === 'TRACKING_ONLY') return false;
+      if (typeFilter !== 'ALL' && tx.type !== typeFilter) return false;
+      if (categoryFilter !== 'ALL' && (tx.categoryName || '') !== categoryFilter) return false;
+      if (accountFilter !== 'ALL' && (tx.sourceAccountName || tx.paymentSourceName || '') !== accountFilter) return false;
+      return true;
+    });
+  }, [cashflowTransactions, monthPrefix, sourceFilter, typeFilter, categoryFilter, accountFilter, customStartDate, customEndDate]);
+
+  const availableCategories = useMemo(
+    () =>
+      Array.from(new Set((cashflowTransactions || []).map((t) => t.categoryName).filter(Boolean) as string[])).sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    [cashflowTransactions]
+  );
+
+  const availableAccounts = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (cashflowTransactions || [])
+            .map((t) => t.sourceAccountName || t.paymentSourceName)
+            .filter(Boolean) as string[]
+        )
+      ).sort((a, b) => a.localeCompare(b)),
+    [cashflowTransactions]
+  );
+
+  const mmImportedCount = useMemo(
+    () => (cashflowTransactions || []).filter((t) => t.source === 'MONEY_MANAGER').length,
+    [cashflowTransactions]
+  );
 
   // Monthly Metrics
   const monthIncome = useMemo(() => {
@@ -860,7 +943,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             occ.type === "INCOME" ? "text-emerald-400" : "text-white"
                           )}
                         >
-                          {occ.type === "INCOME" ? "+₹" : "₹"}{formatRupee(occ.amount)}
+                          {occ.type === "INCOME" ? "+" : ""}{formatRupee(occ.amount)}
                         </span>
 
                         <div className="flex items-center gap-1.5">
@@ -1204,6 +1287,142 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
               </div>
             </div>
 
+            {/* MM-01 Import, Reconciliation, Recording Mode & Source Filter Toolbar */}
+            <div className="mb-4 p-3 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] space-y-2.5" data-ui-v2="">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    id="cashflow-mm-import-btn"
+                    onClick={() => setIsMmImportModalOpen(true)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition-opacity"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Import Money Manager Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="cashflow-mm-recon-btn"
+                    onClick={() => setIsMmReconModalOpen(true)}
+                    className="min-h-[38px] px-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Reconciliation{mmImportedCount > 0 ? ` (${mmImportedCount})` : ''}</span>
+                  </button>
+                </div>
+
+                {/* Default Manual Recording Mode Toggle */}
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <span className="text-[var(--color-text-muted)] font-medium hidden sm:inline">New Entry Mode:</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleToggleDefaultRecordingMode(
+                        defaultRecordingMode === 'TRACKING_ONLY' ? 'LINKED_ACCOUNTING' : 'TRACKING_ONLY'
+                      )
+                    }
+                    className={cn(
+                      'min-h-[36px] px-2.5 rounded-xl border font-semibold cursor-pointer transition-colors',
+                      defaultRecordingMode === 'TRACKING_ONLY'
+                        ? 'bg-amber-500/12 border-amber-500/35 text-amber-400'
+                        : 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400'
+                    )}
+                    title="Applies only to future manual Cashflow entries. Existing and imported transactions are never modified."
+                  >
+                    {defaultRecordingMode === 'TRACKING_ONLY' ? 'Tracking Only (Default)' : 'Linked Accounting'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedFilters((v) => !v)}
+                    className="min-h-[36px] px-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] inline-flex items-center gap-1 cursor-pointer"
+                    aria-label="Toggle transaction filters"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Filters</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Compact Source & Mode Filter Chips */}
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['ALL', 'All'],
+                    ['AFINITY_NATIVE', 'Native Afinity'],
+                    ['MONEY_MANAGER', 'Money Manager Imports'],
+                    ['TRACKING_ONLY', 'Tracking Only'],
+                    ['LINKED_ACCOUNTING', 'Linked Accounting'],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setSourceFilter(val)}
+                    className={cn(
+                      'min-h-[32px] px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors',
+                      sourceFilter === val
+                        ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] border-[var(--color-accent-primary)]'
+                        : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-subtle)]'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {showAdvancedFilters && (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                  <select
+                    aria-label="Filter by type"
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value as any)}
+                    className="min-h-[36px] px-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-primary)]"
+                  >
+                    <option value="ALL">All Types</option>
+                    <option value="INCOME">Income</option>
+                    <option value="EXPENSE">Expenses</option>
+                    <option value="TRANSFER">Transfers</option>
+                  </select>
+                  <select
+                    aria-label="Filter by category"
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="min-h-[36px] px-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-primary)]"
+                  >
+                    <option value="ALL">All Categories</option>
+                    {availableCategories.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter by account"
+                    value={accountFilter}
+                    onChange={(e) => setAccountFilter(e.target.value)}
+                    className="min-h-[36px] px-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-primary)]"
+                  >
+                    <option value="ALL">All Accounts</option>
+                    {availableAccounts.map((a) => (
+                      <option key={a} value={a}>{a}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    aria-label="Custom start date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="min-h-[36px] px-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-primary)]"
+                  />
+                  <input
+                    type="date"
+                    aria-label="Custom end date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="min-h-[36px] px-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-primary)]"
+                  />
+                </div>
+              )}
+            </div>
+
             {/* Transactions List or Empty State (Requirement 15: Filtered by Actual vs Upcoming) */}
             {transactionFilter === 'actual' ? (
               monthTransactions.length === 0 ? (
@@ -1248,7 +1467,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                     return (
                       <div
                         key={tx.id}
-                        className="p-3.5 rounded-2xl bg-slate-900/70 hover:bg-slate-850/80 border border-slate-800/80 hover:border-slate-700 transition-all flex items-center justify-between gap-3 group"
+                        className="p-3.5 rounded-2xl bg-slate-900/70 hover:bg-slate-850/80 border border-slate-800/80 hover:border-slate-700 transition-all flex flex-col gap-2.5 group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div
@@ -1278,7 +1497,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
                               <h4 className="text-xs sm:text-sm font-bold text-white truncate font-heading">
                                 {isTransfer
                                   ? tx.description || `${tx.paymentSourceName} → ${tx.destinationName}`
@@ -1309,6 +1528,16 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                                 <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-amber-950/70 border border-amber-800/60 text-amber-300 font-mono flex items-center gap-0.5">
                                   <Users className="w-2.5 h-2.5" />
                                   <span>Split</span>
+                                </span>
+                              )}
+                              {tx.source === 'MONEY_MANAGER' && (
+                                <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-indigo-950/80 border border-indigo-700/60 text-indigo-300 font-mono shrink-0">
+                                  Imported
+                                </span>
+                              )}
+                              {tx.balanceImpactMode === 'TRACKING_ONLY' && (
+                                <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded bg-amber-950/80 border border-amber-700/60 text-amber-300 font-mono shrink-0">
+                                  Tracking Only
                                 </span>
                               )}
                             </div>
@@ -1519,7 +1748,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                           </div>
                         </div>
 
-                        <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                        <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between flex-wrap gap-2">
                           <div
                             className={cn(
                               'text-sm sm:text-base font-black font-mono',
@@ -1544,7 +1773,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                               ? `${formatRupee(tx.amount)}`
                               : `−${formatRupee(tx.amount)}`}
                           </div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center flex-wrap gap-1.5 justify-end">
                             <span
                               className={cn(
                                 'text-[9.5px] uppercase font-bold tracking-wider font-heading px-1.5 py-0.2 rounded',
@@ -1574,8 +1803,10 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                                 : 'Expense'}
                             </span>
 
-                            {/* Refund Button for Expense Transactions (Task 8) */}
-                            {isExpense && (tx.refundDetails ? tx.refundDetails.remainingRefundable > 0 : true) && (
+                            {/* Refund Button for Expense Transactions (Task 8 — disabled for TRACKING_ONLY) */}
+                            {isExpense &&
+                              tx.balanceImpactMode !== 'TRACKING_ONLY' &&
+                              (tx.refundDetails ? tx.refundDetails.remainingRefundable > 0 : true) && (
                               <button
                                 type="button"
                                 id={`cashflow-refund-btn-${tx.id}`}
@@ -1913,6 +2144,30 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         transaction={refundingTransaction}
         onClose={() => setRefundingTransaction(null)}
         onSuccess={(msg) => onToast?.(msg)}
+      />
+
+      {/* MM-01 Money Manager Historical Import Wizard */}
+      <MoneyManagerImportModal
+        isOpen={isMmImportModalOpen}
+        onClose={() => setIsMmImportModalOpen(false)}
+        onImportComplete={(res, parsed) => {
+          setMmReconParseResult(parsed);
+          setMmReconBalanceCmp(res.balanceComparison);
+          onToast?.(`Imported ${res.batch.recordCount} Money Manager records in Tracking-Only mode (₹0 balance impact).`);
+        }}
+        onOpenReconciliation={(parsed, res) => {
+          setMmReconParseResult(parsed);
+          setMmReconBalanceCmp(res?.balanceComparison);
+          setIsMmReconModalOpen(true);
+        }}
+      />
+
+      {/* MM-01 Money Manager Reconciliation Dashboard */}
+      <MoneyManagerReconciliationModal
+        isOpen={isMmReconModalOpen}
+        onClose={() => setIsMmReconModalOpen(false)}
+        initialParseResult={mmReconParseResult}
+        initialBalanceComparison={mmReconBalanceCmp}
       />
 
       {/* Real Transfer Money Modal (Task 9 & 11) */}

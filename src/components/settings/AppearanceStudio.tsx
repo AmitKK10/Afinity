@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Monitor,
   Palette,
+  PanelBottom,
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
@@ -29,6 +30,8 @@ import {
   FONT_FAMILY_OPTIONS,
   FontFamilyId,
   FontScaleId,
+  NAVIGATION_STYLE_OPTIONS,
+  NavigationStyleId,
   NumberDisplayMode,
   NumberingSystemMode,
   THEME_PRESET_LIST,
@@ -561,6 +564,85 @@ export const AppearanceStudio: React.FC<AppearanceStudioProps> = ({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* 7. Navigation Style & Labels (UI Redesign 02) */}
+          <div className="space-y-2.5 pt-2 border-t border-[var(--color-border-subtle)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--color-text-primary)] flex items-center gap-1.5">
+                <PanelBottom className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                Mobile Navigation Bar
+              </span>
+              <span className="text-[10px] font-medium text-[var(--color-text-muted)]">
+                Instant preview
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {NAVIGATION_STYLE_OPTIONS.map((opt) => {
+                const selected = (appearance.navigationStyle ?? 'floating') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    id={`nav-style-${opt.id}`}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      void applyAndPersist(
+                        { navigationStyle: opt.id as NavigationStyleId },
+                        `✓ Navigation bar set to ${opt.label}`
+                      )
+                    }
+                    className={`min-h-[48px] px-2.5 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
+                        : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:border-[var(--color-border-strong)]'
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold block font-heading">
+                      {opt.label}
+                    </span>
+                    <span className="text-[10px] text-[var(--color-text-muted)] block leading-tight mt-0.5">
+                      {opt.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-[var(--color-text-primary)] block">
+                  Show Navigation Labels
+                </span>
+                <span className="text-[10px] text-[var(--color-text-muted)] block leading-snug">
+                  Turn off for an ultra-minimal icon dock (accessible labels stay active).
+                </span>
+              </div>
+              <button
+                type="button"
+                id="nav-labels-toggle"
+                role="switch"
+                aria-checked={appearance.showNavLabels !== false}
+                aria-label="Toggle navigation bar text labels"
+                onClick={() => {
+                  const next = appearance.showNavLabels === false;
+                  void applyAndPersist(
+                    { showNavLabels: next },
+                    next ? '✓ Navigation labels visible' : '✓ Compact icon-only navigation enabled'
+                  );
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors cursor-pointer shrink-0 ${
+                  appearance.showNavLabels !== false
+                    ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)]'
+                    : 'bg-[var(--color-bg-pill)] border-[var(--color-border-strong)]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                    appearance.showNavLabels !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
           </div>
         </div>

@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Shield,
   ShieldCheck,
   Building2,
   TrendingUp,
@@ -15,12 +14,11 @@ import {
   EyeOff,
   RefreshCw,
   ArrowRight,
-  Sparkles,
   Smartphone,
   ChevronRight,
 } from 'lucide-react';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { formatRupee, formatFinancialDate } from '../../utils/formatters';
+import { formatRupee } from '../../utils/formatters';
 import {
   findNextUpcomingCommitment,
   calculateWidgetPaymentSafety,
@@ -55,11 +53,9 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
     bankPosition,
     sipSafetyReport,
     isSyncing,
-    lastSyncedAt,
     refreshAllData,
   } = useFinancialData();
 
-  // Masking state for privacy (glanceable PWA widget mode)
   const [isMasked, setIsMasked] = useState<boolean>(() => {
     try {
       return localStorage.getItem('afinity_widget_mask') === 'true';
@@ -79,7 +75,6 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
     }
   };
 
-  // 1. Available Bank Balance (reusing existing calculations & accounts data)
   const activeBanks = useMemo(
     () => (bankAccounts || []).filter((b) => b?.status === 'active'),
     [bankAccounts]
@@ -91,7 +86,6 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
     return activeBanks.reduce((sum, b) => sum + Math.max(0, Number(b?.balance || 0)), 0);
   }, [bankPosition, activeBanks]);
 
-  // 2. Investment Portfolio Value & P&L
   const activeInvs = useMemo(
     () => (investments || []).filter((i) => i?.status === 'active' || i?.status !== 'archived'),
     [investments]
@@ -106,7 +100,6 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
       : calculateTotalInvestmentValue(activeInvs);
   }, [investmentValuation, activeInvs]);
 
-  // 3. Credit Card Total Outstanding
   const activeCards = useMemo(
     () => (creditCards || []).filter((c) => c?.status !== 'archived' && c?.status !== 'closed'),
     [creditCards]
@@ -122,338 +115,292 @@ export const QuickFinancialSnapshot: React.FC<QuickFinancialSnapshotProps> = ({
     );
   }, [creditPosition, activeCards]);
 
-  // 4. Next Upcoming Commitment (SIP deduction or Credit Card statement due)
-  const nextCommitment = useMemo(() => {
-    return findNextUpcomingCommitment(sips || [], creditCards || [], 'auto');
-  }, [sips, creditCards]);
+  const nextCommitment = useMemo(
+    () => findNextUpcomingCommitment(sips || [], creditCards || [], 'auto'),
+    [sips, creditCards]
+  );
 
-  // 5. Payment Safety Status (reusing core calculation)
-  const paymentSafety = useMemo(() => {
-    return calculateWidgetPaymentSafety(
-      availableBankBalance,
-      nextCommitment,
-      creditPosition,
-      sipSafetyReport
-    );
-  }, [availableBankBalance, nextCommitment, creditPosition, sipSafetyReport]);
+  const paymentSafety = useMemo(
+    () =>
+      calculateWidgetPaymentSafety(
+        availableBankBalance,
+        nextCommitment,
+        creditPosition,
+        sipSafetyReport
+      ),
+    [availableBankBalance, nextCommitment, creditPosition, sipSafetyReport]
+  );
 
   const isSafe = paymentSafety.status === 'SAFE';
   const isWarning = paymentSafety.status === 'WARNING';
   const isCritical = paymentSafety.status === 'CRITICAL';
 
-  // Mask helper
   const val = (formatted: string) => (isMasked ? '••••••' : formatted);
 
   return (
     <section
       id="quick-financial-snapshot-panel"
+      data-ui-v2=""
       aria-label="Quick Financial Snapshot"
       className={cn(
-        'af-hero group relative overflow-hidden rounded-2xl p-4 sm:p-5 transition-colors',
+        'af-hero relative overflow-hidden rounded-3xl p-5 sm:p-6 transition-colors space-y-5',
         className
       )}
     >
-      {/* Header bar */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border-subtle)]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-accent-primary)] flex-shrink-0">
-            <Shield className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)] font-heading">
-                Quick Financial Snapshot
-              </h2>
-              <span className="px-1.5 py-0.5 rounded-md bg-[var(--color-bg-pill)] border border-[var(--color-border-subtle)] text-[10px] font-medium text-[var(--color-text-muted)]">
-                Summary
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--color-text-muted)]">
-              Overview of your balance sheet &amp; upcoming commitments
-            </p>
-          </div>
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--color-divider)]">
+        <div>
+          <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+            Glanceable Summary
+          </span>
+          <h2 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
+            Quick Financial Snapshot
+          </h2>
         </div>
 
-        {/* Action Controls & Payment Safety Badge */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Payment Safety Status Pill */}
-          <div
+          <button
+            type="button"
             id="widget-payment-safety-pill"
-            onClick={() => {
-              if (nextCommitment?.deepLinkRoute) {
-                navigate(nextCommitment.deepLinkRoute);
-              } else {
-                navigate('/credit');
-              }
-            }}
+            onClick={() => navigate(nextCommitment?.deepLinkRoute || '/credit')}
             title={paymentSafety.description}
-            className={cn(
-              'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer select-none active:scale-95 shadow-sm',
-              isSafe && 'bg-emerald-950/70 border-emerald-700/60 text-emerald-300 hover:bg-emerald-900/60',
-              isWarning && 'bg-amber-950/70 border-amber-700/60 text-amber-300 hover:bg-amber-900/60',
-              isCritical && 'bg-rose-950/70 border-rose-700/60 text-rose-300 hover:bg-rose-900/60'
-            )}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-opacity hover:opacity-90 cursor-pointer"
+            style={{
+              backgroundColor: isSafe
+                ? 'var(--color-positive-soft)'
+                : isWarning
+                ? 'var(--color-warning-soft)'
+                : 'var(--color-negative-soft)',
+              borderColor: isSafe
+                ? 'var(--color-positive-border)'
+                : isWarning
+                ? 'var(--color-warning-border)'
+                : 'var(--color-negative-border)',
+              color: isSafe
+                ? 'var(--color-positive)'
+                : isWarning
+                ? 'var(--color-warning)'
+                : 'var(--color-negative)',
+            }}
           >
-            {isSafe && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />}
-            {isWarning && <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />}
-            {isCritical && <AlertCircle className="w-3.5 h-3.5 text-rose-400" />}
+            {isSafe && <CheckCircle2 className="w-3.5 h-3.5" />}
+            {isWarning && <AlertTriangle className="w-3.5 h-3.5" />}
+            {isCritical && <AlertCircle className="w-3.5 h-3.5" />}
             <span>{paymentSafety.label}</span>
-          </div>
+          </button>
 
-          {/* Mask / Privacy Toggle */}
           <button
             type="button"
             id="widget-privacy-toggle-btn"
             onClick={toggleMask}
-            title={isMasked ? 'Reveal numbers' : 'Hide numbers for privacy (••••••)'}
-            className="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title={isMasked ? 'Reveal numbers' : 'Hide numbers'}
+            className="p-2 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
           >
-            {isMasked ? <EyeOff className="w-3.5 h-3.5 text-cyan-400" /> : <Eye className="w-3.5 h-3.5" />}
+            {isMasked ? (
+              <EyeOff className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            ) : (
+              <Eye className="w-3.5 h-3.5" />
+            )}
           </button>
 
-          {/* Quick Refresh */}
           <button
             type="button"
             id="widget-refresh-btn"
             onClick={() => refreshAllData()}
             disabled={isSyncing}
-            title="Refresh IndexedDB & financial state"
-            className="p-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-slate-300 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+            title="Refresh financial state"
+            className="p-2 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={cn('w-3.5 h-3.5 text-slate-300', isSyncing && 'animate-spin text-cyan-400')} />
+            <RefreshCw className={cn('w-3.5 h-3.5', isSyncing && 'animate-spin')} />
           </button>
         </div>
       </div>
 
-      {/* Net Worth Hero Capsule */}
-      <div className="relative z-10 py-3.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-800/60">
+      {/* Net Worth Hero Row */}
+      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-[var(--color-divider)]">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-heading">
-              Current Net Worth
-            </span>
-            {totalAssets > 0 && (
-              <span className="text-[10px] text-slate-400 hidden sm:inline">
-                (Assets {val(formatRupee(totalAssets, { compact: true }))} − Liabilities {val(formatRupee(totalLiabilities, { compact: true }))})
-              </span>
-            )}
+          <span className="text-[11px] font-medium text-[var(--color-text-muted)] block">
+            Current Net Worth
+          </span>
+          <div className="font-heading text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--color-text-primary)] af-tabular-num mt-0.5">
+            {val(formatRupee(netWorth))}
           </div>
-          <div className="flex items-baseline gap-2 mt-0.5">
-            <span className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white">
-              {val(formatRupee(netWorth))}
+          {totalAssets > 0 && (
+            <span className="text-[11px] text-[var(--color-text-dim)] af-tabular-num block mt-1">
+              Assets {val(formatRupee(totalAssets, { compact: true }))} − Liabilities{' '}
+              {val(formatRupee(totalLiabilities, { compact: true }))}
             </span>
-          </div>
-        </div>
-
-        {/* Quick Jump / Update Link */}
-        <div className="flex items-center gap-2">
-          {onQuickUpdateClick && (
-            <button
-              type="button"
-              onClick={onQuickUpdateClick}
-              className="text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <span>Update Closing Balances</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
           )}
         </div>
+
+        {onQuickUpdateClick && (
+          <button
+            type="button"
+            onClick={onQuickUpdateClick}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer self-start sm:self-auto"
+          >
+            <span>Update Balances</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
-      {/* 3 Core Metric Tiles: Bank Balance, Investment Value, Credit Outstanding */}
-      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 py-3.5">
-        {/* 1. Available Bank Balance */}
-        <div
+      {/* 3 Hairline Metric Columns */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-divider)]">
+        <button
           id="widget-tile-bank"
+          type="button"
           onClick={() => navigate('/accounts')}
-          className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 hover:border-cyan-500/40 hover:bg-slate-900/60 transition-all cursor-pointer group select-none"
+          className="py-3 sm:pr-4 text-left group cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <Building2 className="w-4 h-4 text-cyan-400" />
-              <span className="text-[10px] font-extrabold uppercase tracking-wider font-heading">
-                Bank Balance
-              </span>
-            </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-cyan-400 group-hover:translate-x-0.5 transition-all" />
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--color-text-muted)]">
+            <span className="flex items-center gap-1.5">
+              <Building2 className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Bank Balance
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] transition-colors" />
           </div>
-
-          <div className="mt-2 text-lg sm:text-xl font-black text-cyan-300 font-mono tracking-tight">
+          <div className="font-heading text-xl font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1.5">
             {val(formatRupee(availableBankBalance))}
           </div>
-
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-            <span>{activeBanks.length} active bank{activeBanks.length === 1 ? '' : 's'}</span>
-            <span className="text-[10px] text-slate-400">Liquid</span>
+          <div className="text-[11px] text-[var(--color-text-dim)] mt-0.5">
+            {activeBanks.length} active bank{activeBanks.length === 1 ? '' : 's'}
           </div>
-        </div>
+        </button>
 
-        {/* 2. Investment Portfolio Value */}
-        <div
+        <button
           id="widget-tile-investments"
+          type="button"
           onClick={() => navigate('/investments')}
-          className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 hover:border-emerald-500/40 hover:bg-slate-900/60 transition-all cursor-pointer group select-none"
+          className="py-3 sm:px-4 text-left group cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span className="text-[10px] font-extrabold uppercase tracking-wider font-heading">
-                Investments
-              </span>
-            </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--color-text-muted)]">
+            <span className="flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+              Investments
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] transition-colors" />
           </div>
-
-          <div className="mt-2 text-lg sm:text-xl font-black text-emerald-300 font-mono tracking-tight">
+          <div className="font-heading text-xl font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1.5">
             {val(formatRupee(investmentValue))}
           </div>
-
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="flex items-center justify-between text-[11px] text-[var(--color-text-dim)] mt-0.5">
             <span>{activeInvs.length} holding{activeInvs.length === 1 ? '' : 's'}</span>
             {investmentValuation.profitLoss !== 0 && (
               <span
-                className={cn(
-                  'text-[10px] font-mono font-bold',
-                  investmentValuation.profitLoss >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                )}
+                className="font-semibold af-tabular-num"
+                style={{
+                  color:
+                    investmentValuation.profitLoss >= 0
+                      ? 'var(--color-positive)'
+                      : 'var(--color-negative)',
+                }}
               >
                 {investmentValuation.profitLoss >= 0 ? '+' : ''}
                 {val(formatRupee(investmentValuation.profitLoss, { compact: true }))}
               </span>
             )}
           </div>
-        </div>
+        </button>
 
-        {/* 3. Credit Card Outstanding */}
-        <div
+        <button
           id="widget-tile-credit"
+          type="button"
           onClick={() => navigate('/credit')}
-          className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 hover:border-rose-500/40 hover:bg-slate-900/60 transition-all cursor-pointer group select-none"
+          className="py-3 sm:pl-4 text-left group cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-slate-400">
-              <CreditCard className="w-4 h-4 text-rose-400" />
-              <span className="text-[10px] font-extrabold uppercase tracking-wider font-heading">
-                Credit Outstanding
-              </span>
-            </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all" />
+          <div className="flex items-center justify-between text-[11px] font-medium text-[var(--color-text-muted)]">
+            <span className="flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-[var(--color-negative)]" />
+              Credit Outstanding
+            </span>
+            <ArrowRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] transition-colors" />
           </div>
-
-          <div className="mt-2 text-lg sm:text-xl font-black text-rose-300 font-mono tracking-tight">
+          <div className="font-heading text-xl font-semibold text-[var(--color-negative)] af-tabular-num mt-1.5">
             {val(formatRupee(creditOutstanding))}
           </div>
-
-          <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="flex items-center justify-between text-[11px] text-[var(--color-text-dim)] mt-0.5">
             <span>{activeCards.length} active card{activeCards.length === 1 ? '' : 's'}</span>
-            <span className="text-[10px] font-mono text-slate-400">
-              {creditPosition.totalUtilization}% limit used
-            </span>
+            <span className="af-tabular-num">{creditPosition.totalUtilization}% used</span>
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* Bottom Row: Next Upcoming Commitment Banner */}
-      <div className="relative z-10 pt-1">
-        {nextCommitment ? (
-          <div
-            id="widget-next-commitment-strip"
-            onClick={() => navigate(nextCommitment.deepLinkRoute)}
-            className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-slate-950/90 via-slate-900/80 to-slate-950/90 border border-slate-800 hover:border-slate-700 transition-all cursor-pointer group flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={cn(
-                  'w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border',
-                  nextCommitment.type === 'sip'
-                    ? 'bg-emerald-950/60 border-emerald-800/50 text-emerald-400'
-                    : 'bg-rose-950/60 border-rose-800/50 text-rose-400'
-                )}
-              >
-                {nextCommitment.type === 'sip' ? (
-                  <Repeat className="w-4 h-4" />
-                ) : (
-                  <CalendarClock className="w-4 h-4" />
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 font-heading">
-                    {nextCommitment.categoryLabel}
-                  </span>
-                  <span
-                    className={cn(
-                      'text-[9px] font-bold px-2 py-0.2 rounded-md border',
-                      nextCommitment.isDueSoon
-                        ? 'bg-amber-950/80 text-amber-300 border-amber-800/60 font-black'
-                        : 'bg-slate-800/80 text-slate-300 border-slate-700/60'
-                    )}
-                  >
-                    {nextCommitment.badgeText}
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-slate-100 group-hover:text-cyan-300 transition-colors mt-0.5">
-                  {nextCommitment.title}
-                </div>
-              </div>
+      {/* Next Commitment Strip */}
+      {nextCommitment ? (
+        <div
+          id="widget-next-commitment-strip"
+          onClick={() => navigate(nextCommitment.deepLinkRoute)}
+          className="p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-strong)] transition-colors cursor-pointer group flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary)] shrink-0">
+              {nextCommitment.type === 'sip' ? (
+                <Repeat className="w-4 h-4" />
+              ) : (
+                <CalendarClock className="w-4 h-4" />
+              )}
             </div>
-
-            <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80">
-              <div className="text-left sm:text-right">
-                <span className="text-[10px] text-slate-400 block font-medium">Commitment Due</span>
-                <span className="text-sm font-black font-mono text-white">
-                  {val(nextCommitment.formattedAmount)}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
+                  {nextCommitment.categoryLabel}
+                </span>
+                <span
+                  className="text-[10px] font-semibold"
+                  style={{
+                    color: nextCommitment.isDueSoon
+                      ? 'var(--color-warning)'
+                      : 'var(--color-text-muted)',
+                  }}
+                >
+                  {nextCommitment.badgeText}
                 </span>
               </div>
-
-              <div className="w-7 h-7 rounded-lg bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-slate-300 group-hover:bg-cyan-600 group-hover:text-white transition-all flex-shrink-0">
-                <ArrowRight className="w-3.5 h-3.5" />
+              <div className="text-xs font-semibold text-[var(--color-text-primary)] truncate mt-0.5">
+                {nextCommitment.title}
               </div>
             </div>
           </div>
-        ) : (
-          <div
-            id="widget-all-clear-strip"
-            className="p-3 rounded-2xl bg-slate-950/50 border border-slate-800/80 flex items-center justify-between text-xs text-slate-400"
-          >
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>No immediate SIP deductions or credit card dues pending in current cycle.</span>
-            </div>
-            <span className="text-[11px] text-emerald-400/90 font-bold hidden sm:inline">All obligations clear</span>
-          </div>
-        )}
-      </div>
 
-      {/* Safety Description & PWA Widget Guidance Footer */}
-      <div className="relative z-10 mt-3 pt-2.5 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-        <div className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              'w-2 h-2 rounded-full',
-              isSafe && 'bg-emerald-400',
-              isWarning && 'bg-amber-400',
-              isCritical && 'bg-rose-400'
-            )}
-          />
-          <span className="text-slate-300 font-medium">
-            {paymentSafety.description}
+          <div className="flex items-center justify-between sm:justify-end gap-3 pl-12 sm:pl-0 shrink-0">
+            <div className="text-left sm:text-right">
+              <span className="text-[10px] text-[var(--color-text-dim)] block">Due</span>
+              <span className="font-heading text-sm font-semibold text-[var(--color-text-primary)] af-tabular-num">
+                {val(nextCommitment.formattedAmount)}
+              </span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] group-hover:text-[var(--color-accent-primary)] transition-colors" />
+          </div>
+        </div>
+      ) : (
+        <div
+          id="widget-all-clear-strip"
+          className="p-3 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between text-xs text-[var(--color-text-muted)]"
+        >
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[var(--color-positive)] shrink-0" />
+            <span>No immediate SIP deductions or credit card dues pending.</span>
+          </div>
+          <span className="text-[11px] text-[var(--color-positive)] font-semibold hidden sm:inline">
+            Clear
           </span>
         </div>
+      )}
 
-        <div className="flex items-center gap-2">
-          {onOpenWidgetCompanion && (
-            <button
-              type="button"
-              onClick={onOpenWidgetCompanion}
-              className="text-[11px] text-slate-400 hover:text-cyan-300 transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <Smartphone className="w-3 h-3" />
-              <span>Android Widget</span>
-            </button>
-          )}
-        </div>
+      {/* Footer */}
+      <div className="pt-3 border-t border-[var(--color-divider)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+        <span className="truncate">{paymentSafety.description}</span>
+        {onOpenWidgetCompanion && (
+          <button
+            type="button"
+            onClick={onOpenWidgetCompanion}
+            className="inline-flex items-center gap-1 text-[var(--color-text-secondary)] hover:text-[var(--color-accent-primary)] transition-colors cursor-pointer shrink-0"
+          >
+            <Smartphone className="w-3 h-3" />
+            <span>Android Widget</span>
+          </button>
+        )}
       </div>
     </section>
   );

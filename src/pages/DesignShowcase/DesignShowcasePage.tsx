@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   CreditCard,
   Inbox,
   Layers,
@@ -72,12 +73,107 @@ import {
 } from '../../components/ui';
 
 /**
- * DEVELOPMENT-ONLY DESIGN SYSTEM SHOWCASE
+ * DEVELOPMENT-ONLY DESIGN SYSTEM SHOWCASE (AFINITY PREMIUM V3)
+ *
+ * Houses:
+ * 1. Interactive 3-Direction Creative Exploration (Direction A Selected Winner)
+ * 2. Complete V3 theme, contrast, typography, effect intensity, and component lab
  *
  * Strictly isolated: NEVER imports IndexedDB (db), repository, or calculations.
  * Uses synthetic example figures only and exposes zero destructive controls.
  * Gated behind `import.meta.env.DEV` in App.tsx so it is excluded from production builds.
  */
+
+type CreativeDirectionId = 'editorial' | 'obsidian' | 'platinum';
+
+interface CreativeDirectionSpec {
+  id: CreativeDirectionId;
+  code: string;
+  name: string;
+  tagline: string;
+  selected?: boolean;
+  rationale: string;
+  surfaceBg: string;
+  cardBg: string;
+  inkPrimary: string;
+  inkMuted: string;
+  accent: string;
+  accentInk: string;
+  border: string;
+  positive: string;
+  negative: string;
+  headingFont: string;
+  bodyFont: string;
+  paletteSwatches: string[];
+  themePairing: string;
+}
+
+const CREATIVE_DIRECTIONS: CreativeDirectionSpec[] = [
+  {
+    id: 'editorial',
+    code: 'Direction A',
+    name: 'Private Banking Editorial',
+    tagline: 'Warm alabaster ivory, espresso obsidian, burnished bronze & serif wealth numerals.',
+    selected: true,
+    rationale:
+      'Selected winner: unmistakably luxurious and timeless on both sunlit daylight paper and deep obsidian dark mode. Editorial serif numerals elevate net-worth clarity without neon clichés.',
+    surfaceBg: '#f6f3ed',
+    cardBg: '#fffefb',
+    inkPrimary: '#1a1714',
+    inkMuted: '#635a4f',
+    accent: '#7a5026',
+    accentInk: '#ffffff',
+    border: 'rgba(26, 23, 20, 0.12)',
+    positive: '#165e41',
+    negative: '#8c2633',
+    headingFont: "'Fraunces Variable', 'Fraunces', Georgia, serif",
+    bodyFont: "'Manrope Variable', 'Manrope', sans-serif",
+    paletteSwatches: ['#f6f3ed', '#110f0d', '#7a5026', '#d4a96a', '#165e41', '#8c2633'],
+    themePairing: 'Alabaster Ivory (Light) + Private Obsidian (Dark)',
+  },
+  {
+    id: 'obsidian',
+    code: 'Direction B',
+    name: 'Obsidian Signature',
+    tagline: 'Deep architectural charcoal, brushed platinum metal & sharp geometric discipline.',
+    rationale:
+      'Strong industrial monochrome elegance; incorporated as our refined Graphite Silver preset while Direction A provides warmer brand differentiation and stronger light-mode delight.',
+    surfaceBg: '#121316',
+    cardBg: '#1b1d22',
+    inkPrimary: '#f4f5f7',
+    inkMuted: '#9da2ac',
+    accent: '#d4d8df',
+    accentInk: '#121316',
+    border: 'rgba(212, 216, 223, 0.16)',
+    positive: '#5ec299',
+    negative: '#e07a83',
+    headingFont: "'Manrope Variable', 'Manrope', sans-serif",
+    bodyFont: "'Manrope Variable', 'Manrope', sans-serif",
+    paletteSwatches: ['#121316', '#1b1d22', '#2f333c', '#d4d8df', '#eef0f3'],
+    themePairing: 'Graphite Silver monochrome architectural mode',
+  },
+  {
+    id: 'platinum',
+    code: 'Direction C',
+    name: 'Liquid Platinum',
+    tagline: 'Pearlescent mineral surfaces, muted iridescent mist & sculptural frosted planes.',
+    rationale:
+      'Expressive atmospheric aesthetic; selectively reserved for our Premium & Cinematic effect intensity tiers so day-to-day reading contrast stays razor sharp.',
+    surfaceBg: '#eef0f4',
+    cardBg: 'rgba(255, 255, 255, 0.84)',
+    inkPrimary: '#1b202b',
+    inkMuted: '#566073',
+    accent: '#3e4e6e',
+    accentInk: '#ffffff',
+    border: 'rgba(62, 78, 110, 0.16)',
+    positive: '#1d6f5a',
+    negative: '#9a344c',
+    headingFont: "'Fraunces Variable', 'Fraunces', Georgia, serif",
+    bodyFont: "'Manrope Variable', 'Manrope', sans-serif",
+    paletteSwatches: ['#eef0f4', '#ffffff', '#cfd6e4', '#3e4e6e', '#a9b5cc'],
+    themePairing: 'Translucent pearl layers in Premium / Cinematic mode',
+  },
+];
 
 const SAMPLE_TREND = [
   { month: 'Jul', netWorth: 1840000, cashflow: 42000 },
@@ -101,6 +197,7 @@ export const DesignShowcasePage: React.FC = () => {
   const { appearance, systemPreference, updateAppearance } = useSystemThemeSync();
   const chartTheme = useChartTheme();
 
+  const [selectedDirection, setSelectedDirection] = useState<CreativeDirectionId>('editorial');
   const [segmentValue, setSegmentValue] = useState<'overview' | 'income' | 'expense'>('overview');
   const [activeChips, setActiveChips] = useState<string[]>(['all']);
   const [switchOn, setSwitchOn] = useState(true);
@@ -124,6 +221,10 @@ export const DesignShowcasePage: React.FC = () => {
     [appearance.themeId, systemPreference]
   );
   const contrastAudit = useMemo(() => auditThemeContrast(activeTheme), [activeTheme]);
+  const currentDirection = useMemo(
+    () => CREATIVE_DIRECTIONS.find((d) => d.id === selectedDirection) || CREATIVE_DIRECTIONS[0],
+    [selectedDirection]
+  );
 
   const toggleChip = (id: string) => {
     setActiveChips((prev) =>
@@ -132,43 +233,190 @@ export const DesignShowcasePage: React.FC = () => {
   };
 
   return (
-    <div data-ui-v2="" className="af-page-container space-y-8 pb-24">
+    <div data-ui-v2="" className="af-page-container space-y-10 pb-28">
       {/* Header Banner */}
       <FinancialCard variant="hero" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge variant="cyan" dot>
-            Dev-Only Showcase · Synthetic Data
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] pb-3">
+          <span className="af-editorial-eyebrow">
+            Dev-Only Laboratory · Synthetic Data
+          </span>
           <span className="text-xs font-medium text-[var(--color-text-muted)] tabular-nums">
             {activeTheme.name} · {appearance.effectIntensity}
           </span>
         </div>
 
-        <div>
+        <div className="space-y-1">
           <p className="af-type-label text-[var(--color-text-secondary)]">
-            Sample Net Worth (Illustrative)
+            Illustrative Private Wealth Position
           </p>
           <MoneyDisplay amount={2298400} size="hero" animate />
-          <div className="mt-2">
-            <ChangeIndicator amount={146400} percentage={6.8} label="this quarter" variant="text" />
+          <div className="pt-1">
+            <ChangeIndicator amount={146400} percentage={6.8} label="this quarter (sample)" variant="text" />
           </div>
         </div>
 
         <p className="text-xs text-[var(--color-text-muted)] leading-relaxed max-w-2xl">
-          Isolated V2 foundation laboratory verifying themes, typography, effect intensity, surfaces, controls, inputs, overlays, and theme-aware charts without reading or writing IndexedDB.
+          Isolated V3 design laboratory comparing three creative identity directions, WCAG 2.2 contrast ratios, bundled local typography (Fraunces + Manrope), effect tiers, and reusable primitives without touching IndexedDB.
         </p>
       </FinancialCard>
+
+      {/* 3-Direction Creative Exploration */}
+      <section className="space-y-4">
+        <SectionHeader
+          title="Creative Direction Exploration"
+          subtitle="Three distinct visual identities evaluated before selecting Direction A"
+        />
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {CREATIVE_DIRECTIONS.map((dir) => {
+            const isActive = selectedDirection === dir.id;
+            return (
+              <button
+                key={dir.id}
+                type="button"
+                onClick={() => setSelectedDirection(dir.id)}
+                className={`text-left rounded-[var(--radius-card)] p-4 border transition-all cursor-pointer space-y-3 ${
+                  isActive
+                    ? 'bg-[var(--color-bg-elevated)] border-[var(--color-accent-primary)] shadow-[var(--card-shadow)]'
+                    : 'bg-[var(--color-bg-card)] border-[var(--color-border-card)] hover:border-[var(--color-border-strong)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="af-editorial-eyebrow">{dir.code}</span>
+                  {dir.selected && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-positive)]">
+                      <Check className="w-3 h-3" /> Selected
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="text-base font-semibold font-heading text-[var(--color-text-primary)]">
+                    {dir.name}
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed">
+                    {dir.tagline}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-1">
+                  {dir.paletteSwatches.map((hex) => (
+                    <span
+                      key={hex}
+                      className="w-6 h-3 rounded-sm border border-black/15"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Direction Preview Card (uses direction-specific material styling) */}
+        <div
+          className="rounded-[var(--radius-card-lg)] p-6 sm:p-8 border transition-colors"
+          style={{
+            backgroundColor: currentDirection.surfaceBg,
+            color: currentDirection.inkPrimary,
+            borderColor: currentDirection.border,
+            fontFamily: currentDirection.bodyFont,
+          }}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b" style={{ borderColor: currentDirection.border }}>
+            <div className="space-y-2 max-w-xl">
+              <p
+                className="text-[11px] font-semibold uppercase tracking-[0.18em]"
+                style={{ color: currentDirection.accent }}
+              >
+                {currentDirection.code} — {currentDirection.name}
+              </p>
+              <p
+                className="text-4xl sm:text-5xl font-medium tracking-tight tabular-nums leading-none"
+                style={{ fontFamily: currentDirection.headingFont }}
+              >
+                ₹22,98,400
+              </p>
+              <p className="text-xs" style={{ color: currentDirection.inkMuted }}>
+                {currentDirection.themePairing}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold"
+                style={{
+                  backgroundColor: currentDirection.accent,
+                  color: currentDirection.accentInk,
+                }}
+              >
+                Record Entry
+              </span>
+              <span
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold border"
+                style={{
+                  borderColor: currentDirection.border,
+                  color: currentDirection.inkPrimary,
+                  backgroundColor: currentDirection.cardBg,
+                }}
+              >
+                Portfolio Brief
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.14em]" style={{ color: currentDirection.inkMuted }}>
+                Total Liquid
+              </p>
+              <p className="text-2xl font-medium tabular-nums mt-1" style={{ fontFamily: currentDirection.headingFont }}>
+                ₹4,12,000
+              </p>
+              <p className="text-xs mt-0.5 tabular-nums" style={{ color: currentDirection.positive }}>
+                +₹18,500 this month
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.14em]" style={{ color: currentDirection.inkMuted }}>
+                Invested Capital
+              </p>
+              <p className="text-2xl font-medium tabular-nums mt-1" style={{ fontFamily: currentDirection.headingFont }}>
+                ₹19,40,000
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: currentDirection.inkMuted }}>
+                Illustrative allocation
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.14em]" style={{ color: currentDirection.inkMuted }}>
+                Current Dues
+              </p>
+              <p className="text-2xl font-medium tabular-nums mt-1" style={{ fontFamily: currentDirection.headingFont }}>
+                ₹53,600
+              </p>
+              <p className="text-xs mt-0.5" style={{ color: currentDirection.negative }}>
+                Statement cycle · sample
+              </p>
+            </div>
+          </div>
+
+          <p className="text-xs leading-relaxed mt-6 pt-4 border-t" style={{ borderColor: currentDirection.border, color: currentDirection.inkMuted }}>
+            {currentDirection.rationale}
+          </p>
+        </div>
+      </section>
 
       {/* Live Theme & Effect Switcher */}
       <section className="space-y-4">
         <SectionHeader
-          title="Theme & Effect Engine V2"
+          title="Theme & Effect Engine V3"
           subtitle={`Contrast audit (${activeTheme.shortName}): Text ${contrastAudit.normalTextOnCard}:1 · Modal ${contrastAudit.normalTextOnModal}:1 · Input ${contrastAudit.normalTextOnInput}:1 · CTA ${contrastAudit.accentButtonText}:1`}
         />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {[
-            { id: 'system' as ThemeId, name: 'System', tagline: `OS (${systemPreference})`, swatches: ['#090c10', '#f4f5fa', '#22d3ee'] },
+            { id: 'system' as ThemeId, name: 'System', tagline: `OS (${systemPreference})`, swatches: ['#110f0d', '#f6f3ed', '#7a5026'] },
             ...THEME_PRESET_LIST.map((t) => ({ id: t.id, name: t.shortName, tagline: t.mode, swatches: t.swatches })),
           ].map((item) => {
             const active = appearance.themeId === item.id;
@@ -229,37 +477,37 @@ export const DesignShowcasePage: React.FC = () => {
 
       {/* Typography Scale */}
       <section className="space-y-4">
-        <SectionHeader title="Typography Scale" subtitle="Fluid clamp() hierarchy with tabular numerals" />
-        <FinancialCard variant="elevated" className="space-y-4">
-          <div className="space-y-1">
-            <span className="af-type-label">Hero Balance</span>
+        <SectionHeader title="Typography Scale" subtitle="Bundled Fraunces Variable display serif + Manrope Variable body sans" />
+        <FinancialCard variant="elevated" className="space-y-5">
+          <div className="space-y-1 border-b border-[var(--color-divider)] pb-4">
+            <span className="af-editorial-eyebrow">Hero Balance</span>
             <p className="af-type-hero text-[var(--color-text-primary)]">₹22,98,400</p>
           </div>
-          <div className="space-y-1">
-            <span className="af-type-label">Major Metric</span>
+          <div className="space-y-1 border-b border-[var(--color-divider)] pb-4">
+            <span className="af-editorial-eyebrow">Major Metric</span>
             <p className="af-type-major text-[var(--color-text-primary)]">₹8,45,250.50</p>
           </div>
-          <div className="space-y-1">
-            <span className="af-type-label">Card Primary Amount</span>
+          <div className="space-y-1 border-b border-[var(--color-divider)] pb-4">
+            <span className="af-editorial-eyebrow">Card Primary Amount</span>
             <p className="af-type-card-amount text-[var(--color-text-primary)]">₹1,24,600</p>
           </div>
           <div className="space-y-1">
-            <span className="af-type-label">Page Title</span>
-            <p className="af-type-page text-[var(--color-text-primary)]">Executive Portfolio View</p>
+            <span className="af-editorial-eyebrow">Page Title</span>
+            <p className="af-type-page text-[var(--color-text-primary)]">Private Wealth Overview</p>
           </div>
           <div className="space-y-1">
-            <span className="af-type-label">Section Heading</span>
+            <span className="af-editorial-eyebrow">Section Heading</span>
             <p className="af-type-section text-[var(--color-text-primary)]">Recent Ledger Activity</p>
           </div>
           <p className="af-type-body text-[var(--color-text-secondary)]">
-            Readable body copy designed for high legibility on AMOLED dark themes and sunlit pearl light modes.
+            High-contrast editorial prose and tabular numerals designed for crisp readability on sunlit alabaster ivory light modes and deep espresso-obsidian dark themes.
           </p>
         </FinancialCard>
       </section>
 
-      {/* 10 Coordinated Card Variants */}
+      {/* Coordinated Card Variants */}
       <section className="space-y-4">
-        <SectionHeader title="Card System (10 Variants)" subtitle="Clean depth hierarchy without nested-box clutter" />
+        <SectionHeader title="Card System" subtitle="Quiet hairline surfaces and tonal hierarchy" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <FinancialCard variant="standard" title="Standard Card" subtitle="Primary resting surface">
             <p className="text-xs text-[var(--color-text-secondary)]">Neutral surface for everyday financial lists.</p>
@@ -270,7 +518,7 @@ export const DesignShowcasePage: React.FC = () => {
           <FinancialCard variant="glass" title="Glass Card" subtitle="Scaled by effect intensity">
             <p className="text-xs text-[var(--color-text-secondary)]">Translucent backdrop blur adapts per tier.</p>
           </FinancialCard>
-          <FinancialCard variant="highlight" title="Highlight Card" subtitle="Gradient hairline border">
+          <FinancialCard variant="highlight" title="Highlight Card" subtitle="Hairline accent border">
             <p className="text-xs text-[var(--color-text-secondary)]">Calls gentle attention to priority insights.</p>
           </FinancialCard>
           <FinancialCard
@@ -278,7 +526,7 @@ export const DesignShowcasePage: React.FC = () => {
             onClick={() => setIsModalOpen(true)}
             title="Interactive Card"
             subtitle="Tap to open Modal demo"
-            action={<ArrowUpRight className="w-4 h-4 text-[var(--color-accent-primary-hover)]" />}
+            action={<ArrowUpRight className="w-4 h-4 text-[var(--color-accent-primary)]" />}
           >
             <p className="text-xs text-[var(--color-text-secondary)]">Keyboard and touch accessible action surface.</p>
           </FinancialCard>
@@ -531,7 +779,7 @@ export const DesignShowcasePage: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Theme-Aware Modal"
-        subtitle="Uses semantic V2 surfaces across all 9 themes"
+        subtitle="Uses semantic V3 surfaces across all 9 themes"
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Close</Button>

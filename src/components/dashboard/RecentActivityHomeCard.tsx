@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Clock,
   ArrowDownLeft,
   ArrowUpRight,
   ArrowLeftRight,
@@ -31,7 +30,6 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
 }) => {
   const navigate = useNavigate();
 
-  // Latest 6 transactions sorted by date descending
   const recentList = useMemo(() => {
     return [...(cashflowTransactions || [])]
       .sort((a, b) => {
@@ -45,86 +43,71 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
   const renderTxIcon = (type: string) => {
     switch (type) {
       case 'INCOME':
-        return <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />;
+        return <ArrowDownLeft className="w-4 h-4" />;
       case 'TRANSFER':
-        return <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />;
+        return <ArrowLeftRight className="w-4 h-4" />;
       case 'CARD_PAYMENT':
-        return <CreditCardIcon className="w-4 h-4 stroke-[2.5]" />;
+        return <CreditCardIcon className="w-4 h-4" />;
       case 'INVESTMENT':
-        return <Coins className="w-4 h-4 stroke-[2.5]" />;
+        return <Coins className="w-4 h-4" />;
       case 'EXPENSE':
       default:
-        return <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />;
+        return <ArrowUpRight className="w-4 h-4" />;
     }
   };
 
-  const getTxTypeBadgeClass = (type: string) => {
+  const getAmountTone = (type: string) => {
     switch (type) {
       case 'INCOME':
-        return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20';
-      case 'TRANSFER':
-        return 'text-cyan-300 bg-cyan-500/10 border-cyan-500/20';
-      case 'CARD_PAYMENT':
-        return 'text-purple-300 bg-purple-500/10 border-purple-500/20';
-      case 'INVESTMENT':
-        return 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20';
+        return 'var(--color-positive)';
       case 'EXPENSE':
+        return 'var(--color-negative)';
       default:
-        return 'text-rose-400 bg-rose-500/10 border-rose-500/20';
+        return 'var(--color-text-primary)';
     }
   };
 
   return (
-    <div
+    <section
       id="recent-activity-home-card"
+      data-ui-v2=""
       className={cn(
-        'rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-[#0c1322] via-[#091120] to-[#070c18] border border-cyan-500/30 shadow-xl space-y-4',
+        'rounded-3xl p-5 sm:p-6 bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-sm space-y-4',
         className
       )}
     >
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-2xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 flex-shrink-0">
-            <Clock className="w-4 h-4 stroke-[2.5]" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider font-heading">
-                Recent Financial Activity
-              </h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono">
-                Authoritative SSOT
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Latest actual inflows, outlays, capital deployments, and account transfers
-            </p>
-          </div>
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-[var(--color-divider)]">
+        <div>
+          <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
+            Recent Entries
+          </span>
+          <h3 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
+            Financial Activity
+          </h3>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('/cashflow')}
-          className="text-xs font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors self-start sm:self-auto cursor-pointer font-heading"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer mt-1"
         >
-          <span>View Full Ledger</span>
+          <span>Full Ledger</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* Transaction Feed */}
       {recentList.length === 0 ? (
-        <div className="p-6 rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 text-center space-y-1">
-          <p className="text-xs text-slate-400 font-medium">
+        <div className="py-8 px-4 rounded-2xl bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-subtle)] text-center space-y-1">
+          <p className="text-xs font-medium text-[var(--color-text-primary)]">
             No financial transactions recorded yet.
           </p>
-          <p className="text-[11px] text-slate-500">
-            Use the Quick Action buttons above to log your first income, expense, or transfer.
+          <p className="text-[11px] text-[var(--color-text-muted)]">
+            Use Quick Actions above to log your first income, expense, or transfer.
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-[var(--color-divider)]">
           {recentList.map((tx) => {
             const isIncome = tx.type === 'INCOME';
             const isTransfer = tx.type === 'TRANSFER';
@@ -135,112 +118,99 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
               <div
                 key={tx.id}
                 onClick={() => onInspectTransaction(tx)}
-                className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800/80 hover:border-cyan-500/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                className="py-3.5 px-2 -mx-2 rounded-xl hover:bg-[var(--color-bg-subtle)] transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 group"
               >
-                {/* Left: Icon & Details */}
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
                     className={cn(
-                      'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0',
-                      getTxTypeBadgeClass(tx.type)
+                      'w-9 h-9 rounded-xl border flex items-center justify-center shrink-0',
+                      isIncome
+                        ? 'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)] text-[var(--color-positive)]'
+                        : tx.type === 'EXPENSE'
+                        ? 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)] text-[var(--color-negative)]'
+                        : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-accent-primary)]'
                     )}
                   >
                     {renderTxIcon(tx.type)}
                   </div>
 
-                  <div className="space-y-0.5 min-w-0">
+                  <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-white truncate max-w-[200px] group-hover:text-cyan-300 transition-colors">
+                      <span className="text-[13px] font-semibold text-[var(--color-text-primary)] truncate max-w-[220px] group-hover:text-[var(--color-accent-primary)] transition-colors">
                         {tx.merchant || tx.description || 'Financial Record'}
                       </span>
-                      <span className="text-[9.5px] uppercase font-bold tracking-wider font-heading px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                      <span className="text-[10px] uppercase tracking-wider font-medium text-[var(--color-text-dim)]">
                         {isInvestment
-                          ? 'INVESTMENT'
+                          ? 'Investment'
                           : isCardPayment
-                          ? 'CARD PAYMENT'
-                          : tx.type}
+                          ? 'Card Payment'
+                          : tx.type.toLowerCase()}
                       </span>
                       {tx.categoryName && (
-                        <span className="text-[10px] text-slate-400 font-mono">
-                          • {tx.categoryName}
+                        <span className="text-[11px] text-[var(--color-text-muted)]">
+                          · {tx.categoryName}
                         </span>
                       )}
                     </div>
 
-                    <div className="text-[11px] text-slate-400 font-mono flex items-center gap-2 flex-wrap">
-                      <span>{formatFinancialDate(tx.date)}</span>
-                      <span>•</span>
-                      <span className="truncate max-w-[130px]">
+                    <div className="text-[11px] text-[var(--color-text-muted)] flex items-center gap-1.5 flex-wrap">
+                      <span className="af-tabular-num">{formatFinancialDate(tx.date)}</span>
+                      <span>·</span>
+                      <span className="truncate max-w-[140px]">
                         {tx.paymentSourceName || 'Account'}
                       </span>
                       {tx.destinationName && (
                         <>
-                          <span className="text-cyan-400">→</span>
-                          <span className="text-slate-300 truncate max-w-[130px]">
-                            {tx.destinationName}
-                          </span>
+                          <span className="text-[var(--color-accent-primary)]">→</span>
+                          <span className="truncate max-w-[140px]">{tx.destinationName}</span>
                         </>
                       )}
 
-                      {/* Extra Badges: Split, Refund, Cashback, Goal, SIP */}
                       {tx.isSplit && (
-                        <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-amber-300 bg-amber-950/60 px-1.5 py-0.2 rounded border border-amber-800/40">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--color-warning)]">
                           <Users className="w-2.5 h-2.5" />
-                          <span>Split</span>
+                          Split
                         </span>
                       )}
                       {tx.refundDetails && tx.refundDetails.totalRefunded > 0 && (
-                        <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-emerald-300 bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-800/40">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--color-positive)]">
                           <RotateCcw className="w-2.5 h-2.5" />
-                          <span>Refunded</span>
+                          Refunded
                         </span>
                       )}
                       {tx.cashbackDetails?.enabled && tx.cashbackDetails.amount > 0 && (
-                        <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-teal-300 bg-teal-950/60 px-1.5 py-0.2 rounded border border-teal-800/40">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--color-positive)]">
                           <Gift className="w-2.5 h-2.5" />
-                          <span>Cashback</span>
+                          Cashback
                         </span>
                       )}
                       {tx.goalContributionDetails && (
-                        <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold text-cyan-300 bg-cyan-950/60 px-1.5 py-0.2 rounded border border-cyan-800/40">
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--color-accent-primary)]">
                           <Target className="w-2.5 h-2.5" />
-                          <span>Goal: {tx.goalContributionDetails.goalName}</span>
+                          {tx.goalContributionDetails.goalName}
                         </span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Right: Amount & Inspect */}
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
-                  <div className="text-left sm:text-right font-mono">
+                <div className="flex items-center justify-between sm:justify-end gap-3 pl-12 sm:pl-0 shrink-0">
+                  <div className="text-left sm:text-right">
                     <div
-                      className={cn(
-                        'text-sm font-black',
-                        isIncome
-                          ? 'text-emerald-400'
-                          : isTransfer
-                          ? 'text-cyan-300'
-                          : isCardPayment
-                          ? 'text-purple-300'
-                          : isInvestment
-                          ? 'text-indigo-400'
-                          : 'text-rose-400'
-                      )}
+                      className="font-heading text-sm sm:text-base font-semibold af-tabular-num"
+                      style={{ color: getAmountTone(tx.type) }}
                     >
                       {isIncome
                         ? `+${formatRupee(tx.amount)}`
                         : isTransfer
-                        ? `↔ ${formatRupee(tx.amount)}`
-                        : isCardPayment
-                        ? `${formatRupee(tx.amount)}`
-                        : isInvestment
-                        ? `${formatRupee(tx.amount)}`
+                        ? formatRupee(tx.amount)
+                        : isCardPayment || isInvestment
+                        ? formatRupee(tx.amount)
                         : `−${formatRupee(tx.amount)}`}
                     </div>
                     {tx.isSplit && tx.totalAmount && (
-                      <span className="text-[10px] text-slate-500 block">
-                        ({formatRupee(tx.totalAmount)} total bill)
+                      <span className="text-[10px] text-[var(--color-text-dim)] block af-tabular-num">
+                        {formatRupee(tx.totalAmount)} bill
                       </span>
                     )}
                   </div>
@@ -251,11 +221,10 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
                       e.stopPropagation();
                       onInspectTransaction(tx);
                     }}
-                    className="p-1.5 rounded-xl bg-slate-800 hover:bg-cyan-950 border border-slate-700 hover:border-cyan-700 text-slate-300 hover:text-cyan-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 font-heading"
-                    title="Inspect complete double-entry audit trail"
+                    className="p-1.5 rounded-lg bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-accent-primary)] transition-colors cursor-pointer"
+                    title="Inspect audit trail"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-                    <span className="hidden sm:inline">Audit</span>
+                    <ShieldCheck className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -263,6 +232,6 @@ export const RecentActivityHomeCard: React.FC<RecentActivityHomeCardProps> = ({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 };
