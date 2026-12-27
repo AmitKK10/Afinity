@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { X, ArrowRightLeft, RefreshCw, XCircle, PiggyBank, Landmark, CheckCircle2, AlertCircle } from 'lucide-react';
-import { FixedDepositAccount, BankAccount } from '../../types';
+import { X, ArrowRightLeft, RefreshCw, XCircle, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FixedDepositAccount } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { MoneyDisplay } from '../ui/MoneyDisplay';
-import { SelectField, SelectOption } from '../ui/SelectionSheet';
+import { SelectField } from '../ui/SelectionSheet';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
 import { formatRupee } from '../../utils/formatters';
+import { cn } from '../../utils/cn';
 
 interface FDActionModalProps {
   isOpen: boolean;
@@ -34,7 +34,6 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
 
   const activeBanks = bankAccounts.filter((b) => b.status === 'active');
 
-  // Populate default fields when FD changes
   React.useEffect(() => {
     if (fd) {
       setAction(initialAction);
@@ -54,8 +53,8 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-
     setIsSubmitting(true);
+
     try {
       if (action === 'withdraw') {
         const numPayout = parseFloat(payoutAmount);
@@ -74,16 +73,12 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
           return;
         }
 
-        const now = new Date();
-        const maturity = new Date(now);
+        const maturity = new Date();
         maturity.setMonth(maturity.getMonth() + newTenorMonths);
-        const maturityDateStr = maturity.toISOString().split('T')[0];
-
-        await renewFD(fd.id, numNewPrinc, numNewRate, maturityDateStr, notes);
-      } else if (action === 'close') {
+        await renewFD(fd.id, numNewPrinc, numNewRate, maturity.toISOString().split('T')[0], notes);
+      } else {
         await matureOrWithdrawFD(fd.id, undefined, 0, 'close', notes);
       }
-
       onClose();
     } catch (err: any) {
       console.error('FD Action failed:', err);
@@ -96,52 +91,54 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
   return (
     <div
       id="modal-fd-action"
-      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md p-3 sm:p-6 flex min-h-full items-center justify-center"
+      data-ui-v2=""
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm p-0 sm:p-4 flex items-end sm:items-center justify-center"
     >
-      <div className="relative w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl bg-[#0c1427] border border-slate-700/80 shadow-2xl shadow-black/90 text-white overflow-hidden my-auto animate-in zoom-in-95 duration-200">
-        {/* Fixed Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-800/90 bg-[#0c1427] z-10 flex-shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-inner">
-              <PiggyBank className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-white font-heading truncate">Manage Fixed Deposit</h2>
-              <p className="text-xs text-slate-400 truncate">{fd.displayName || fd.name}</p>
-            </div>
+      <div className="relative w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] overflow-hidden">
+        <div className="p-5 sm:p-6 pb-4 border-b border-[var(--color-divider)] flex items-start justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-positive)]">
+              Certificate Lifecycle
+            </span>
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)] font-serif mt-0.5 truncate">
+              Manage Fixed Deposit
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] truncate mt-0.5">
+              {fd.displayName || fd.name} · {Number(fd.interestRate || 0).toFixed(2)}% p.a.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors flex-shrink-0 ml-2 cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800/80 text-xs text-rose-300 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+            <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Action Tabs */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Select Workflow
             </label>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)]">
               <button
                 type="button"
                 onClick={() => setAction('withdraw')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
+                className={cn(
+                  'py-2.5 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center gap-1 cursor-pointer border',
                   action === 'withdraw'
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
+                    ? 'bg-[var(--color-bg-card)] text-[var(--color-positive)] border-[var(--color-positive-border)] shadow-sm'
+                    : 'text-[var(--color-text-muted)] border-transparent hover:text-[var(--color-text-primary)]'
+                )}
               >
                 <ArrowRightLeft className="w-4 h-4" />
                 <span>Liquidate</span>
@@ -149,11 +146,12 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setAction('renew')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
+                className={cn(
+                  'py-2.5 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center gap-1 cursor-pointer border',
                   action === 'renew'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
+                    ? 'bg-[var(--color-bg-card)] text-[var(--color-accent-primary)] border-[var(--color-border-highlight)] shadow-sm'
+                    : 'text-[var(--color-text-muted)] border-transparent hover:text-[var(--color-text-primary)]'
+                )}
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>Renew</span>
@@ -161,11 +159,12 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setAction('close')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer ${
+                className={cn(
+                  'py-2.5 px-2 rounded-lg text-xs font-semibold transition-colors flex flex-col items-center gap-1 cursor-pointer border',
                   action === 'close'
-                    ? 'bg-rose-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
+                    ? 'bg-[var(--color-bg-card)] text-[var(--color-negative)] border-[var(--color-negative-border)] shadow-sm'
+                    : 'text-[var(--color-text-muted)] border-transparent hover:text-[var(--color-text-primary)]'
+                )}
               >
                 <XCircle className="w-4 h-4" />
                 <span>Close FD</span>
@@ -173,100 +172,107 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
             </div>
           </div>
 
-          {/* Action 1: Withdraw / Liquidate to Bank */}
           {action === 'withdraw' && (
-            <div className="space-y-3">
-              <div>
-                <SelectField
-                  label="Destination Bank Account (Payout)"
-                  required
-                  value={destinationBankId}
-                  onChange={(val) => setDestinationBankId(val)}
-                  showSearch={true}
-                  searchPlaceholder="Search bank account..."
-                  options={activeBanks.map((b) => ({
-                    value: b.id,
-                    label: b.institutionName || b.bankName || b.name,
-                    sublabel: b.displayName || b.name,
-                    badge: formatRupee(b.balance),
-                    badgeColor: 'emerald' as const,
-                    icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
-                  }))}
-                />
-              </div>
+            <div className="space-y-4">
+              <SelectField
+                label="Destination Bank Account (Payout)"
+                required
+                value={destinationBankId}
+                onChange={(val) => setDestinationBankId(val)}
+                showSearch={true}
+                searchPlaceholder="Search bank account..."
+                options={activeBanks.map((b) => ({
+                  value: b.id,
+                  label: b.institutionName || b.bankName || b.name,
+                  sublabel: b.displayName || b.name,
+                  badge: formatRupee(b.balance),
+                  badgeColor: 'emerald' as const,
+                  icon: (
+                    <BankBrandBadge
+                      bankName={b.institutionName || b.bankName || b.name}
+                      size="sm"
+                      showIconOnly={true}
+                    />
+                  ),
+                }))}
+              />
 
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                  Final Payout Amount (₹) <span className="text-emerald-400">*</span>
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                  Final Payout Amount (₹) *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold text-base">₹</span>
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] font-serif text-base">
+                    ₹
+                  </span>
                   <input
                     type="number"
                     step="any"
                     value={payoutAmount}
                     onChange={(e) => setPayoutAmount(e.target.value)}
-                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white font-mono text-base font-bold focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30 transition-all"
+                    className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-base font-semibold tabular-nums focus:outline-none focus:border-[var(--color-positive)]"
                     required
                   />
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-emerald-950/30 border border-emerald-800/40 text-xs text-emerald-300 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-                <span>Payout will be credited to the selected bank account and the FD will be archived.</span>
+              <div className="p-3.5 rounded-xl bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] text-xs text-[var(--color-text-secondary)] flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)] shrink-0 mt-0.5" />
+                <span>
+                  Proceeds are credited to the selected bank account and this certificate is archived cleanly.
+                </span>
               </div>
             </div>
           )}
 
-          {/* Action 2: Renew FD */}
           {action === 'renew' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                    Renewal Principal (₹) <span className="text-blue-400">*</span>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                    Renewal Principal (₹) *
                   </label>
                   <input
                     type="number"
                     step="any"
                     value={newPrincipal}
                     onChange={(e) => setNewPrincipal(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white font-mono text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--color-accent-primary)]"
                     required
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                    New Interest Rate (% p.a.) <span className="text-blue-400">*</span>
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                    New Rate (% p.a.) *
                   </label>
                   <input
                     type="number"
                     step="0.01"
                     value={newInterestRate}
                     onChange={(e) => setNewInterestRate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white font-mono text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--color-accent-primary)]"
                     required
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                   New Tenor
                 </label>
-                <div className="flex gap-1">
+                <div className="grid grid-cols-5 gap-1.5">
                   {[6, 12, 24, 36, 60].map((m) => (
                     <button
                       type="button"
                       key={m}
                       onClick={() => setNewTenorMonths(m)}
-                      className={`flex-1 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                      className={cn(
+                        'min-h-[38px] text-xs rounded-xl font-semibold transition-colors cursor-pointer border',
                         newTenorMonths === m
-                          ? 'bg-blue-600 text-white font-bold'
-                          : 'bg-slate-900 text-slate-400 hover:bg-slate-800'
-                      }`}
+                          ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border-[var(--color-border-highlight)]'
+                          : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                      )}
                     >
                       {m < 12 ? `${m}M` : `${m / 12}Y`}
                     </button>
@@ -274,23 +280,26 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-blue-950/30 border border-blue-800/40 text-xs text-blue-300 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-blue-400 flex-shrink-0" />
-                <span>Current deposit is archived as matured; a new term deposit is opened immediately.</span>
+              <div className="p-3.5 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] text-xs text-[var(--color-text-secondary)] flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[var(--color-accent-primary)] shrink-0 mt-0.5" />
+                <span>
+                  Current deposit is archived as matured and a renewed term deposit opens immediately.
+                </span>
               </div>
             </div>
           )}
 
-          {/* Action 3: Close FD */}
           {action === 'close' && (
-            <div className="p-3 rounded-2xl bg-rose-950/30 border border-rose-800/40 text-xs text-rose-300 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-              <span>This will mark the Fixed Deposit as closed and remove it from active asset calculations.</span>
+            <div className="p-3.5 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-text-secondary)] flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-[var(--color-negative)] shrink-0 mt-0.5" />
+              <span>
+                Marks this Fixed Deposit as closed and removes it from active net worth asset calculations.
+              </span>
             </div>
           )}
 
-          <div className="space-y-1">
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Note (Optional)
             </label>
             <input
@@ -298,17 +307,16 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Matured upon term completion"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
             />
           </div>
         </form>
 
-        {/* Fixed Sticky Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-800/90 bg-[#0c1427] flex items-center justify-end gap-3 flex-shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5 shrink-0 bg-[var(--color-bg-modal)]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+            className="af-btn-secondary px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -316,13 +324,14 @@ export const FDActionModal: React.FC<FDActionModalProps> = ({
             type="submit"
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className={`px-5 py-2 rounded-xl text-white text-xs font-bold transition-all shadow-lg disabled:opacity-50 cursor-pointer active:scale-95 ${
+            className={cn(
+              'px-5 min-h-[42px] rounded-xl text-white text-xs font-semibold hover:brightness-110 transition-all cursor-pointer disabled:opacity-50',
               action === 'withdraw'
-                ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                ? 'bg-[var(--color-positive)]'
                 : action === 'renew'
-                ? 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/30'
-                : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30'
-            }`}
+                ? 'bg-[var(--color-accent-primary)]'
+                : 'bg-[var(--color-negative)]'
+            )}
           >
             {isSubmitting
               ? 'Processing...'

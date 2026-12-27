@@ -1,20 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  Landmark,
   CreditCard,
   Shield,
   Scale,
-  Calendar,
   AlertTriangle,
   CheckCircle2,
   Archive,
-  RotateCcw,
-  Sparkles,
   Info,
 } from 'lucide-react';
 import {
-  Bank,
   BankAccount,
   BankAccountType,
   AverageBalancePeriod,
@@ -25,6 +20,7 @@ import { FinancialAmountInput } from '../ui/FinancialAmountInput';
 import { SelectField } from '../ui/SelectionSheet';
 import { BankSelector, BankSelectionResult } from './BankSelector';
 import { formatRupee } from '../../utils/formatters';
+import { cn } from '../../utils/cn';
 
 interface EditBankAccountModalProps {
   isOpen: boolean;
@@ -51,7 +47,6 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   const [status, setStatus] = useState<'active' | 'archived'>('active');
   const [notes, setNotes] = useState<string>('');
 
-  // Average & Minimum Balance Management States
   const [avgMonitoringEnabled, setAvgMonitoringEnabled] = useState<boolean>(false);
   const [requiredAvgBalance, setRequiredAvgBalance] = useState<string>('0');
   const [minBalanceReq, setMinBalanceReq] = useState<string>('0');
@@ -69,7 +64,10 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       setAccountName(account.displayName || account.name || '');
       setAccountType((account.accountType as BankAccountType) || 'savings');
       setBalance(String(account.balance ?? 0));
-      setLast4(account.last4 || (account.accountNumberMasked ? account.accountNumberMasked.replace(/\D/g, '') : ''));
+      setLast4(
+        account.last4 ||
+          (account.accountNumberMasked ? account.accountNumberMasked.replace(/\D/g, '') : '')
+      );
       setIfscCode(account.ifscCode || '');
       setHasDebitCard(account.hasDebitCard ?? true);
       setStatus(account.status === 'archived' ? 'archived' : 'active');
@@ -81,7 +79,9 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       setRequiredAvgBalance(String(reqAmount));
       setMinBalanceReq(String(minAmount));
       setAvgPeriod(account.averageBalancePeriod || 'monthly');
-      setActualAvgBalance(account.actualAverageBalance !== undefined ? String(account.actualAverageBalance) : '');
+      setActualAvgBalance(
+        account.actualAverageBalance !== undefined ? String(account.actualAverageBalance) : ''
+      );
       setAvgSource(account.averageBalanceSource || 'manual');
       setError(null);
     }
@@ -118,7 +118,6 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      // Find or create matching Bank institution
       let targetBank = banks.find(
         (b) => b.name.toLowerCase() === bankName.trim().toLowerCase()
       );
@@ -133,7 +132,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       }
 
       const cleanLast4 = last4.replace(/\D/g, '').slice(-4);
-      const masked = cleanLast4 ? `•••• ${cleanLast4}` : (account.accountNumberMasked || '•••• ••••');
+      const masked = cleanLast4 ? `•••• ${cleanLast4}` : account.accountNumberMasked || '•••• ••••';
 
       const updates: Partial<BankAccount> = {
         bankId: targetBank.id,
@@ -150,13 +149,17 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
         status: status as any,
         notes: notes.trim() || undefined,
 
-        // Average & Minimum Balance Management
         averageBalanceMonitoringEnabled: avgMonitoringEnabled,
         averageBalanceRequirement: numReqAvg,
         requiredAverageBalance: numReqAvg,
         minimumBalanceRequirement: numMinReq,
         averageBalancePeriod: avgPeriod,
-        actualAverageBalance: numActualAvg !== undefined ? numActualAvg : (avgMonitoringEnabled ? numBalance : undefined),
+        actualAverageBalance:
+          numActualAvg !== undefined
+            ? numActualAvg
+            : avgMonitoringEnabled
+            ? numBalance
+            : undefined,
         averageBalanceSource: avgSource,
         lastAverageBalanceUpdate: new Date().toISOString(),
       };
@@ -175,86 +178,83 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   return (
     <div
       id="modal-edit-bank-account"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#0b1329] border border-slate-700/80 shadow-2xl p-5 sm:p-7 text-white animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3.5 border-b border-slate-800 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
-              <Landmark className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-white font-heading">
-                Edit Bank Account Details
-              </h2>
-              <p className="text-xs text-slate-400">
-                Modify details, requirements & average balance monitoring
-              </p>
-            </div>
+      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="p-5 sm:p-6 pb-4 border-b border-[var(--color-divider)] flex items-start justify-between gap-3 shrink-0">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
+              Account Configuration
+            </span>
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)] font-serif mt-0.5">
+              Edit Bank Account
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Update identity, balance, and MAB/QAB monitoring rules
+            </p>
           </div>
           <button
             id="btn-close-edit-bank"
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Tab Selection */}
-        <div className="flex items-center gap-2 mt-3 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs flex-shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('general')}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-medium transition-all cursor-pointer ${
-              activeTab === 'general'
-                ? 'bg-blue-600 text-white font-bold shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            General Account Info
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('average_balance')}
-            className={`flex-1 py-1.5 px-3 rounded-lg font-medium transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === 'average_balance'
-                ? 'bg-blue-600 text-white font-bold shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Scale className="w-3.5 h-3.5" />
-            Average Balance (MAB/QAB)
-            {avgMonitoringEnabled && (
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-            )}
-          </button>
+        {/* Segmented Tab Bar */}
+        <div className="px-5 sm:px-6 pt-3 shrink-0">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('general')}
+              className={cn(
+                'flex-1 min-h-[38px] px-3 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                activeTab === 'general'
+                  ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              )}
+            >
+              General Info
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('average_balance')}
+              className={cn(
+                'flex-1 min-h-[38px] px-3 rounded-lg font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap',
+                activeTab === 'average_balance'
+                  ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              )}
+            >
+              <Scale className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Average Balance (MAB/QAB)</span>
+            </button>
+          </div>
         </div>
 
         {error && (
-          <div className="my-2 p-3 rounded-xl bg-rose-950/60 border border-rose-800/80 text-xs text-rose-300 flex-shrink-0">
+          <div className="mx-5 sm:mx-6 mt-3 p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)] shrink-0">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-3 overflow-y-auto pr-1 flex-1">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
           {activeTab === 'general' && (
             <>
-              {/* Bank Selection Top Section */}
-              <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/90">
-                <BankSelector
-                  selectedBankName={bankName}
-                  onSelectBank={handleSelectBank}
-                  label="Select Bank / Institution"
-                  maxHeight="max-h-40 sm:max-h-48"
-                />
-              </div>
+              <BankSelector
+                selectedBankName={bankName}
+                onSelectBank={handleSelectBank}
+                label="Select Bank / Institution"
+                maxHeight="max-h-40 sm:max-h-48"
+              />
 
-              {/* Account Nickname & Type */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                     Account Nickname
                   </label>
                   <input
@@ -262,7 +262,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                     value={accountName}
                     onChange={(e) => setAccountName(e.target.value)}
                     placeholder="e.g. Primary Salary"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                   />
                 </div>
 
@@ -281,21 +281,22 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                 </div>
               </div>
 
-              {/* Balance Field */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                     Current Balance (₹)
                   </label>
-                  {accountType === 'overdraft' ? (
-                    <span className="text-[10px] text-amber-400">
-                      Negative balance = Overdraft Liability
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-slate-400">
-                      Adjusts ledger balance directly
-                    </span>
-                  )}
+                  <span
+                    className={`text-[10px] ${
+                      accountType === 'overdraft'
+                        ? 'text-[var(--color-warning)]'
+                        : 'text-[var(--color-text-dim)]'
+                    }`}
+                  >
+                    {accountType === 'overdraft'
+                      ? 'Negative balance = Overdraft Liability'
+                      : 'Updates ledger balance directly'}
+                  </span>
                 </div>
                 <FinancialAmountInput
                   id="input-edit-bank-balance"
@@ -304,19 +305,18 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                   allowNegative={true}
                   placeholder="0"
                   currencySymbol="₹"
-                  inputClassName="text-base font-bold focus:border-blue-500"
+                  inputClassName="text-base font-semibold border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)]"
                 />
               </div>
 
-              {/* Masked Last 4 & IFSC */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                      Last 4 Digits / Identifier
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                      Last 4 Digits
                     </label>
-                    <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                      <Shield className="w-3 h-3 text-emerald-400" /> Privacy Safe
+                    <span className="text-[10px] text-[var(--color-positive)] inline-flex items-center gap-1">
+                      <Shield className="w-3 h-3" /> Masked
                     </span>
                   </div>
                   <input
@@ -325,12 +325,12 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                     value={last4}
                     onChange={(e) => setLast4(e.target.value.replace(/\D/g, ''))}
                     placeholder="1234"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono placeholder-slate-600 text-xs focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                     IFSC Code
                   </label>
                   <input
@@ -338,71 +338,73 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                     value={ifscCode}
                     onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
                     placeholder="e.g. HDFC0001234"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono uppercase placeholder-slate-600 text-xs focus:outline-none focus:border-blue-500"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono uppercase placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                   />
                 </div>
               </div>
 
-              {/* Account Status & Debit Card */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] cursor-pointer select-none">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs text-slate-200">Debit Card Active</span>
+                    <CreditCard className="w-4 h-4 text-[var(--color-positive)]" />
+                    <span className="text-xs font-medium text-[var(--color-text-primary)]">
+                      Debit Card Active
+                    </span>
                   </div>
                   <input
                     id="checkbox-edit-has-debit-card"
                     type="checkbox"
                     checked={hasDebitCard}
                     onChange={(e) => setHasDebitCard(e.target.checked)}
-                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-700 bg-slate-800 cursor-pointer"
+                    className="w-4 h-4 rounded accent-[var(--color-accent-primary)] cursor-pointer"
                   />
-                </div>
+                </label>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)]">
                   <div className="flex items-center gap-2">
                     {status === 'active' ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)]" />
                     ) : (
-                      <Archive className="w-4 h-4 text-amber-400" />
+                      <Archive className="w-4 h-4 text-[var(--color-warning)]" />
                     )}
-                    <span className="text-xs text-slate-200">
-                      {status === 'active' ? 'Account Active' : 'Account Archived'}
+                    <span className="text-xs font-medium text-[var(--color-text-primary)]">
+                      {status === 'active' ? 'Active' : 'Archived'}
                     </span>
                   </div>
                   <button
                     id="btn-edit-toggle-status"
                     type="button"
                     onClick={() => setStatus(status === 'active' ? 'archived' : 'active')}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:text-white border border-slate-700 cursor-pointer"
+                    className="text-[11px] font-semibold px-2.5 min-h-[30px] rounded-lg bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] cursor-pointer"
                   >
                     {status === 'active' ? 'Archive' : 'Activate'}
                   </button>
                 </div>
               </div>
 
-              {/* Zero-Balance Quick Indicator on General Tab */}
-              <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800 flex items-center justify-between">
+              <div className="py-3 border-y border-[var(--color-divider)] flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-semibold text-slate-300 block">
-                    Average Balance Rule: {parseFloat(requiredAvgBalance) > 0 ? `${formatRupee(parseFloat(requiredAvgBalance))} (${avgPeriod.toUpperCase()})` : 'Zero Balance (No MAB)'}
+                  <span className="text-xs font-semibold text-[var(--color-text-primary)] block tabular-nums">
+                    Avg. Balance Rule:{' '}
+                    {parseFloat(requiredAvgBalance) > 0
+                      ? `${formatRupee(parseFloat(requiredAvgBalance))} (${avgPeriod.toUpperCase()})`
+                      : 'Zero Balance (No MAB)'}
                   </span>
-                  <span className="text-[11px] text-slate-400">
-                    {avgMonitoringEnabled ? 'Monitoring Active' : 'Monitoring Disabled'}
+                  <span className="text-[11px] text-[var(--color-text-muted)]">
+                    {avgMonitoringEnabled ? 'Monitoring enabled' : 'Monitoring disabled'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveTab('average_balance')}
-                  className="text-xs text-blue-400 hover:text-blue-300 font-semibold underline cursor-pointer"
+                  className="text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  Configure MAB/QAB →
+                  Configure →
                 </button>
               </div>
 
-              {/* Notes */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                   Notes / Purpose
                 </label>
                 <input
@@ -411,7 +413,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Primary salary account and emergency buffer"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                 />
               </div>
             </>
@@ -419,111 +421,97 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
 
           {activeTab === 'average_balance' && (
             <div className="space-y-4">
-              {/* Monitoring Toggle Card */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-950/40 to-slate-900 border border-blue-500/30">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-400">
-                      <Scale className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white">
-                        Average Balance Monitoring
-                      </h4>
-                      <p className="text-[11px] text-slate-400">
-                        Track Monthly (MAB) or Quarterly (QAB) average requirements
-                      </p>
-                    </div>
+              <div className="p-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Scale className="w-5 h-5 text-[var(--color-accent-primary)] shrink-0" />
+                  <div>
+                    <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      Average Balance Monitoring
+                    </h4>
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      Track Monthly (MAB) or Quarterly (QAB) requirements
+                    </p>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={avgMonitoringEnabled}
-                      onChange={(e) => setAvgMonitoringEnabled(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                  </label>
                 </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={avgMonitoringEnabled}
+                    onChange={(e) => setAvgMonitoringEnabled(e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-[var(--color-border-strong)] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--color-accent-primary)]" />
+                </label>
               </div>
 
               {avgMonitoringEnabled ? (
                 <>
-                  {/* Zero Balance Toggle & Presets */}
-                  <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Shield className="w-4 h-4 text-emerald-400" />
-                        <div>
-                          <span className="text-xs font-bold text-white block">Zero-Balance Account</span>
-                          <span className="text-[11px] text-slate-400">No monthly or quarterly balance required</span>
-                        </div>
+                  <div className="p-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-divider)] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-semibold text-[var(--color-text-primary)] block">
+                          Zero-Balance Account
+                        </span>
+                        <span className="text-[11px] text-[var(--color-text-muted)]">
+                          No minimum balance required
+                        </span>
                       </div>
                       <button
                         id="btn-toggle-zero-balance"
                         type="button"
-                        onClick={() => {
-                          if (parseFloat(requiredAvgBalance) === 0) {
-                            setRequiredAvgBalance('10000');
-                          } else {
-                            setRequiredAvgBalance('0');
-                          }
-                        }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        onClick={() =>
+                          setRequiredAvgBalance(parseFloat(requiredAvgBalance) === 0 ? '10000' : '0')
+                        }
+                        className={cn(
+                          'px-3 min-h-[34px] rounded-lg text-xs font-semibold transition-colors cursor-pointer border',
                           parseFloat(requiredAvgBalance) === 0
-                            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/30'
-                            : 'bg-slate-800 text-slate-300 hover:text-white border border-slate-700'
-                        }`}
+                            ? 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
+                            : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                        )}
                       >
-                        {parseFloat(requiredAvgBalance) === 0 ? '✓ Zero-Balance Enabled' : 'Mark as Zero-Balance'}
+                        {parseFloat(requiredAvgBalance) === 0 ? 'Zero-Balance On' : 'Set Zero-Balance'}
                       </button>
                     </div>
 
-                    {/* Quick Preset Chips */}
-                    <div>
-                      <span className="text-[11px] text-slate-400 block mb-1.5 font-medium">Quick Requirement Presets:</span>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {[
-                          { label: 'Zero-Balance', value: '0' },
-                          { label: '₹2,000 (Semi-Urban)', value: '2000' },
-                          { label: '₹5,000 (Urban/Salary)', value: '5000' },
-                          { label: '₹10,000 (Standard Metro)', value: '10000' },
-                          { label: '₹25,000 (Premium/Current)', value: '25000' },
-                        ].map((chip) => (
-                          <button
-                            key={chip.value}
-                            type="button"
-                            onClick={() => setRequiredAvgBalance(chip.value)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                              requiredAvgBalance === chip.value
-                                ? 'bg-blue-600 text-white font-bold'
-                                : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
-                            }`}
-                          >
-                            {chip.label}
-                          </button>
-                        ))}
-                      </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: '₹0', value: '0' },
+                        { label: '₹2,000', value: '2000' },
+                        { label: '₹5,000', value: '5000' },
+                        { label: '₹10,000', value: '10000' },
+                        { label: '₹25,000', value: '25000' },
+                      ].map((chip) => (
+                        <button
+                          key={chip.value}
+                          type="button"
+                          onClick={() => setRequiredAvgBalance(chip.value)}
+                          className={cn(
+                            'px-2.5 min-h-[32px] rounded-lg text-xs font-medium cursor-pointer border tabular-nums',
+                            requiredAvgBalance === chip.value
+                              ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border-[var(--color-border-highlight)]'
+                              : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)]'
+                          )}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Period & Requirement */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <SelectField
-                        label="Average Balance Period"
-                        value={avgPeriod}
-                        onChange={(val) => setAvgPeriod(val as AverageBalancePeriod)}
-                        options={[
-                          { value: 'monthly', label: 'Monthly Average (MAB)', sublabel: 'Calculated over calendar month', badge: 'MAB', badgeColor: 'blue' },
-                          { value: 'quarterly', label: 'Quarterly Average (QAB)', sublabel: 'Calculated over calendar quarter', badge: 'QAB', badgeColor: 'purple' },
-                        ]}
-                      />
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <SelectField
+                      label="Average Balance Period"
+                      value={avgPeriod}
+                      onChange={(val) => setAvgPeriod(val as AverageBalancePeriod)}
+                      options={[
+                        { value: 'monthly', label: 'Monthly Average (MAB)', sublabel: 'Calendar month basis', badge: 'MAB', badgeColor: 'blue' },
+                        { value: 'quarterly', label: 'Quarterly Average (QAB)', sublabel: 'Calendar quarter basis', badge: 'QAB', badgeColor: 'purple' },
+                      ]}
+                    />
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        Required Average Balance (₹)
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                        Required Average (₹)
                       </label>
                       <input
                         id="input-edit-required-avg-balance"
@@ -532,20 +520,16 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                         step="100"
                         value={requiredAvgBalance}
                         onChange={(e) => setRequiredAvgBalance(e.target.value)}
-                        placeholder="e.g. 10000 (0 for zero-balance)"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                        placeholder="0 for zero-balance"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                       />
-                      <span className="text-[10px] text-slate-400 mt-1 block">
-                        {parseFloat(requiredAvgBalance) === 0 ? '✓ Configured as zero-balance account (No MAB/QAB penalty)' : 'Minimum average needed over the period'}
-                      </span>
                     </div>
                   </div>
 
-                  {/* Minimum Balance Requirement & Tracked Actual */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        Minimum Balance Threshold (₹)
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                        Minimum Threshold (₹)
                       </label>
                       <input
                         type="number"
@@ -554,13 +538,13 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                         value={minBalanceReq}
                         onChange={(e) => setMinBalanceReq(e.target.value)}
                         placeholder="e.g. 5000"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                        Actual Average Balance (₹)
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+                        Actual Average (₹)
                       </label>
                       <input
                         type="number"
@@ -570,80 +554,73 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                           setActualAvgBalance(e.target.value);
                           setAvgSource('manual');
                         }}
-                        placeholder={`Current balance fallback: ${formatRupee(Number(balance || 0))}`}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                        placeholder={`Current: ${formatRupee(Number(balance || 0))}`}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
                       />
                     </div>
                   </div>
 
-                  {/* Data Source Indicator */}
-                  <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Info className="w-4 h-4 text-blue-400" />
-                      <span className="text-slate-300">Tracking Source:</span>
-                      <span className="font-semibold text-white capitalize bg-slate-800 px-2 py-0.5 rounded">
-                        {avgSource === 'manual' ? 'Manual Entry (Statement/Netbanking)' : 'Calculated from History'}
-                      </span>
-                    </div>
+                  <div className="py-2.5 border-y border-[var(--color-divider)] text-xs flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+                      <Info className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                      Source:{' '}
+                      <strong className="text-[var(--color-text-primary)]">
+                        {avgSource === 'manual' ? 'Manual Statement' : 'Calculated'}
+                      </strong>
+                    </span>
                     <button
                       type="button"
                       onClick={() => setAvgSource(avgSource === 'manual' ? 'calculated' : 'manual')}
-                      className="text-[11px] text-blue-400 hover:text-blue-300 underline font-medium"
+                      className="text-[var(--color-accent-primary)] font-semibold hover:underline cursor-pointer"
                     >
                       Switch to {avgSource === 'manual' ? 'Calculated' : 'Manual'}
                     </button>
                   </div>
 
-                  {/* Compliance Preview */}
                   {parseFloat(requiredAvgBalance) > 0 && (
                     <div
-                      className={`p-3.5 rounded-xl border text-xs ${
-                        (parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >= parseFloat(requiredAvgBalance)
-                          ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300'
-                          : 'bg-amber-950/30 border-amber-500/30 text-amber-300'
-                      }`}
+                      className={cn(
+                        'p-3.5 rounded-xl border text-xs',
+                        (parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >=
+                          parseFloat(requiredAvgBalance)
+                          ? 'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)] text-[var(--color-positive)]'
+                          : 'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)] text-[var(--color-warning)]'
+                      )}
                     >
-                      <div className="flex items-center gap-2 font-bold mb-1">
-                        {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >= parseFloat(requiredAvgBalance) ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                      <div className="flex items-center gap-2 font-semibold mb-1">
+                        {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >=
+                        parseFloat(requiredAvgBalance) ? (
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 text-amber-400" />
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
                         )}
                         <span>
-                          {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >= parseFloat(requiredAvgBalance)
+                          {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) >=
+                          parseFloat(requiredAvgBalance)
                             ? 'Compliance Maintained'
-                            : 'Average balance appears below your configured requirement'}
+                            : 'Below configured requirement'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-300">
-                        Configured {avgPeriod.toUpperCase()}: {formatRupee(parseFloat(requiredAvgBalance))} • Tracked:{' '}
-                        {formatRupee(parseFloat(actualAvgBalance) || parseFloat(balance) || 0)}
-                        {(parseFloat(actualAvgBalance) || parseFloat(balance) || 0) < parseFloat(requiredAvgBalance) && (
-                          <span className="text-amber-400 font-bold ml-1">
-                            (Deficit: {formatRupee(parseFloat(requiredAvgBalance) - (parseFloat(actualAvgBalance) || parseFloat(balance) || 0))})
-                          </span>
-                        )}
+                      <p className="text-[11px] text-[var(--color-text-secondary)] tabular-nums">
+                        {avgPeriod.toUpperCase()} Req. {formatRupee(parseFloat(requiredAvgBalance))} ·
+                        Tracked {formatRupee(parseFloat(actualAvgBalance) || parseFloat(balance) || 0)}
                       </p>
                     </div>
                   )}
                 </>
               ) : (
-                <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/80 text-center text-xs text-slate-400">
-                  <p>Average balance monitoring is currently disabled for this account.</p>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Enable the toggle above if this bank requires a monthly or quarterly minimum average balance.
-                  </p>
+                <div className="p-6 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] text-center text-xs text-[var(--color-text-muted)]">
+                  Average balance monitoring is currently disabled for this account.
                 </div>
               )}
             </div>
           )}
 
-          {/* Submit CTA */}
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3 flex-shrink-0">
+          <div className="pt-4 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              className="af-btn-secondary px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
@@ -651,9 +628,9 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
               id="btn-save-edit-bank"
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-lg shadow-blue-600/30 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              className="af-btn-primary px-5 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? 'Saving Changes...' : 'Save Changes'}
+              {isSubmitting ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </form>

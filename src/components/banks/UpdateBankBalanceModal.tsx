@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Edit3, Landmark, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { X, ArrowRight, AlertTriangle } from 'lucide-react';
 import { BankAccount } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
@@ -35,7 +35,7 @@ export const UpdateBankBalanceModal: React.FC<UpdateBankBalanceModalProps> = ({
   const currentBalance = Number(account.balance || 0);
   const rawTarget = newBalance.trim();
   const targetBalance = rawTarget === '' || rawTarget === '-' ? 0 : parseFloat(rawTarget);
-  const delta = targetBalance - currentBalance;
+  const delta = Number.isFinite(targetBalance) ? targetBalance - currentBalance : 0;
   const isOverdrawn = targetBalance < 0 || newBalance.startsWith('-');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -64,65 +64,88 @@ export const UpdateBankBalanceModal: React.FC<UpdateBankBalanceModalProps> = ({
   return (
     <div
       id="modal-update-bank-balance"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-md rounded-3xl bg-[#0d1629] border border-slate-700/80 shadow-2xl p-6 text-white animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <Edit3 className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Adjust Balance</h2>
-              <p className="text-xs text-slate-400">
-                {account.displayName || account.name} ({account.accountNumberMasked || '••••'})
-              </p>
-            </div>
+      <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] overflow-hidden">
+        <div className="p-5 sm:p-6 pb-4 border-b border-[var(--color-divider)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
+              Balance Reconciliation
+            </span>
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)] font-serif mt-0.5">
+              Adjust Balance
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] truncate mt-0.5">
+              {account.displayName || account.name} ·{' '}
+              <span className="font-mono tabular-nums">{account.accountNumberMasked || '••••'}</span>
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && (
-          <div className="my-3 p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 text-xs text-rose-300">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          {/* Current vs New Delta Card */}
-          <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/80 flex items-center justify-between">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase block">Current Balance</span>
-              <MoneyDisplay amount={currentBalance} size="md" className="text-slate-300 font-bold" />
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
+          {error && (
+            <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)]">
+              {error}
             </div>
-            <ArrowRight className="w-4 h-4 text-slate-500" />
+          )}
+
+          {/* Hairline Current → Delta comparison */}
+          <div className="py-3.5 px-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-muted)] block">
+                Current
+              </span>
+              <MoneyDisplay
+                amount={currentBalance}
+                size="md"
+                className={
+                  currentBalance < 0
+                    ? 'text-[var(--color-negative)] af-tabular-num'
+                    : 'text-[var(--color-text-primary)] af-tabular-num'
+                }
+              />
+            </div>
+            <ArrowRight className="w-4 h-4 text-[var(--color-text-dim)] shrink-0" />
             <div className="text-right">
-              <span className="text-[10px] text-slate-400 uppercase block">Difference</span>
+              <span className="text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-muted)] block">
+                Net Change
+              </span>
               <span
-                className={`text-sm font-bold font-mono ${
-                  delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-slate-400'
+                className={`text-sm font-semibold font-mono tabular-nums ${
+                  delta > 0
+                    ? 'text-[var(--color-positive)]'
+                    : delta < 0
+                    ? 'text-[var(--color-negative)]'
+                    : 'text-[var(--color-text-muted)]'
                 }`}
               >
-                {delta > 0 ? `+${formatRupee(delta)}` : delta < 0 ? `-${formatRupee(Math.abs(delta))}` : '₹0'}
+                {delta > 0
+                  ? `+${formatRupee(delta)}`
+                  : delta < 0
+                  ? `-${formatRupee(Math.abs(delta))}`
+                  : '₹0'}
               </span>
             </div>
           </div>
 
           {/* New Balance Input */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
                 New Bank Balance (₹)
               </label>
               {isOverdrawn && (
-                <span className="text-[10px] text-rose-400 flex items-center gap-1 font-bold">
-                  <AlertTriangle className="w-3 h-3" /> Overdraft Liability
+                <span className="text-[11px] text-[var(--color-negative)] inline-flex items-center gap-1 font-medium">
+                  <AlertTriangle className="w-3.5 h-3.5" /> Overdraft Liability
                 </span>
               )}
             </div>
@@ -134,22 +157,24 @@ export const UpdateBankBalanceModal: React.FC<UpdateBankBalanceModalProps> = ({
               autoFocus
               currencySymbol="₹"
               placeholder="0"
-              inputClassName={`text-lg font-bold ${
-                isOverdrawn ? 'border-rose-600 focus:border-rose-500 text-rose-400' : 'border-slate-800 focus:border-blue-500'
+              inputClassName={`text-lg font-semibold ${
+                isOverdrawn
+                  ? 'border-[var(--color-negative)] text-[var(--color-negative)]'
+                  : 'border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)]'
               }`}
             />
           </div>
 
           {/* Preset Quick Adjustments */}
-          <div>
-            <span className="text-[11px] text-slate-400 block mb-1.5">Quick Adjustments</span>
+          <div className="space-y-1.5">
+            <span className="text-[11px] text-[var(--color-text-muted)] block">Quick step</span>
             <div className="flex flex-wrap gap-1.5">
               {[+500, +1000, +5000, -500, -1000, -5000].map((adj) => (
                 <button
                   type="button"
                   key={adj}
                   onClick={() => setNewBalance((targetBalance + adj).toString())}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 transition-all"
+                  className="px-2.5 min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] hover:border-[var(--color-border-strong)] border border-[var(--color-border-default)] text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] tabular-nums transition-colors cursor-pointer"
                 >
                   {adj > 0 ? `+${formatRupee(adj)}` : `-${formatRupee(Math.abs(adj))}`}
                 </button>
@@ -157,35 +182,34 @@ export const UpdateBankBalanceModal: React.FC<UpdateBankBalanceModalProps> = ({
             </div>
           </div>
 
-          {/* Reason / Audit note */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              Reason for Adjustment
+          {/* Audit Reason */}
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+              Audit Note / Reason
             </label>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Salary credited, monthly interest, statement sync"
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500"
+              placeholder="e.g. Salary credited, statement sync"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
             />
           </div>
 
-          {/* Action CTAs */}
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="af-btn-secondary px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-lg shadow-blue-600/30 disabled:opacity-50"
+              className="af-btn-primary px-5 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? 'Updating...' : 'Save Balance'}
+              {isSubmitting ? 'Saving...' : 'Save Balance'}
             </button>
           </div>
         </form>

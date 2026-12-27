@@ -117,7 +117,6 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
   maxHeight = 'max-h-64 sm:max-h-72',
   className = '',
   allowCustomBank = true,
-  compact = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
@@ -126,7 +125,6 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
   const [customBankName, setCustomBankName] = useState('');
   const [customIfsc, setCustomIfsc] = useState('');
 
-  // Check if current selectedBankName matches a preset bank
   const matchingPreset = useMemo(() => {
     if (!selectedBankName) return null;
     return (
@@ -138,25 +136,50 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
     );
   }, [selectedBankName]);
 
-  // Sync custom input if a custom bank is passed
   useEffect(() => {
     if (selectedBankName && !matchingPreset && selectedBankName !== 'Custom Bank') {
       setCustomBankName(selectedBankName);
     }
   }, [selectedBankName, matchingPreset]);
 
-  // Filtered banks based on search & category
   const filteredBanks = useMemo(() => {
     let list = BANK_DIRECTORY;
 
     if (activeCategory === 'popular') {
       list = list.filter((b) => b.isPopular || b.category === 'popular');
     } else if (activeCategory === 'private') {
-      list = list.filter((b) => b.category === 'private' || (b.isPopular && ['HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank', 'IDFC FIRST Bank', 'IndusInd Bank', 'Federal Bank', 'YES Bank'].includes(b.name)));
+      list = list.filter(
+        (b) =>
+          b.category === 'private' ||
+          (b.isPopular &&
+            [
+              'HDFC Bank',
+              'ICICI Bank',
+              'Axis Bank',
+              'Kotak Mahindra Bank',
+              'IDFC FIRST Bank',
+              'IndusInd Bank',
+              'Federal Bank',
+              'YES Bank',
+            ].includes(b.name))
+      );
     } else if (activeCategory === 'psu') {
-      list = list.filter((b) => b.category === 'psu' || (b.isPopular && ['State Bank of India', 'Punjab National Bank', 'Bank of Baroda', 'Canara Bank', 'Union Bank of India'].includes(b.name)));
+      list = list.filter(
+        (b) =>
+          b.category === 'psu' ||
+          (b.isPopular &&
+            [
+              'State Bank of India',
+              'Punjab National Bank',
+              'Bank of Baroda',
+              'Canara Bank',
+              'Union Bank of India',
+            ].includes(b.name))
+      );
     } else if (activeCategory === 'sfb_neo') {
-      list = list.filter((b) => b.category === 'sfb_neo' || (b.isPopular && ['AU Small Finance Bank'].includes(b.name)));
+      list = list.filter(
+        (b) => b.category === 'sfb_neo' || (b.isPopular && ['AU Small Finance Bank'].includes(b.name))
+      );
     } else if (activeCategory === 'foreign') {
       list = list.filter((b) => b.category === 'foreign');
     }
@@ -217,29 +240,30 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
     });
   };
 
-  const customThemePreview: BankBrandTheme = useMemo(() => {
-    return getBankBrandTheme(customBankName || 'Custom Bank');
-  }, [customBankName]);
+  const customThemePreview: BankBrandTheme = useMemo(
+    () => getBankBrandTheme(customBankName || 'Custom Bank'),
+    [customBankName]
+  );
 
   return (
-    <div className={cn('space-y-2.5', className)} id="bank-selector-container">
+    <div className={cn('space-y-2.5', className)} id="bank-selector-container" data-ui-v2="">
       {/* Header & View Mode Switcher */}
-      <div className="flex items-center justify-between">
-        <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-          <Building2 className="w-3.5 h-3.5 text-blue-400" />
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[11px] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.1em] flex items-center gap-1.5">
+          <Building2 className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
           <span>{label}</span>
         </label>
 
-        <div className="flex items-center gap-1 bg-slate-900/80 p-0.5 rounded-lg border border-slate-800">
+        <div className="flex items-center gap-0.5 bg-[var(--color-bg-subtle)] p-0.5 rounded-lg border border-[var(--color-border-default)]">
           <button
             type="button"
             onClick={() => setViewMode('grid')}
             title="Grid view"
             className={cn(
-              'p-1 rounded text-xs transition-colors',
+              'p-1.5 rounded-md transition-colors cursor-pointer',
               viewMode === 'grid'
-                ? 'bg-blue-600/30 text-blue-300 border border-blue-500/40'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[var(--color-bg-card)] text-[var(--color-accent-primary)] shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
             )}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
@@ -249,10 +273,10 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
             onClick={() => setViewMode('list')}
             title="List view"
             className={cn(
-              'p-1 rounded text-xs transition-colors',
+              'p-1.5 rounded-md transition-colors cursor-pointer',
               viewMode === 'list'
-                ? 'bg-blue-600/30 text-blue-300 border border-blue-500/40'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[var(--color-bg-card)] text-[var(--color-accent-primary)] shadow-sm'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
             )}
           >
             <List className="w-3.5 h-3.5" />
@@ -260,29 +284,29 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
         </div>
       </div>
 
-      {/* Search Input Bar */}
+      {/* Search Input */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-muted)] pointer-events-none" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search bank name (HDFC, SBI, ICICI), short code, or IFSC..."
-          className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all placeholder:text-slate-500"
+          placeholder="Search bank name, short code, or IFSC..."
+          className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)] transition-colors placeholder:text-[var(--color-text-dim)]"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         )}
       </div>
 
-      {/* Category Filter Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin scrollbar-thumb-slate-800 no-scrollbar">
+      {/* Category Filter Buttons */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         {categories.map((cat) => {
           const Icon = cat.icon;
           const isActive = activeCategory === cat.id;
@@ -292,66 +316,52 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
               type="button"
               onClick={() => setActiveCategory(cat.id)}
               className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all flex-shrink-0 cursor-pointer border',
+                'flex items-center gap-1.5 px-2.5 min-h-[34px] rounded-lg text-xs font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer border',
                 isActive
-                  ? 'bg-blue-600/20 text-blue-300 border-blue-500/50 shadow-sm shadow-blue-500/10'
-                  : 'bg-slate-900/60 text-slate-400 border-slate-800/80 hover:text-slate-200 hover:bg-slate-800/60'
+                  ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border-[var(--color-border-highlight)]'
+                  : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]'
               )}
             >
               <Icon className="w-3 h-3" />
               <span>{cat.label}</span>
-              <span
-                className={cn(
-                  'text-[10px] px-1 py-0.2 rounded font-mono',
-                  isActive ? 'bg-blue-500/30 text-blue-200' : 'bg-slate-800 text-slate-500'
-                )}
-              >
-                {cat.count}
-              </span>
+              <span className="text-[10px] tabular-nums opacity-70">{cat.count}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Bank Selection Scrollable Area */}
+      {/* Selection Scroll Area */}
       <div
         className={cn(
-          'overflow-y-auto rounded-xl border border-slate-800/90 bg-slate-950/60 p-2 sm:p-2.5 transition-all scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent',
+          'overflow-y-auto rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] p-2 sm:p-2.5',
           maxHeight
         )}
       >
         {viewMode === 'grid' ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {/* Dedicated Other / Custom Bank Card */}
             {allowCustomBank && (
               <button
                 type="button"
                 onClick={() => setIsCustomMode(true)}
                 className={cn(
-                  'flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer relative group',
+                  'flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-colors cursor-pointer relative',
                   isCustomMode || (!matchingPreset && selectedBankName && selectedBankName !== '')
-                    ? 'bg-amber-950/30 border-amber-500/70 text-amber-200 ring-1 ring-amber-500/50 shadow-md shadow-amber-950/30'
-                    : 'bg-slate-900/60 border-dashed border-slate-700/80 text-slate-300 hover:border-amber-500/50 hover:bg-slate-900/90'
+                    ? 'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)] text-[var(--color-warning)]'
+                    : 'bg-[var(--color-bg-card)] border-dashed border-[var(--color-border-strong)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent-primary)]'
                 )}
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-1.5 group-hover:scale-105 transition-transform">
+                <div className="w-8 h-8 rounded-lg bg-[var(--color-bg-subtle)] flex items-center justify-center text-[var(--color-accent-primary)] mb-1.5">
                   <Plus className="w-4 h-4" />
                 </div>
-                <div className="text-xs font-bold text-slate-200 group-hover:text-amber-300 transition-colors truncate w-full">
-                  Other / Custom Bank
+                <div className="text-xs font-semibold text-[var(--color-text-primary)] truncate w-full">
+                  Other / Custom
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5 truncate w-full">
-                  Add unlisted bank
+                <div className="text-[10px] text-[var(--color-text-muted)] mt-0.5 truncate w-full">
+                  Unlisted institution
                 </div>
-                {(isCustomMode || (!matchingPreset && selectedBankName && selectedBankName !== '')) && (
-                  <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[10px] font-bold">
-                    <Check className="w-2.5 h-2.5 stroke-[3]" />
-                  </div>
-                )}
               </button>
             )}
 
-            {/* Standard Bank Cards */}
             {filteredBanks.map((bank) => {
               const isSelected =
                 !isCustomMode &&
@@ -364,41 +374,31 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
                   type="button"
                   onClick={() => handleSelectPreset(bank)}
                   className={cn(
-                    'flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer relative group',
+                    'flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer relative',
                     isSelected
-                      ? 'bg-blue-950/50 border-blue-500 text-white ring-1 ring-blue-500/60 shadow-md shadow-blue-950/40'
-                      : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-850 hover:text-white'
+                      ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
+                      : 'bg-[var(--color-bg-card)] border-[var(--color-border-default)] text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]'
                   )}
                 >
                   <div className="flex items-center justify-between w-full mb-1.5">
                     <BankBrandBadge bankName={bank.name} size="sm" showName={false} />
-                    <span
-                      className={cn(
-                        'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border tracking-tight',
-                        isSelected
-                          ? 'bg-blue-500/20 text-blue-200 border-blue-500/40'
-                          : 'bg-slate-800 text-slate-400 border-slate-700/60 group-hover:text-slate-300'
-                      )}
-                    >
+                    <span className="text-[10px] font-mono text-[var(--color-text-muted)] tracking-tight">
                       {bank.short}
                     </span>
                   </div>
 
-                  <div className="text-xs font-semibold text-white tracking-tight line-clamp-1 w-full">
+                  <div className="text-xs font-semibold text-[var(--color-text-primary)] line-clamp-1 w-full">
                     {bank.name}
                   </div>
 
                   {bank.defaultIfsc && (
-                    <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1 truncate w-full">
-                      <span className="text-slate-400">IFSC:</span>
-                      <span className="text-slate-400 group-hover:text-slate-300">
-                        {bank.defaultIfsc.slice(0, 4)}...
-                      </span>
+                    <div className="text-[10px] text-[var(--color-text-dim)] font-mono mt-0.5 truncate w-full">
+                      {bank.defaultIfsc.slice(0, 4)}…
                     </div>
                   )}
 
                   {isSelected && (
-                    <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-sm">
+                    <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[var(--color-accent-primary)] text-white flex items-center justify-center">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </div>
                   )}
@@ -407,36 +407,31 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
             })}
           </div>
         ) : (
-          /* List Mode */
-          <div className="space-y-1.5">
-            {/* Custom Option in List */}
+          <div className="divide-y divide-[var(--color-divider)]">
             {allowCustomBank && (
               <button
                 type="button"
                 onClick={() => setIsCustomMode(true)}
                 className={cn(
-                  'w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer group',
+                  'w-full flex items-center justify-between p-2.5 rounded-lg text-left transition-colors cursor-pointer',
                   isCustomMode || (!matchingPreset && selectedBankName && selectedBankName !== '')
-                    ? 'bg-amber-950/30 border-amber-500/70 text-amber-200 ring-1 ring-amber-500/50'
-                    : 'bg-slate-900/60 border-dashed border-slate-700/80 text-slate-300 hover:border-amber-500/50 hover:bg-slate-900/90'
+                    ? 'bg-[var(--color-warning-soft)]'
+                    : 'hover:bg-[var(--color-bg-card)]'
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <div className="w-8 h-8 rounded-lg border border-dashed border-[var(--color-border-strong)] flex items-center justify-center text-[var(--color-accent-primary)]">
                     <Plus className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-amber-300">
+                    <div className="text-xs font-semibold text-[var(--color-text-primary)]">
                       Other / Custom Financial Institution
                     </div>
-                    <div className="text-[11px] text-slate-400">Specify custom bank name & IFSC</div>
+                    <div className="text-[11px] text-[var(--color-text-muted)]">
+                      Specify custom bank name &amp; IFSC
+                    </div>
                   </div>
                 </div>
-                {(isCustomMode || (!matchingPreset && selectedBankName && selectedBankName !== '')) && (
-                  <div className="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-xs font-bold">
-                    <Check className="w-3 h-3 stroke-[3]" />
-                  </div>
-                )}
               </button>
             )}
 
@@ -452,30 +447,32 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
                   type="button"
                   onClick={() => handleSelectPreset(bank)}
                   className={cn(
-                    'w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer group',
+                    'w-full flex items-center justify-between p-2.5 rounded-lg text-left transition-colors cursor-pointer',
                     isSelected
-                      ? 'bg-blue-950/50 border-blue-500 text-white ring-1 ring-blue-500/60'
-                      : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-850 hover:text-white'
+                      ? 'bg-[var(--color-accent-primary-soft)]'
+                      : 'hover:bg-[var(--color-bg-card)]'
                   )}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <BankBrandBadge bankName={bank.name} size="sm" showName={false} />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">{bank.name}</div>
-                      <div className="flex items-center gap-2 text-[10px] text-slate-400 font-mono">
-                        <span>Code: {bank.short}</span>
-                        {bank.defaultIfsc && <span>• IFSC: {bank.defaultIfsc}</span>}
+                      <div className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                        {bank.name}
+                      </div>
+                      <div className="text-[10px] text-[var(--color-text-muted)] font-mono truncate">
+                        {bank.short}
+                        {bank.defaultIfsc ? ` · ${bank.defaultIfsc}` : ''}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
-                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 capitalize">
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    <span className="text-[10px] text-[var(--color-text-dim)] capitalize">
                       {bank.category.replace('_', ' ')}
                     </span>
                     {isSelected && (
-                      <div className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center">
-                        <Check className="w-3 h-3 stroke-[3]" />
+                      <div className="w-4 h-4 rounded-full bg-[var(--color-accent-primary)] text-white flex items-center justify-center">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </div>
                     )}
                   </div>
@@ -485,16 +482,15 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
           </div>
         )}
 
-        {/* Empty Search Fallback */}
         {filteredBanks.length === 0 && (
-          <div className="py-8 px-4 text-center space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 mx-auto">
-              <Search className="w-5 h-5" />
-            </div>
+          <div className="py-8 px-4 text-center space-y-2.5">
+            <Search className="w-5 h-5 text-[var(--color-text-dim)] mx-auto" />
             <div>
-              <div className="text-xs font-bold text-white">No preset bank found for "{searchQuery}"</div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                You can add this as a custom financial institution below
+              <div className="text-xs font-semibold text-[var(--color-text-primary)]">
+                No preset bank found for "{searchQuery}"
+              </div>
+              <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                Add it as a custom financial institution below.
               </p>
             </div>
             <button
@@ -504,29 +500,27 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
                 setIsCustomMode(true);
                 handleApplyCustom();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold hover:bg-amber-500/30 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] text-[var(--color-accent-primary)] text-xs font-semibold cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Use "{searchQuery}" as Custom Bank</span>
+              <span>Use "{searchQuery}"</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Interactive Custom Bank Input Panel */}
+      {/* Custom Bank Input Panel */}
       {(isCustomMode || (!matchingPreset && selectedBankName && selectedBankName !== '')) && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-amber-950/20 border border-amber-500/40 space-y-3 animate-in fade-in-50 duration-200 shadow-lg">
+        <div className="p-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-highlight)] space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-                <Sparkles className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-xs font-bold text-amber-200">Custom Bank / Provider Details</span>
-            </div>
+            <span className="text-xs font-semibold text-[var(--color-text-primary)] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              Custom Institution Details
+            </span>
             <button
               type="button"
               onClick={() => setIsCustomMode(false)}
-              className="text-[10px] text-slate-400 hover:text-slate-200 underline cursor-pointer"
+              className="text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] underline cursor-pointer"
             >
               Back to Presets
             </button>
@@ -534,15 +528,15 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <label className="block text-[10px] font-bold text-slate-300 uppercase tracking-wider">
-                Bank / Provider Name <span className="text-amber-400">*</span>
+              <label className="block text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+                Bank / Provider Name *
               </label>
               <input
                 type="text"
                 value={customBankName}
                 onChange={(e) => {
-                  setCustomBankName(e.target.value);
                   const name = e.target.value;
+                  setCustomBankName(name);
                   const short = name
                     .split(/\s+/)
                     .map((w) => w[0])
@@ -556,21 +550,22 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
                     isCustom: true,
                   });
                 }}
-                placeholder="e.g. Kerala Gramin Bank, Revolut, Chime"
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30 transition-all placeholder:text-slate-500"
+                placeholder="e.g. Kerala Gramin Bank"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs focus:outline-none focus:border-[var(--color-accent-primary)]"
                 required
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[10px] font-bold text-slate-300 uppercase tracking-wider">
-                Default IFSC Prefix (Optional)
+              <label className="block text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+                IFSC Prefix (Optional)
               </label>
               <input
                 type="text"
                 value={customIfsc}
                 onChange={(e) => {
-                  setCustomIfsc(e.target.value.toUpperCase());
+                  const upper = e.target.value.toUpperCase();
+                  setCustomIfsc(upper);
                   onSelectBank({
                     name: customBankName,
                     short: customBankName
@@ -579,40 +574,40 @@ export const BankSelector: React.FC<BankSelectorProps> = ({
                       .join('')
                       .slice(0, 4)
                       .toUpperCase(),
-                    defaultIfsc: e.target.value.toUpperCase(),
+                    defaultIfsc: upper,
                     isCustom: true,
                   });
                 }}
                 placeholder="e.g. KLGB0001234"
                 maxLength={11}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500/30 transition-all placeholder:text-slate-500"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-mono focus:outline-none focus:border-[var(--color-accent-primary)]"
               />
             </div>
           </div>
 
-          {/* Live Preview Badge */}
           {customBankName.trim() && (
-            <div className="flex items-center justify-between p-2 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--color-divider)]">
               <div className="flex items-center gap-2.5">
                 <div
                   className={cn(
-                    'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs border shadow-inner',
+                    'w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs border',
                     customThemePreview.logoBg,
                     customThemePreview.logoBorder
                   )}
                 >
-                  <span className="text-white font-mono text-[10px] font-black">
+                  <span className="text-white font-mono text-[10px] font-bold">
                     {customThemePreview.shortCode}
                   </span>
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white">{customBankName}</div>
-                  <div className="text-[10px] text-slate-400">Dynamic Card & Passbook Theme Active</div>
+                  <div className="text-xs font-semibold text-[var(--color-text-primary)]">
+                    {customBankName}
+                  </div>
+                  <div className="text-[10px] text-[var(--color-text-muted)]">
+                    Custom institution selected
+                  </div>
                 </div>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                Custom Provider
-              </span>
             </div>
           )}
         </div>

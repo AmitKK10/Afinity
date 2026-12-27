@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { X, XCircle, AlertTriangle, Landmark } from 'lucide-react';
+import { X, AlertTriangle } from 'lucide-react';
 import { BankAccount } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { FinancialAmountInput } from '../ui/FinancialAmountInput';
-import { formatRupee } from '../../utils/formatters';
 
 interface CloseBankAccountModalProps {
   isOpen: boolean;
@@ -52,59 +51,62 @@ export const CloseBankAccountModal: React.FC<CloseBankAccountModalProps> = ({
   return (
     <div
       id="modal-close-bank-account"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-md rounded-3xl bg-[#0d1629] border border-slate-700/80 shadow-2xl p-6 text-white animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-rose-600/20 border border-rose-500/30 flex items-center justify-center text-rose-400">
-              <XCircle className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Close Bank Account</h2>
-              <p className="text-xs text-slate-400">
-                {account.displayName || account.name} ({account.accountNumberMasked || '••••'})
-              </p>
-            </div>
+      <div className="relative w-full max-w-md rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] overflow-hidden">
+        <div className="p-5 sm:p-6 pb-4 border-b border-[var(--color-divider)] flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-negative)]">
+              Lifecycle Action
+            </span>
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)] font-serif mt-0.5">
+              Close Bank Account
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] truncate mt-0.5">
+              {account.displayName || account.name} ·{' '}
+              <span className="font-mono tabular-nums">{account.accountNumberMasked || '••••'}</span>
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && (
-          <div className="my-3 p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 text-xs text-rose-300">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <div className="p-3.5 rounded-2xl bg-amber-950/30 border border-amber-800/40 text-xs text-amber-300 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-            <div>
-              Closing this account will mark it as archived. Historical balance records and audit events are preserved permanently.
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+          {error && (
+            <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)]">
+              {error}
             </div>
+          )}
+
+          <div className="p-3.5 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-xs text-[var(--color-warning)] flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <p className="text-[var(--color-text-secondary)] leading-relaxed">
+              Closing this account archives it from active balances. All historical balance records and audit entries remain preserved permanently.
+            </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Closure Date
             </label>
             <input
               type="date"
               value={closureDate}
               onChange={(e) => setClosureDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-xs sm:text-sm focus:outline-none focus:border-rose-500"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
               required
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Settlement / Final Balance (₹)
             </label>
             <FinancialAmountInput
@@ -114,38 +116,37 @@ export const CloseBankAccountModal: React.FC<CloseBankAccountModalProps> = ({
               allowNegative={true}
               currencySymbol="₹"
               placeholder="0"
-              inputClassName="text-base font-bold focus:border-rose-500"
+              inputClassName="text-base font-semibold border-[var(--color-border-default)] focus:border-[var(--color-negative)]"
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Closure Note
             </label>
             <input
               type="text"
               value={closureNote}
               onChange={(e) => setClosureNote(e.target.value)}
-              placeholder="e.g. Switched primary corporate bank"
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-rose-500"
+              placeholder="e.g. Consolidated primary accounts"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
             />
           </div>
 
-          {/* Action CTAs */}
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="af-btn-secondary px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all shadow-lg shadow-rose-600/30 disabled:opacity-50"
+              className="px-5 min-h-[42px] rounded-xl bg-[var(--color-negative)] text-white text-xs font-semibold hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? 'Closing Account...' : 'Confirm Account Closure'}
+              {isSubmitting ? 'Closing...' : 'Confirm Closure'}
             </button>
           </div>
         </form>

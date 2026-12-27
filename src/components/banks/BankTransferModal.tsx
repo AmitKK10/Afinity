@@ -6,15 +6,12 @@ import {
   Banknote,
   Smartphone,
   ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
-import { BankAccount, CashHoldingAccount, DigitalWallet } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { MoneyDisplay } from '../ui/MoneyDisplay';
-import { SelectField, SelectOption } from '../ui/SelectionSheet';
+import { SelectField } from '../ui/SelectionSheet';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
 import { formatRupee } from '../../utils/formatters';
+import { cn } from '../../utils/cn';
 
 interface BankTransferModalProps {
   isOpen: boolean;
@@ -53,16 +50,16 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
   const activeCash = cashHoldings.filter((c) => c.status === 'active');
   const activeWallets = wallets.filter((w) => w.status === 'active');
 
-  // Initialize source and destination when modal opens or mode changes
   useEffect(() => {
     if (!isOpen) return;
 
     if (mode === 'bank_to_bank') {
       if (defaultDestinationBankId) {
         const dest = defaultDestinationBankId;
-        // Find best source with highest balance
-        const candidates = activeBanks.filter((b) => b.id !== dest).sort((a, b) => (b.balance || 0) - (a.balance || 0));
-        const src = candidates[0]?.id || (activeBanks.find((b) => b.id !== dest)?.id || '');
+        const candidates = activeBanks
+          .filter((b) => b.id !== dest)
+          .sort((a, b) => (b.balance || 0) - (a.balance || 0));
+        const src = candidates[0]?.id || activeBanks.find((b) => b.id !== dest)?.id || '';
         setSourceId(src);
         setDestinationId(dest);
       } else {
@@ -85,22 +82,14 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Selected Source Balance
   let sourceBalance = 0;
-  let sourceName = '';
   if (mode === 'bank_to_bank' || mode === 'bank_to_cash' || mode === 'bank_to_wallet') {
     const b = activeBanks.find((a) => a.id === sourceId);
     sourceBalance = Number(b?.balance || 0);
-    sourceName = b?.displayName || b?.name || 'Bank Account';
   } else if (mode === 'cash_to_bank') {
     const c = activeCash.find((a) => a.id === sourceId);
     sourceBalance = Number(c?.balance || 0);
-    sourceName = c?.displayName || c?.name || 'Cash Vault';
   }
-
-  const handleQuickAmount = (val: number) => {
-    setAmount(val.toString());
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,7 +122,6 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
       } else if (mode === 'bank_to_wallet') {
         await transferBankToWallet(sourceId, destinationId, numAmount, notes);
       }
-
       onClose();
     } catch (err: any) {
       console.error('Transfer failed:', err);
@@ -143,97 +131,84 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
     }
   };
 
+  const modes: Array<{
+    id: 'bank_to_bank' | 'bank_to_cash' | 'cash_to_bank' | 'bank_to_wallet';
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    { id: 'bank_to_bank', label: 'Bank → Bank', icon: Landmark },
+    { id: 'bank_to_cash', label: 'ATM / Cash', icon: Banknote },
+    { id: 'cash_to_bank', label: 'Cash Deposit', icon: Landmark },
+    { id: 'bank_to_wallet', label: 'Topup Wallet', icon: Smartphone },
+  ];
+
   return (
     <div
       id="modal-bank-transfer"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      data-ui-v2=""
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#0d1629] border border-slate-700/80 shadow-2xl p-6 sm:p-7 text-white animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-              <ArrowRightLeft className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-white">Internal Transfer</h2>
-              <p className="text-xs text-slate-400">Move funds between your accounts without affecting Net Worth</p>
-            </div>
+      <div className="relative w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="p-5 sm:p-6 pb-4 border-b border-[var(--color-divider)] flex items-start justify-between gap-3 shrink-0">
+          <div>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
+              Double-Entry Movement
+            </span>
+            <h2 className="text-xl font-semibold text-[var(--color-text-primary)] font-serif mt-0.5">
+              Internal Transfer
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Reallocate funds across accounts without altering Net Worth
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {error && (
-          <div className="my-3 p-3 rounded-xl bg-rose-950/50 border border-rose-800/80 text-xs text-rose-300">
-            {error}
-          </div>
-        )}
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
+          {error && (
+            <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)]">
+              {error}
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          {/* Transfer Mode Pills */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          {/* Mode Selector */}
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Transfer Type
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setMode('bank_to_bank')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 ${
-                  mode === 'bank_to_bank'
-                    ? 'bg-blue-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                <Landmark className="w-4 h-4" />
-                Bank to Bank
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('bank_to_cash')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 ${
-                  mode === 'bank_to_cash'
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                <Banknote className="w-4 h-4" />
-                ATM / Cash
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('cash_to_bank')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 ${
-                  mode === 'cash_to_bank'
-                    ? 'bg-cyan-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                <Landmark className="w-4 h-4" />
-                Cash Deposit
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('bank_to_wallet')}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 ${
-                  mode === 'bank_to_wallet'
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
-                }`}
-              >
-                <Smartphone className="w-4 h-4" />
-                Topup Wallet
-              </button>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)]">
+              {modes.map((m) => {
+                const Icon = m.icon;
+                const isActive = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMode(m.id)}
+                    className={cn(
+                      'py-2 px-2 rounded-lg text-[11px] font-semibold transition-all flex flex-col items-center gap-1 cursor-pointer whitespace-nowrap',
+                      isActive
+                        ? 'bg-[var(--color-bg-card)] text-[var(--color-accent-primary)] border border-[var(--color-border-highlight)] shadow-sm'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
+                    )}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Source and Destination Selectors */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Source & Destination */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               {mode === 'cash_to_bank' ? (
                 <SelectField
@@ -247,7 +222,7 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                     sublabel: 'Cash Holding',
                     badge: formatRupee(c.balance),
                     badgeColor: 'emerald' as const,
-                    icon: <Banknote className="w-4 h-4 text-emerald-400" />,
+                    icon: <Banknote className="w-4 h-4 text-[var(--color-positive)]" />,
                   }))}
                 />
               ) : (
@@ -264,7 +239,13 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                     sublabel: b.displayName || b.name,
                     badge: formatRupee(b.balance),
                     badgeColor: 'emerald' as const,
-                    icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+                    icon: (
+                      <BankBrandBadge
+                        bankName={b.institutionName || b.bankName || b.name}
+                        size="sm"
+                        showIconOnly={true}
+                      />
+                    ),
                   }))}
                 />
               )}
@@ -287,7 +268,13 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                       sublabel: b.displayName || b.name,
                       badge: formatRupee(b.balance),
                       badgeColor: 'emerald' as const,
-                      icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+                      icon: (
+                        <BankBrandBadge
+                          bankName={b.institutionName || b.bankName || b.name}
+                          size="sm"
+                          showIconOnly={true}
+                        />
+                      ),
                     }))}
                 />
               )}
@@ -304,7 +291,7 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                     sublabel: 'Cash Holding',
                     badge: formatRupee(c.balance),
                     badgeColor: 'emerald' as const,
-                    icon: <Banknote className="w-4 h-4 text-amber-400" />,
+                    icon: <Banknote className="w-4 h-4 text-[var(--color-accent-primary)]" />,
                   }))}
                 />
               )}
@@ -323,7 +310,13 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                     sublabel: b.displayName || b.name,
                     badge: formatRupee(b.balance),
                     badgeColor: 'emerald' as const,
-                    icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+                    icon: (
+                      <BankBrandBadge
+                        bankName={b.institutionName || b.bankName || b.name}
+                        size="sm"
+                        showIconOnly={true}
+                      />
+                    ),
                   }))}
                 />
               )}
@@ -340,27 +333,29 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                     sublabel: w.walletType?.toUpperCase() || 'DIGITAL WALLET',
                     badge: formatRupee(w.balance),
                     badgeColor: 'purple' as const,
-                    icon: <Smartphone className="w-4 h-4 text-purple-400" />,
+                    icon: <Smartphone className="w-4 h-4 text-[var(--color-accent-primary)]" />,
                   }))}
                 />
               )}
             </div>
           </div>
 
-          {/* Amount Input & Quick Chips */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+          {/* Amount Input */}
+          <div className="space-y-2">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
               Transfer Amount (₹)
             </label>
-            <div className="relative mb-2">
-              <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold">₹</span>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] font-serif text-lg">
+                ₹
+              </span>
               <input
                 type="number"
                 step="any"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"
-                className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono text-lg font-bold focus:outline-none focus:border-blue-500"
+                className="w-full pl-9 pr-4 py-3 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-lg font-semibold tabular-nums focus:outline-none focus:border-[var(--color-accent-primary)]"
                 required
               />
             </div>
@@ -370,61 +365,62 @@ export const BankTransferModal: React.FC<BankTransferModalProps> = ({
                 <button
                   type="button"
                   key={val}
-                  onClick={() => handleQuickAmount(val)}
-                  className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 font-medium transition-all"
+                  onClick={() => setAmount(val.toString())}
+                  className="px-2.5 min-h-[34px] rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] font-medium tabular-nums cursor-pointer"
                 >
-                  +{formatRupee(val)}
+                  {formatRupee(val)}
                 </button>
               ))}
               {sourceBalance > 0 && (
                 <button
                   type="button"
-                  onClick={() => handleQuickAmount(sourceBalance)}
-                  className="px-2.5 py-1 rounded-lg bg-blue-900/40 hover:bg-blue-800/60 border border-blue-700/60 text-xs text-blue-300 font-semibold transition-all"
+                  onClick={() => setAmount(sourceBalance.toString())}
+                  className="px-2.5 min-h-[34px] rounded-lg bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] text-xs text-[var(--color-accent-primary)] font-semibold tabular-nums cursor-pointer"
                 >
-                  All ({formatRupee(sourceBalance)})
+                  Full ({formatRupee(sourceBalance)})
                 </button>
               )}
             </div>
           </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              Transfer Note / Reference (Optional)
+          {/* Note */}
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--color-text-secondary)]">
+              Transfer Note (Optional)
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Monthly emergency savings allocation"
-              className="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500"
+              placeholder="e.g. Monthly savings sweep"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs sm:text-sm focus:outline-none focus:border-[var(--color-accent-primary)]"
             />
           </div>
 
-          {/* Accounting Guardrail Banner */}
-          <div className="p-3 rounded-2xl bg-blue-950/30 border border-blue-800/30 flex items-center gap-2.5 text-xs text-blue-300">
-            <ShieldCheck className="w-4 h-4 text-blue-400 flex-shrink-0" />
+          {/* Accounting Safeguard */}
+          <div className="p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] flex items-start gap-2.5 text-xs text-[var(--color-text-secondary)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--color-positive)] shrink-0 mt-0.5" />
             <span>
-              <strong>Double-Entry Transfer:</strong> Deducts from source and credits destination simultaneously. Total portfolio Net Worth is preserved.
+              <strong className="text-[var(--color-text-primary)]">Double-entry transfer:</strong>{' '}
+              Debits source and credits destination simultaneously. Total Net Worth remains unchanged.
             </span>
           </div>
 
-          {/* Submit Actions */}
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[var(--color-divider)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="af-btn-secondary px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-lg shadow-blue-600/30 disabled:opacity-50"
+              className="af-btn-primary px-5 min-h-[42px] rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {isSubmitting ? 'Processing Transfer...' : 'Confirm Transfer'}
+              <ArrowRightLeft className="w-3.5 h-3.5" />
+              <span>{isSubmitting ? 'Processing...' : 'Confirm Transfer'}</span>
             </button>
           </div>
         </form>

@@ -457,7 +457,7 @@ export const BankBrandBadge: React.FC<BankBrandBadgeProps> = ({
     <div className={cn('flex items-center gap-2.5', className)}>
       <div
         className={cn(
-          'flex items-center justify-center border shadow-md font-heading font-black tracking-tight shrink-0 transition-transform select-none',
+          'flex items-center justify-center border shadow-sm font-heading font-black tracking-tight shrink-0 transition-transform select-none',
           theme.logoBg,
           theme.logoBorder,
           sizeMap[size]
@@ -467,7 +467,7 @@ export const BankBrandBadge: React.FC<BankBrandBadgeProps> = ({
       </div>
 
       {displayShowName && (
-        <span className="text-xs font-bold text-white tracking-tight truncate">
+        <span className="text-xs font-semibold text-[var(--color-text-primary)] tracking-tight truncate">
           {theme.name}
         </span>
       )}

@@ -18,6 +18,12 @@ import {
   PiggyBank,
   History,
   Filter,
+  LayoutGrid,
+  Layers,
+  List,
+  Rows3,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { FinancialCard } from '../../components/ui/FinancialCard';
@@ -52,7 +58,12 @@ import { CloseBankAccountModal } from '../../components/banks/CloseBankAccountMo
 import { BankTransferHistoryModal } from '../../components/banks/BankTransferHistoryModal';
 import { STANDARD_DENOMINATIONS_LIST } from '../../components/cash/DenominationRow';
 
-import { formatRupee, formatPriceUpdatedTime } from '../../utils/formatters';
+import { formatRupee, formatExactRupee, formatPriceUpdatedTime } from '../../utils/formatters';
+import {
+  AccountsDisplayMode,
+  loadAccountsDisplayMode,
+  saveAccountsDisplayMode,
+} from '../../utils/accountsDisplayPrefs';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { BankAccount, FixedDepositAccount, CashDenomination, DigitalWallet } from '../../types';
 
@@ -95,9 +106,22 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
   }, [initialTab, urlTab]);
   const [selectedCashVaultId, setSelectedCashVaultId] = useState<string | 'all'>('all');
 
-  // Search and filter for banks
+  // Search, filter & display mode for banks
   const [bankSearchQuery, setBankSearchQuery] = useState<string>('');
   const [bankTypeFilter, setBankTypeFilter] = useState<'all' | 'savings' | 'salary' | 'current' | 'overdraft' | 'fd'>('all');
+  const [displayMode, setDisplayMode] = useState<AccountsDisplayMode>(() => loadAccountsDisplayMode());
+  const [pendingDelete, setPendingDelete] = useState<{
+    type: 'bank' | 'fd';
+    id: string;
+    label: string;
+    detail?: string;
+  } | null>(null);
+  const [isDeletingEntity, setIsDeletingEntity] = useState(false);
+
+  const handleDisplayModeChange = (mode: AccountsDisplayMode) => {
+    setDisplayMode(mode);
+    saveAccountsDisplayMode(mode);
+  };
 
   // Bank Modals state
   const [isAddBankAccountOpen, setIsAddBankAccountOpen] = useState(false);
@@ -416,6 +440,42 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
     );
   }, [banks, activeBanks, activeFds, bankSearchQuery, bankTypeFilter]);
 
+  const filteredBankAccounts = useMemo(() => {
+    if (bankTypeFilter === 'fd') return [];
+    const query = bankSearchQuery.toLowerCase().trim();
+    return activeBanks.filter((acc) => {
+      if (bankTypeFilter !== 'all' && acc.accountType !== bankTypeFilter) return false;
+      if (
+        query &&
+        !acc.name.toLowerCase().includes(query) &&
+        !acc.displayName?.toLowerCase().includes(query) &&
+        !acc.institutionName.toLowerCase().includes(query) &&
+        !acc.accountNumberMasked?.toLowerCase().includes(query) &&
+        !acc.last4?.toLowerCase().includes(query)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeBanks, bankSearchQuery, bankTypeFilter]);
+
+  const filteredFixedDeposits = useMemo(() => {
+    if (bankTypeFilter !== 'all' && bankTypeFilter !== 'fd') return [];
+    const query = bankSearchQuery.toLowerCase().trim();
+    return activeFds.filter((fd) => {
+      if (
+        query &&
+        !fd.name.toLowerCase().includes(query) &&
+        !fd.displayName?.toLowerCase().includes(query) &&
+        !fd.institutionName.toLowerCase().includes(query) &&
+        !fd.bankName?.toLowerCase().includes(query)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeFds, bankSearchQuery, bankTypeFilter]);
+
   // Filtered and Sorted Digital Wallets Computation
   const filteredWallets = useMemo(() => {
     const query = walletSearchQuery.toLowerCase().trim();
@@ -462,75 +522,119 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   return (
     <div id="afinity-accounts-page" className="space-y-6 animate-in fade-in duration-300">
-      {/* Top Banner: Liquid Cash & Overview */}
-      <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-[#111c34] via-[#0d1629] to-[#0a0f1d] border border-slate-700/60 shadow-xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 font-heading">
-              Liquid Cash & Bank Vaults
-            </span>
-            <div className="flex items-baseline gap-2 mt-1">
-              <MoneyDisplay amount={totalLiquid} size="2xl" />
+      {/* Top Banner: Liquid Cash & Vaults Overview */}
+      <div
+        data-ui-v2=""
+        id="afinity-accounts-overview-banner"
+        className="relative overflow-hidden rounded-[var(--radius-2xl,1.5rem)] p-5 sm:p-6 bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-[var(--card-shadow)]"
+      >
+        {/* Subtle hairline top champagne/bronze accent */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--color-accent-primary)] to-transparent opacity-60"
+        />
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--color-accent-primary)]">
+                Private Banking & Liquidity
+              </span>
             </div>
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <MoneyDisplay
+                amount={totalLiquid}
+                size="2xl"
+                className="font-display tracking-tight text-[var(--color-text-primary)]"
+              />
+            </div>
+            <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+              Across{' '}
+              <span className="tabular-nums text-[var(--color-text-secondary)] font-medium">
+                {activeBanks.length}
+              </span>{' '}
+              bank {activeBanks.length === 1 ? 'account' : 'accounts'},{' '}
+              <span className="tabular-nums text-[var(--color-text-secondary)] font-medium">
+                {activeFds.length}
+              </span>{' '}
+              {activeFds.length === 1 ? 'FD' : 'FDs'},{' '}
+              <span className="tabular-nums text-[var(--color-text-secondary)] font-medium">
+                {activeCash.length}
+              </span>{' '}
+              cash {activeCash.length === 1 ? 'vault' : 'vaults'} &{' '}
+              <span className="tabular-nums text-[var(--color-text-secondary)] font-medium">
+                {activeWallets.length}
+              </span>{' '}
+              {activeWallets.length === 1 ? 'wallet' : 'wallets'}.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
             <button
               type="button"
+              id="btn-vault-banner-transfer"
               onClick={() => {
                 setTransferDefaultBankId(undefined);
                 setIsBankTransferOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-900/30 transition-all active:scale-95 cursor-pointer font-heading"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
-              <ArrowRightLeft className="w-4 h-4" />
+              <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span>Transfer</span>
             </button>
             <button
               type="button"
+              id="btn-vault-banner-add-bank"
               onClick={() => setIsAddBankAccountOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs font-bold shadow-lg shadow-cyan-900/30 transition-all active:scale-95 cursor-pointer font-heading"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[var(--color-accent-primary)] hover:opacity-92 text-[var(--color-accent-contrast)] text-xs font-bold shadow-sm transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
-              <span>+ Bank Account</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Account</span>
             </button>
           </div>
         </div>
-
-        <p className="text-xs text-slate-400">
-          Instant liquidity across {activeBanks.length} bank accounts, {activeFds.length} FDs, {activeCash.length} cash vaults & {activeWallets.length} digital wallets.
-        </p>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 overflow-x-auto pb-1">
+      {/* Vault Navigation Tabs */}
+      <div
+        data-ui-v2=""
+        role="tablist"
+        aria-label="Account vaults"
+        className="flex items-center gap-1 p-1.5 bg-[var(--color-bg-card)] rounded-2xl border border-[var(--color-border-default)] overflow-x-auto no-scrollbar"
+      >
         {[
           { key: 'all' as const, label: 'All Vaults' },
           { key: 'banks' as const, label: `Banks & FDs (${activeBanks.length + activeFds.length})` },
           { key: 'cash' as const, label: `Cash Vault (${formatRupee(totalCashBalance)})` },
           { key: 'wallets' as const, label: `Wallets (${formatRupee(totalWalletBalance)})` },
-          { key: 'khatabook' as const, label: `Dues & Receivables (${khatabookSummary.activeReceivablesCount + khatabookSummary.activePayablesCount})` },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer font-heading ${
-              activeTab === tab.key
-                ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+          { key: 'khatabook' as const, label: `Dues (${khatabookSummary.activeReceivablesCount + khatabookSummary.activePayablesCount})` },
+        ].map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              id={`tab-vault-${tab.key}`}
+              role="tab"
+              aria-selected={isActive}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer tabular-nums ${
+                isActive
+                  ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border border-[var(--color-border-highlight)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* ========================================================================= */}
       {/* 1. BANK ACCOUNTS & FIXED DEPOSITS DASHBOARD (When on 'banks' or 'all') */}
       {/* ========================================================================= */}
       {(activeTab === 'all' || activeTab === 'banks') && (
-        <div className="space-y-5 pt-1">
+        <div className="space-y-5 pt-1" data-ui-v2="">
           {/* Bank Dashboard Hero */}
           <BankDashboardHero
             bankPosition={bankPosition}
@@ -545,211 +649,660 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
             }}
           />
 
-          {/* Search, Filter & Audit Log Trigger Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/80 border border-slate-800">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-              <input
-                type="text"
-                value={bankSearchQuery}
-                onChange={(e) => setBankSearchQuery(e.target.value)}
-                placeholder="Search bank name, account nickname, or last 4 digits..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-blue-500"
-              />
+          {/* Search, Type Filters, Logs & 4-Mode Display Switcher */}
+          <div
+            data-ui-v2=""
+            className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] p-3 sm:p-3.5 space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              {/* Search Input */}
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="input-bank-search"
+                  type="text"
+                  value={bankSearchQuery}
+                  onChange={(e) => setBankSearchQuery(e.target.value)}
+                  placeholder="Search bank name, nickname, or last 4 digits..."
+                  className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs focus:outline-none focus:border-[var(--color-accent-primary)] transition-colors"
+                />
+                {bankSearchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear bank search"
+                    onClick={() => setBankSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* 4-Mode Display Switcher + Transfer Logs */}
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <div
+                  role="group"
+                  aria-label="Accounts display mode"
+                  className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)]"
+                >
+                  {[
+                    { key: 'groups' as const, label: 'Groups', Icon: Layers },
+                    { key: 'cards' as const, label: 'Cards', Icon: LayoutGrid },
+                    { key: 'ledger' as const, label: 'Ledger', Icon: List },
+                    { key: 'compact' as const, label: 'Compact', Icon: Rows3 },
+                  ].map(({ key, label, Icon }) => {
+                    const active = displayMode === key;
+                    return (
+                      <button
+                        key={key}
+                        id={`btn-display-mode-${key}`}
+                        type="button"
+                        onClick={() => handleDisplayModeChange(key)}
+                        title={`${label} view`}
+                        aria-pressed={active}
+                        className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[var(--color-bg-elevated)] text-[var(--color-accent-primary)] border border-[var(--color-border-highlight)] shadow-sm'
+                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span className="hidden xs:inline sm:inline">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  id="btn-bank-transfer-logs"
+                  onClick={() => setIsTransferHistoryOpen(true)}
+                  className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
+                  title="View Transfer Logs"
+                >
+                  <History className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                  <span>Logs</span>
+                </button>
+              </div>
             </div>
 
-            {/* Type Filter Chips & History CTA */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {/* Type Filter Strip (Hairline top divider) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-[var(--color-divider)]">
+              <Filter className="w-3.5 h-3.5 text-[var(--color-text-dim)] shrink-0 mr-1" />
               {[
                 { key: 'all' as const, label: 'All' },
                 { key: 'salary' as const, label: 'Salary' },
                 { key: 'savings' as const, label: 'Savings' },
                 { key: 'current' as const, label: 'Current' },
                 { key: 'overdraft' as const, label: 'Overdraft' },
-                { key: 'fd' as const, label: 'FDs' },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setBankTypeFilter(f.key)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                    bankTypeFilter === f.key
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-
-              <button
-                onClick={() => setIsTransferHistoryOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1 transition-all whitespace-nowrap"
-                title="View Transfer Logs"
-              >
-                <History className="w-3.5 h-3.5 text-blue-400" />
-                <span>Logs</span>
-              </button>
+                { key: 'fd' as const, label: 'Fixed Deposits' },
+              ].map((f) => {
+                const active = bankTypeFilter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    id={`btn-bank-filter-${f.key}`}
+                    type="button"
+                    onClick={() => setBankTypeFilter(f.key)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border border-[var(--color-border-highlight)]'
+                        : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] border border-transparent'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Grouped Bank Institutions */}
-          <div className="space-y-4">
+          {/* Bank Accounts & Fixed Deposits Content (4 Display Modes) */}
+          <div className="space-y-5" data-display-mode={displayMode}>
             {groupedBankInstitutions.length === 0 ? (
-              <div className="p-8 rounded-3xl bg-slate-900/40 border border-slate-800 text-center space-y-2">
-                <Landmark className="w-8 h-8 text-slate-600 mx-auto" />
-                <div className="text-sm font-bold text-slate-300">No matching bank accounts found</div>
-                <div className="text-xs text-slate-500">
-                  Try adjusting your search query or filter criteria
+              <div
+                data-ui-v2=""
+                id="accounts-empty-state"
+                className="p-8 sm:p-10 rounded-[var(--radius-2xl,1.5rem)] bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-center space-y-3"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] flex items-center justify-center mx-auto text-[var(--color-accent-primary)]">
+                  {bankTypeFilter === 'fd' ? (
+                    <PiggyBank className="w-6 h-6" />
+                  ) : (
+                    <Landmark className="w-6 h-6" />
+                  )}
+                </div>
+                <div className="font-display text-lg text-[var(--color-text-primary)]">
+                  {activeBanks.length === 0 && activeFds.length === 0
+                    ? 'No banking instruments yet'
+                    : bankTypeFilter === 'fd' && activeFds.length === 0
+                    ? 'No active Fixed Deposits'
+                    : 'No matching accounts found'}
+                </div>
+                <p className="text-xs text-[var(--color-text-muted)] max-w-sm mx-auto leading-relaxed">
+                  {activeBanks.length === 0 && activeFds.length === 0
+                    ? 'Add your savings, salary, current, or overdraft bank accounts and Fixed Deposits to establish your private banking ledger.'
+                    : bankTypeFilter === 'fd' && activeFds.length === 0
+                    ? 'Record a new or existing Fixed Deposit certificate to track yields, accrued value, and maturity dates.'
+                    : 'Try adjusting your search phrase or clearing the active instrument filter.'}
+                </p>
+                <div className="flex items-center justify-center gap-2.5 pt-2 flex-wrap">
+                  {(bankSearchQuery || bankTypeFilter !== 'all') && (activeBanks.length > 0 || activeFds.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBankSearchQuery('');
+                        setBankTypeFilter('all');
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] text-xs font-semibold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Clear Filters</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => (bankTypeFilter === 'fd' ? setIsAddFDOpen(true) : setIsAddBankAccountOpen(true))}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] text-xs font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{bankTypeFilter === 'fd' ? 'Add Fixed Deposit' : 'Add Bank Account'}</span>
+                  </button>
                 </div>
               </div>
+            ) : displayMode === 'groups' ? (
+              <div className="space-y-4">
+                {groupedBankInstitutions.map((grp, idx) => (
+                  <BankCardGroup
+                    key={grp.bank?.id || `bank-grp-${idx}`}
+                    bank={grp.bank}
+                    accounts={grp.accounts}
+                    fixedDeposits={grp.fixedDeposits}
+                    accountVariant="card"
+                    onUpdateBalance={(acc) => setSelectedAccountForBalanceUpdate(acc)}
+                    onEditAccount={(acc) => setSelectedAccountForEdit(acc)}
+                    onViewDetails={(acc) => setSelectedAccountForDetail(acc)}
+                    onTransfer={(acc) => {
+                      setTransferDefaultBankId(acc.id);
+                      setIsBankTransferOpen(true);
+                    }}
+                    onCloseAccount={(acc) => setSelectedAccountForClosure(acc)}
+                    onArchiveAccountToggle={async (acc) => {
+                      if (acc.status === 'archived') {
+                        await restoreBankAccount(acc.id);
+                        showToast(`Restored ${acc.name}`);
+                      } else {
+                        await archiveBankAccount(acc.id);
+                        showToast(`Archived ${acc.name}`);
+                      }
+                    }}
+                    onFDActionClick={(fd, action) => {
+                      setSelectedFDForAction(fd);
+                      setFdInitialAction(action);
+                    }}
+                    onFDEdit={(fd) => {
+                      setSelectedFDForEdit(fd);
+                    }}
+                    onFDArchiveToggle={async (fd) => {
+                      if (fd.status === 'archived') {
+                        await restoreFixedDeposit(fd.id);
+                        showToast(`Restored ${fd.name}`);
+                      } else {
+                        await archiveFixedDeposit(fd.id);
+                        showToast(`Archived ${fd.name}`);
+                      }
+                    }}
+                    onDeleteAccount={(acc) => {
+                      setPendingDelete({
+                        type: 'bank',
+                        id: acc.id,
+                        label: acc.displayName || acc.name,
+                        detail: `${acc.institutionName} · Current balance ${formatExactRupee(Number(acc.balance || 0))}`,
+                      });
+                    }}
+                    onDeleteFD={(fd) => {
+                      setPendingDelete({
+                        type: 'fd',
+                        id: fd.id,
+                        label: fd.displayName || fd.name,
+                        detail: `${fd.institutionName || fd.bankName || 'Fixed Deposit'} · Principal ${formatExactRupee(Number(fd.principal ?? fd.balance ?? 0))}`,
+                      });
+                    }}
+                    onAddAccountToBank={() => setIsAddBankAccountOpen(true)}
+                  />
+                ))}
+              </div>
+            ) : displayMode === 'cards' ? (
+              <div className="space-y-6">
+                {filteredBankAccounts.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between px-0.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                        Signature Bank Accounts ({filteredBankAccounts.length})
+                      </h3>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {filteredBankAccounts.map((acc) => (
+                        <BankAccountCard
+                          key={acc.id}
+                          account={acc}
+                          variant="card"
+                          onUpdateBalance={(a) => setSelectedAccountForBalanceUpdate(a)}
+                          onEditAccount={(a) => setSelectedAccountForEdit(a)}
+                          onViewDetails={(a) => setSelectedAccountForDetail(a)}
+                          onTransfer={(a) => {
+                            setTransferDefaultBankId(a.id);
+                            setIsBankTransferOpen(true);
+                          }}
+                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
+                          onArchiveToggle={async (a) => {
+                            if (a.status === 'archived') {
+                              await restoreBankAccount(a.id);
+                              showToast(`Restored ${a.name}`);
+                            } else {
+                              await archiveBankAccount(a.id);
+                              showToast(`Archived ${a.name}`);
+                            }
+                          }}
+                          onDeleteAccount={(a) =>
+                            setPendingDelete({
+                              type: 'bank',
+                              id: a.id,
+                              label: a.displayName || a.name,
+                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {filteredFixedDeposits.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between px-0.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                        Fixed Deposit Certificates ({filteredFixedDeposits.length})
+                      </h3>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {filteredFixedDeposits.map((fd) => (
+                        <FixedDepositCard
+                          key={fd.id}
+                          fd={fd}
+                          variant="certificate"
+                          onActionClick={(item, action) => {
+                            setSelectedFDForAction(item);
+                            setFdInitialAction(action);
+                          }}
+                          onEdit={(item) => setSelectedFDForEdit(item)}
+                          onArchiveToggle={async (item) => {
+                            if (item.status === 'archived') {
+                              await restoreFixedDeposit(item.id);
+                              showToast(`Restored ${item.name}`);
+                            } else {
+                              await archiveFixedDeposit(item.id);
+                              showToast(`Archived ${item.name}`);
+                            }
+                          }}
+                          onDeleteFD={(item) =>
+                            setPendingDelete({
+                              type: 'fd',
+                              id: item.id,
+                              label: item.displayName || item.name,
+                              detail: `${item.institutionName || item.bankName || 'Fixed Deposit'} · Principal ${formatExactRupee(Number(item.principal ?? item.balance ?? 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : displayMode === 'ledger' ? (
+              <div className="rounded-[var(--radius-2xl,1.5rem)] bg-[var(--color-bg-card)] border border-[var(--color-border-default)] overflow-hidden">
+                {filteredBankAccounts.length > 0 && (
+                  <div>
+                    <div className="px-4 py-2.5 border-b border-[var(--color-divider)] bg-[var(--color-bg-subtle)] flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                        Bank Accounts Ledger
+                      </span>
+                      <span className="text-[11px] tabular-nums text-[var(--color-text-dim)]">
+                        {filteredBankAccounts.length} {filteredBankAccounts.length === 1 ? 'entry' : 'entries'}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[var(--color-divider)]">
+                      {filteredBankAccounts.map((acc) => (
+                        <BankAccountCard
+                          key={acc.id}
+                          account={acc}
+                          variant="ledger"
+                          onUpdateBalance={(a) => setSelectedAccountForBalanceUpdate(a)}
+                          onEditAccount={(a) => setSelectedAccountForEdit(a)}
+                          onViewDetails={(a) => setSelectedAccountForDetail(a)}
+                          onTransfer={(a) => {
+                            setTransferDefaultBankId(a.id);
+                            setIsBankTransferOpen(true);
+                          }}
+                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
+                          onArchiveToggle={async (a) => {
+                            if (a.status === 'archived') {
+                              await restoreBankAccount(a.id);
+                              showToast(`Restored ${a.name}`);
+                            } else {
+                              await archiveBankAccount(a.id);
+                              showToast(`Archived ${a.name}`);
+                            }
+                          }}
+                          onDeleteAccount={(a) =>
+                            setPendingDelete({
+                              type: 'bank',
+                              id: a.id,
+                              label: a.displayName || a.name,
+                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {filteredFixedDeposits.length > 0 && (
+                  <div className={filteredBankAccounts.length > 0 ? 'border-t border-[var(--color-border-strong)]' : ''}>
+                    <div className="px-4 py-2.5 border-b border-[var(--color-divider)] bg-[var(--color-bg-subtle)] flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+                        Term Deposits Ledger
+                      </span>
+                      <span className="text-[11px] tabular-nums text-[var(--color-text-dim)]">
+                        {filteredFixedDeposits.length} {filteredFixedDeposits.length === 1 ? 'certificate' : 'certificates'}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-[var(--color-divider)]">
+                      {filteredFixedDeposits.map((fd) => (
+                        <FixedDepositCard
+                          key={fd.id}
+                          fd={fd}
+                          variant="ledger"
+                          onActionClick={(item, action) => {
+                            setSelectedFDForAction(item);
+                            setFdInitialAction(action);
+                          }}
+                          onEdit={(item) => setSelectedFDForEdit(item)}
+                          onArchiveToggle={async (item) => {
+                            if (item.status === 'archived') {
+                              await restoreFixedDeposit(item.id);
+                              showToast(`Restored ${item.name}`);
+                            } else {
+                              await archiveFixedDeposit(item.id);
+                              showToast(`Archived ${item.name}`);
+                            }
+                          }}
+                          onDeleteFD={(item) =>
+                            setPendingDelete({
+                              type: 'fd',
+                              id: item.id,
+                              label: item.displayName || item.name,
+                              detail: `${item.institutionName || item.bankName || 'Fixed Deposit'} · Principal ${formatExactRupee(Number(item.principal ?? item.balance ?? 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             ) : (
-              groupedBankInstitutions.map((grp, idx) => (
-                <BankCardGroup
-                  key={grp.bank?.id || `bank-grp-${idx}`}
-                  bank={grp.bank}
-                  accounts={grp.accounts}
-                  fixedDeposits={grp.fixedDeposits}
-                  onUpdateBalance={(acc) => setSelectedAccountForBalanceUpdate(acc)}
-                  onEditAccount={(acc) => setSelectedAccountForEdit(acc)}
-                  onViewDetails={(acc) => setSelectedAccountForDetail(acc)}
-                  onTransfer={(acc) => {
-                    setTransferDefaultBankId(acc.id);
-                    setIsBankTransferOpen(true);
-                  }}
-                  onCloseAccount={(acc) => setSelectedAccountForClosure(acc)}
-                  onArchiveAccountToggle={async (acc) => {
-                    if (acc.status === 'archived') {
-                      await restoreBankAccount(acc.id);
-                      showToast(`✓ Restored ${acc.name}`);
-                    } else {
-                      await archiveBankAccount(acc.id);
-                      showToast(`✓ Archived ${acc.name}`);
-                    }
-                  }}
-                  onFDActionClick={(fd, action) => {
-                    setSelectedFDForAction(fd);
-                    setFdInitialAction(action);
-                  }}
-                  onFDEdit={(fd) => {
-                    setSelectedFDForEdit(fd);
-                  }}
-                  onFDArchiveToggle={async (fd) => {
-                    if (fd.status === 'archived') {
-                      await restoreFixedDeposit(fd.id);
-                      showToast(`✓ Restored ${fd.name}`);
-                    } else {
-                      await archiveFixedDeposit(fd.id);
-                      showToast(`✓ Archived ${fd.name}`);
-                    }
-                  }}
-                  onDeleteAccount={async (acc) => {
-                    if (window.confirm(`Are you sure you want to permanently delete bank account "${acc.displayName || acc.name}"?`)) {
-                      await deleteBankAccount(acc.id);
-                      showToast(`✓ Deleted ${acc.displayName || acc.name}`);
-                    }
-                  }}
-                  onDeleteFD={async (fd) => {
-                    if (window.confirm(`Are you sure you want to permanently delete Fixed Deposit "${fd.name}"?`)) {
-                      await deleteFixedDeposit(fd.id);
-                      showToast(`✓ Deleted Fixed Deposit ${fd.name}`);
-                    }
-                  }}
-                  onAddAccountToBank={() => setIsAddBankAccountOpen(true)}
-                />
-              ))
+              <div className="space-y-5">
+                {filteredBankAccounts.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)] px-0.5">
+                      Compact Portfolio ({filteredBankAccounts.length})
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {filteredBankAccounts.map((acc) => (
+                        <BankAccountCard
+                          key={acc.id}
+                          account={acc}
+                          variant="compact"
+                          onUpdateBalance={(a) => setSelectedAccountForBalanceUpdate(a)}
+                          onEditAccount={(a) => setSelectedAccountForEdit(a)}
+                          onViewDetails={(a) => setSelectedAccountForDetail(a)}
+                          onTransfer={(a) => {
+                            setTransferDefaultBankId(a.id);
+                            setIsBankTransferOpen(true);
+                          }}
+                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
+                          onArchiveToggle={async (a) => {
+                            if (a.status === 'archived') {
+                              await restoreBankAccount(a.id);
+                              showToast(`Restored ${a.name}`);
+                            } else {
+                              await archiveBankAccount(a.id);
+                              showToast(`Archived ${a.name}`);
+                            }
+                          }}
+                          onDeleteAccount={(a) =>
+                            setPendingDelete({
+                              type: 'bank',
+                              id: a.id,
+                              label: a.displayName || a.name,
+                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {filteredFixedDeposits.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-muted)] px-0.5">
+                      Fixed Deposits ({filteredFixedDeposits.length})
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      {filteredFixedDeposits.map((fd) => (
+                        <FixedDepositCard
+                          key={fd.id}
+                          fd={fd}
+                          variant="certificate"
+                          onActionClick={(item, action) => {
+                            setSelectedFDForAction(item);
+                            setFdInitialAction(action);
+                          }}
+                          onEdit={(item) => setSelectedFDForEdit(item)}
+                          onArchiveToggle={async (item) => {
+                            if (item.status === 'archived') {
+                              await restoreFixedDeposit(item.id);
+                              showToast(`Restored ${item.name}`);
+                            } else {
+                              await archiveFixedDeposit(item.id);
+                              showToast(`Archived ${item.name}`);
+                            }
+                          }}
+                          onDeleteFD={(item) =>
+                            setPendingDelete({
+                              type: 'fd',
+                              id: item.id,
+                              label: item.displayName || item.name,
+                              detail: `${item.institutionName || item.bankName || 'Fixed Deposit'} · Principal ${formatExactRupee(Number(item.principal ?? item.balance ?? 0))}`,
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {/* Quick Manual Past FD Entry Helper Banner */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-950/40 via-slate-900/80 to-[#0c1427] border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+          {/* Past Fixed Deposit Entry Editorial Strip */}
+          <div
+            data-ui-v2=""
+            className="p-4 sm:p-5 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] flex items-center justify-center text-[var(--color-positive)] shrink-0">
                 <PiggyBank className="w-5 h-5" />
               </div>
-              <div>
-                <h4 className="text-sm font-bold text-white font-heading">Have Existing / Past Created Fixed Deposits?</h4>
-                <p className="text-xs text-slate-400">
-                  Add your past created FDs manually with deposit start date, maturity date, interest rate & accrued interest calculation.
+              <div className="min-w-0">
+                <h4 className="font-display text-base text-[var(--color-text-primary)] leading-snug">
+                  Record Existing or Past Fixed Deposits
+                </h4>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5 leading-relaxed">
+                  Enter opening date, maturity date, interest rate, and optional certificate amount to track accrued yield accurately.
                 </p>
               </div>
             </div>
             <button
               type="button"
+              id="btn-add-past-fd-helper"
               onClick={() => setIsAddFDOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-900/30 transition-all cursor-pointer font-heading whitespace-nowrap active:scale-95"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-positive-border)] text-[var(--color-positive)] text-xs font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-[0.98] shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Add Past / Created FD</span>
+              <span>Add Past FD</span>
             </button>
           </div>
 
-          {/* Bank & Past Net Worth History Dashboard */}
-          <div className="p-5 sm:p-6 rounded-3xl bg-[#0a101f] border border-blue-900/40 shadow-xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
+          {/* Bank & Past Net Worth History Ledger */}
+          <div
+            data-ui-v2=""
+            id="bank-history-section"
+            className="rounded-[var(--radius-2xl,1.5rem)] bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shadow-[var(--card-shadow)] overflow-hidden"
+          >
+            <div className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] flex items-center justify-center text-[var(--color-accent-primary)] shrink-0">
                   <History className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-white font-heading">Bank & Past Net Worth History</h3>
-                  <p className="text-xs text-slate-400">Historical valuation milestones, snapshot trajectory & bank balance records</p>
+                <div className="min-w-0">
+                  <h3 className="font-display text-lg text-[var(--color-text-primary)] leading-tight">
+                    Valuation & Balance History
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                    Recorded snapshots and chronological bank balance audit entries
+                  </p>
                 </div>
               </div>
-              <Badge variant="blue">{snapshots.length} Snapshots Recorded</Badge>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)] tabular-nums">
+                {snapshots.length} {snapshots.length === 1 ? 'snapshot' : 'snapshots'}
+              </span>
             </div>
 
-            {/* Snapshots & Balance Milestones Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-              {snapshots.slice(-3).reverse().map((snap) => (
-                <div
-                  key={snap.id}
-                  className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2 hover:border-slate-700 transition-colors"
-                >
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span className="font-semibold text-slate-300">{snap.dateString || snap.date}</span>
-                    <span className="px-2 py-0.5 rounded-md bg-blue-950/80 text-blue-300 text-[10px] font-bold">
-                      {snap.label || 'Snapshot'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block">Net Worth</span>
-                    <div className="text-lg font-bold text-white font-mono">{formatRupee(snap.netWorth)}</div>
-                  </div>
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-800/80 text-slate-400">
-                    <span>Liquid Bank & Cash</span>
-                    <span className="text-emerald-400 font-mono font-semibold">{formatRupee(snap.totalAssets || 0)}</span>
-                  </div>
+            <div className="p-5 sm:p-6 space-y-5">
+              {/* Snapshots Strip */}
+              {snapshots.length === 0 ? (
+                <div className="py-5 px-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] text-center">
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    No valuation snapshots recorded yet. Periodic snapshots will appear here once captured.
+                  </p>
                 </div>
-              ))}
-            </div>
-
-            {/* Quick Balance History Log */}
-            {balanceHistory.length > 0 && (
-              <div className="pt-2">
-                <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2 font-heading">
-                  Recent Bank Balance Audit Events ({Math.min(balanceHistory.length, 5)})
-                </span>
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {balanceHistory.slice(0, 5).map((rec) => (
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {snapshots.slice(-3).reverse().map((snap) => (
                     <div
-                      key={rec.id}
-                      className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/60 flex items-center justify-between text-xs"
+                      key={snap.id}
+                      className="p-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] space-y-2.5"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-400">{new Date(rec.timestamp).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</span>
-                        <span className="text-white font-medium">{rec.entityName || 'Bank Account'}</span>
-                        {rec.notes && <span className="text-slate-500 text-[11px]">({rec.notes})</span>}
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[var(--color-text-secondary)] tabular-nums">
+                          {snap.dateString || snap.date}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-accent-primary)]">
+                          {snap.label || 'Snapshot'}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-2 font-mono">
-                        <span className="text-slate-500 line-through">{formatRupee(rec.previousBalance)}</span>
-                        <span className="text-cyan-400 font-bold">{formatRupee(rec.newBalance)}</span>
+                      <div>
+                        <span className="text-[10px] text-[var(--color-text-dim)] uppercase tracking-[0.14em] block">
+                          Net Worth
+                        </span>
+                        <div className="font-display text-xl text-[var(--color-text-primary)] tabular-nums mt-0.5">
+                          {formatRupee(snap.netWorth)}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-xs pt-2 border-t border-[var(--color-divider)]">
+                        <span className="text-[var(--color-text-muted)]">Total Assets</span>
+                        <span className="text-[var(--color-positive)] font-semibold tabular-nums">
+                          {formatRupee(snap.totalAssets || 0)}
+                        </span>
                       </div>
                     </div>
                   ))}
                 </div>
+              )}
+
+              {/* Balance Audit Log */}
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+                    Recent Balance Audit Events
+                  </span>
+                  <span className="text-[11px] tabular-nums text-[var(--color-text-dim)]">
+                    Showing {Math.min(balanceHistory.length, 5)} of {balanceHistory.length}
+                  </span>
+                </div>
+
+                {balanceHistory.length === 0 ? (
+                  <div className="py-5 px-4 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] text-center">
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      No balance changes recorded yet. Updates and transfers are logged automatically.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-[var(--color-divider)] divide-y divide-[var(--color-divider)] max-h-60 overflow-y-auto">
+                    {balanceHistory.slice(0, 5).map((rec) => {
+                      const delta = Number(rec.newBalance || 0) - Number(rec.previousBalance || 0);
+                      const isPositive = delta >= 0;
+                      return (
+                        <div
+                          key={rec.id}
+                          className="p-3 bg-[var(--color-bg-subtle)]/50 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0 flex items-center gap-2.5 flex-wrap">
+                            <span className="text-[var(--color-text-dim)] tabular-nums shrink-0">
+                              {new Date(rec.timestamp).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                              })}
+                            </span>
+                            <span className="text-[var(--color-text-primary)] font-semibold truncate">
+                              {rec.entityName || 'Bank Account'}
+                            </span>
+                            {rec.notes && (
+                              <span className="text-[var(--color-text-muted)] text-[11px] truncate max-w-[180px]">
+                                {rec.notes}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 tabular-nums shrink-0">
+                            <span className="text-[var(--color-text-dim)] line-through">
+                              {formatRupee(rec.previousBalance)}
+                            </span>
+                            <span className="text-[var(--color-text-dim)]">→</span>
+                            <span className="text-[var(--color-text-primary)] font-semibold">
+                              {formatRupee(rec.newBalance)}
+                            </span>
+                            <span
+                              className={`text-[11px] font-semibold ${
+                                isPositive
+                                  ? 'text-[var(--color-positive)]'
+                                  : 'text-[var(--color-negative)]'
+                              }`}
+                            >
+                              {isPositive ? '+' : ''}
+                              {formatRupee(delta)}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -1349,9 +1902,95 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
         onSuccess={(msg) => showToast(msg)}
       />
 
+      {/* V3 Delete Confirmation Modal (Bank Account / Fixed Deposit) */}
+      {pendingDelete && (
+        <div
+          id="modal-confirm-delete-banking"
+          data-ui-v2=""
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          onClick={() => !isDeletingEntity && setPendingDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[var(--radius-2xl,1.5rem)] bg-[var(--color-bg-modal)] border border-[var(--color-border-strong)] shadow-[var(--card-shadow-elevated)] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)] shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3
+                    id="confirm-delete-title"
+                    className="font-display text-lg text-[var(--color-text-primary)] leading-tight"
+                  >
+                    Delete {pendingDelete.type === 'bank' ? 'Bank Account' : 'Fixed Deposit'}?
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-1 leading-relaxed">
+                    This will permanently remove{' '}
+                    <span className="font-semibold text-[var(--color-text-primary)]">
+                      {pendingDelete.label}
+                    </span>
+                    . This action cannot be undone.
+                  </p>
+                  {pendingDelete.detail && (
+                    <p className="text-[11px] text-[var(--color-text-dim)] mt-2 tabular-nums">
+                      {pendingDelete.detail}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--color-divider)]">
+                <button
+                  type="button"
+                  id="btn-cancel-delete-banking"
+                  disabled={isDeletingEntity}
+                  onClick={() => setPendingDelete(null)}
+                  className="min-h-[40px] px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  id="btn-confirm-delete-banking"
+                  disabled={isDeletingEntity}
+                  onClick={async () => {
+                    setIsDeletingEntity(true);
+                    try {
+                      if (pendingDelete.type === 'bank') {
+                        await deleteBankAccount(pendingDelete.id);
+                        showToast(`Deleted ${pendingDelete.label}`);
+                      } else {
+                        await deleteFixedDeposit(pendingDelete.id);
+                        showToast(`Deleted Fixed Deposit ${pendingDelete.label}`);
+                      }
+                      setPendingDelete(null);
+                    } finally {
+                      setIsDeletingEntity(false);
+                    }
+                  }}
+                  className="min-h-[40px] px-4 rounded-xl bg-[var(--color-negative)] hover:opacity-90 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isDeletingEntity ? 'Deleting…' : 'Delete Permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl text-xs font-bold text-white animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div
+          data-ui-v2=""
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] px-4 py-2.5 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-highlight)] shadow-[var(--card-shadow-elevated)] text-xs font-semibold text-[var(--color-text-primary)] animate-in fade-in slide-in-from-bottom-3 duration-200"
+        >
           {toastMessage}
         </div>
       )}
