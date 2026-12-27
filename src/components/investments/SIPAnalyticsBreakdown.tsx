@@ -1,15 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import {
-  PieChart as PieChartIcon,
-  ChevronDown,
-  ChevronUp,
-  Layers,
-  Calendar,
-  Sparkles,
-  TrendingUp,
-  Info,
-} from 'lucide-react';
+import { PieChart as PieChartIcon, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { SIPRecord } from '../../types';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
@@ -30,42 +21,14 @@ interface FrequencyDataPoint {
   monthlyEquivalent: number;
   annualizedOutflow: number;
   color: string;
-  badgeBg: string;
-  badgeText: string;
-  badgeBorder: string;
 }
 
-const FREQUENCY_COLORS: Record<string, { color: string; badgeBg: string; badgeText: string; badgeBorder: string }> = {
-  monthly: {
-    color: '#06b6d4', // Cyan 500
-    badgeBg: 'bg-cyan-500/15',
-    badgeText: 'text-cyan-300',
-    badgeBorder: 'border-cyan-500/30',
-  },
-  quarterly: {
-    color: '#6366f1', // Indigo 500
-    badgeBg: 'bg-indigo-500/15',
-    badgeText: 'text-indigo-300',
-    badgeBorder: 'border-indigo-500/30',
-  },
-  annually: {
-    color: '#10b981', // Emerald 500
-    badgeBg: 'bg-emerald-500/15',
-    badgeText: 'text-emerald-300',
-    badgeBorder: 'border-emerald-500/30',
-  },
-  weekly: {
-    color: '#f59e0b', // Amber 500
-    badgeBg: 'bg-amber-500/15',
-    badgeText: 'text-amber-300',
-    badgeBorder: 'border-amber-500/30',
-  },
-  other: {
-    color: '#a855f7', // Purple 500
-    badgeBg: 'bg-purple-500/15',
-    badgeText: 'text-purple-300',
-    badgeBorder: 'border-purple-500/30',
-  },
+const FREQUENCY_TOKEN_COLORS: Record<string, string> = {
+  monthly: 'var(--chart-1)',
+  quarterly: 'var(--chart-2)',
+  annually: 'var(--chart-3)',
+  weekly: 'var(--chart-4)',
+  other: 'var(--chart-5)',
 };
 
 const SIPAnalyticsTooltip: React.FC<any> = ({ active, payload, calculationMode }) => {
@@ -82,22 +45,25 @@ const SIPAnalyticsTooltip: React.FC<any> = ({ active, payload, calculationMode }
       >
         <div className="flex items-center gap-2">
           <span
-            className="w-2.5 h-2.5 rounded-full"
+            className="w-2.5 h-2.5 rounded-full shrink-0"
             style={{ backgroundColor: data.color }}
           />
-          <span className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.name} Outflow</span>
+          <span className="font-semibold">{data.name} Outflow</span>
         </div>
-        <div className="font-mono font-bold text-sm tabular-nums" style={{ color: 'var(--color-accent-primary)' }}>
+        <div
+          className="font-semibold text-sm tabular-nums"
+          style={{ color: 'var(--color-accent-primary-hover)' }}
+        >
           {formatRupee(data.value)}
           <span className="text-[11px] font-normal ml-1 text-[var(--color-text-muted)]">
             ({data.percentage}%)
           </span>
         </div>
         <div className="text-[11px] text-[var(--color-text-muted)]">
-          {data.count} Mandate{data.count > 1 ? 's' : ''} ({data.activeCount} Active)
+          {data.count} plan{data.count > 1 ? 's' : ''} ({data.activeCount} active)
         </div>
         {calculationMode !== 'monthly' && (
-          <div className="text-[10px] text-slate-400 font-mono pt-1 border-t border-slate-800">
+          <div className="text-[10px] text-[var(--color-text-dim)] tabular-nums pt-1 border-t border-[var(--color-divider)]">
             Monthly Eq: {formatRupee(data.monthlyEquivalent)}/mo
           </div>
         )}
@@ -119,28 +85,17 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
 
   const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
   const toggleExpand = () => {
-    if (onToggleExpand) {
-      onToggleExpand();
-    } else {
-      setInternalExpanded(!internalExpanded);
-    }
+    if (onToggleExpand) onToggleExpand();
+    else setInternalExpanded((prev) => !prev);
   };
 
-  // Filter based on active vs all
   const filteredSIPs = useMemo(() => {
     if (includePaused) return sips;
     return sips.filter((s) => s.sipStatus === 'active');
   }, [sips, includePaused]);
 
-  // Aggregate by frequency
   const frequencyStats = useMemo(() => {
     const map = new Map<string, { count: number; activeCount: number; rawOutflow: number }>();
-
-    // Initialize key frequencies
-    map.set('monthly', { count: 0, activeCount: 0, rawOutflow: 0 });
-    map.set('quarterly', { count: 0, activeCount: 0, rawOutflow: 0 });
-    map.set('annually', { count: 0, activeCount: 0, rawOutflow: 0 });
-
     filteredSIPs.forEach((sip) => {
       const rawFreq = (sip.frequency || 'monthly').toLowerCase().trim();
       let key = 'other';
@@ -157,9 +112,7 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
     });
 
     const list: FrequencyDataPoint[] = [];
-
-    const order = ['monthly', 'quarterly', 'annually', 'weekly', 'other'];
-    order.forEach((key) => {
+    ['monthly', 'quarterly', 'annually', 'weekly', 'other'].forEach((key) => {
       const item = map.get(key);
       if (!item || item.count === 0) return;
 
@@ -167,11 +120,7 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
       let monthlyMultiplier = 1;
       let annualMultiplier = 12;
 
-      if (key === 'monthly') {
-        name = 'Monthly';
-        monthlyMultiplier = 1;
-        annualMultiplier = 12;
-      } else if (key === 'quarterly') {
+      if (key === 'quarterly') {
         name = 'Quarterly';
         monthlyMultiplier = 1 / 3;
         annualMultiplier = 4;
@@ -183,13 +132,11 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
         name = 'Weekly';
         monthlyMultiplier = 4.333;
         annualMultiplier = 52;
-      } else {
-        name = 'Custom / Other';
+      } else if (key === 'other') {
+        name = 'Custom';
         monthlyMultiplier = 1;
         annualMultiplier = 12;
       }
-
-      const style = FREQUENCY_COLORS[key] || FREQUENCY_COLORS.other;
 
       list.push({
         id: key,
@@ -199,17 +146,13 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
         totalOutflow: item.rawOutflow,
         monthlyEquivalent: Math.round(item.rawOutflow * monthlyMultiplier),
         annualizedOutflow: Math.round(item.rawOutflow * annualMultiplier),
-        color: style.color,
-        badgeBg: style.badgeBg,
-        badgeText: style.badgeText,
-        badgeBorder: style.badgeBorder,
+        color: FREQUENCY_TOKEN_COLORS[key] || FREQUENCY_TOKEN_COLORS.other,
       });
     });
 
     return list;
   }, [filteredSIPs]);
 
-  // Total sums
   const totalOutflowSum = useMemo(() => {
     if (calculationMode === 'monthly') {
       return frequencyStats.reduce((acc, curr) => acc + curr.monthlyEquivalent, 0);
@@ -220,7 +163,6 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
     return frequencyStats.reduce((acc, curr) => acc + curr.totalOutflow, 0);
   }, [frequencyStats, calculationMode]);
 
-  // Chart data formatting with recharts
   const chartData = useMemo(() => {
     return frequencyStats.map((item) => {
       const val =
@@ -229,9 +171,7 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
           : calculationMode === 'annual'
           ? item.annualizedOutflow
           : item.totalOutflow;
-
       const pct = totalOutflowSum > 0 ? (val / totalOutflowSum) * 100 : 0;
-
       return {
         ...item,
         value: val,
@@ -240,91 +180,58 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
     });
   }, [frequencyStats, calculationMode, totalOutflowSum]);
 
-  if (sips.length === 0) {
-    return null;
-  }
+  if (sips.length === 0) return null;
 
   return (
-    <div
+    <section
       id="sip-analytics-breakdown"
-      className={cn(
-        'rounded-3xl bg-slate-900/90 border border-slate-800 transition-all duration-300 shadow-xl overflow-hidden',
-        className
-      )}
+      className={cn('af-card rounded-2xl overflow-hidden', className)}
     >
-      {/* Header with Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-slate-800/80 bg-slate-950/40">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-4 border-b border-[var(--color-divider)] bg-[var(--color-bg-subtle)]">
         <button
           type="button"
           id="btn-toggle-sip-analytics"
           onClick={toggleExpand}
-          className="flex items-center gap-3 text-left group cursor-pointer"
+          className="flex items-center gap-3 text-left cursor-pointer"
           aria-expanded={isExpanded}
           aria-controls="sip-analytics-content"
         >
-          <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 group-hover:scale-105 transition-transform">
-            <PieChartIcon className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-strong)] text-[var(--color-accent-primary-hover)] flex items-center justify-center shrink-0">
+            <PieChartIcon className="w-4 h-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm sm:text-base font-bold text-white tracking-tight font-heading group-hover:text-cyan-300 transition-colors">
-                SIP Analytics Breakdown
-              </h3>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 uppercase tracking-wider">
-                Frequency Outflows
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Outflows distribution by deduction cadence (Monthly, Quarterly, Annually)
+            <h3 className="text-sm sm:text-base font-display font-medium text-[var(--color-text-primary)]">
+              Scheduled Cadence Distribution
+            </h3>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              Actual commitment amounts only (no projected corpus or assumed returns)
             </p>
           </div>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {isExpanded && (
-            <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-              <button
-                type="button"
-                id="btn-mode-monthly"
-                onClick={() => setCalculationMode('monthly')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer text-[11px] font-mono',
-                  calculationMode === 'monthly'
-                    ? 'bg-cyan-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                )}
-                title="Normalize all frequencies into a monthly budget outflow"
-              >
-                Monthly Normalized
-              </button>
-              <button
-                type="button"
-                id="btn-mode-cycle"
-                onClick={() => setCalculationMode('cycle')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer text-[11px] font-mono',
-                  calculationMode === 'cycle'
-                    ? 'bg-cyan-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                )}
-                title="Per-installment face amount"
-              >
-                Per Cycle
-              </button>
-              <button
-                type="button"
-                id="btn-mode-annual"
-                onClick={() => setCalculationMode('annual')}
-                className={cn(
-                  'px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer text-[11px] font-mono',
-                  calculationMode === 'annual'
-                    ? 'bg-cyan-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                )}
-                title="Annualized total outflow"
-              >
-                Annualized
-              </button>
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)]">
+              {[
+                { key: 'monthly' as const, label: 'Monthly Eq' },
+                { key: 'cycle' as const, label: 'Per Cycle' },
+                { key: 'annual' as const, label: 'Annual' },
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  id={`btn-mode-${m.key}`}
+                  onClick={() => setCalculationMode(m.key)}
+                  className={cn(
+                    'min-h-[34px] px-2.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer',
+                    calculationMode === m.key
+                      ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] font-semibold'
+                      : 'text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)]'
+                  )}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
           )}
 
@@ -332,50 +239,50 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
             type="button"
             id="btn-collapse-sip-analytics"
             onClick={toggleExpand}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-            aria-label={isExpanded ? 'Collapse SIP Analytics' : 'Expand SIP Analytics'}
-            title={isExpanded ? 'Collapse breakdown' : 'Expand breakdown'}
+            aria-label={isExpanded ? 'Collapse cadence breakdown' : 'Expand cadence breakdown'}
+            className="min-h-[38px] min-w-[38px] rounded-xl text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] flex items-center justify-center cursor-pointer"
           >
-            {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Expandable Body */}
       {isExpanded && (
-        <div id="sip-analytics-content" className="p-5 space-y-5 animate-in fade-in duration-200">
-          {/* Controls Bar: Active Only vs All SIPs toggle & summary indicator */}
+        <div id="sip-analytics-content" className="p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-slate-400">Total Analyzed Outflow:</span>
-              <span className="text-sm font-extrabold text-white font-mono">
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-[var(--color-text-muted)]">Scheduled Outflow:</span>
+              <span className="text-base font-display font-medium text-[var(--color-text-primary)]">
                 {formatRupee(totalOutflowSum)}
               </span>
-              <span className="text-[11px] text-slate-400 font-medium">
-                ({calculationMode === 'monthly' ? '/ month' : calculationMode === 'annual' ? '/ year' : 'per installment'})
+              <span className="text-[11px] text-[var(--color-text-dim)]">
+                {calculationMode === 'monthly'
+                  ? '/ month'
+                  : calculationMode === 'annual'
+                  ? '/ year'
+                  : 'per installment'}
               </span>
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer select-none text-slate-300 hover:text-white">
+            <label className="flex items-center gap-2 cursor-pointer select-none text-[var(--color-text-secondary)]">
               <input
                 type="checkbox"
                 id="checkbox-include-paused-sip"
                 checked={includePaused}
                 onChange={(e) => setIncludePaused(e.target.checked)}
-                className="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className="w-4 h-4 rounded accent-[var(--color-accent-primary)] cursor-pointer"
               />
-              <span className="text-[11px] font-medium">Include Paused SIPs</span>
+              <span className="text-xs">Include paused plans</span>
             </label>
           </div>
 
           {chartData.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">
-              No SIP mandates match the selected filter.
+            <div className="py-8 text-center text-xs text-[var(--color-text-dim)]">
+              No SIP plans match this selection.
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              {/* Doughnut Chart Section (Recharts) */}
-              <div className="lg:col-span-5 flex flex-col items-center justify-center relative min-h-[220px]">
+              <div className="lg:col-span-5 flex items-center justify-center">
                 <div className="w-full h-56 relative flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -383,9 +290,9 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
                         data={chartData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={55}
-                        outerRadius={78}
-                        paddingAngle={4}
+                        innerRadius={56}
+                        outerRadius={80}
+                        paddingAngle={3}
                         dataKey="value"
                         stroke="none"
                         cornerRadius={4}
@@ -397,92 +304,65 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
                       <Tooltip content={<SIPAnalyticsTooltip calculationMode={calculationMode} />} />
                     </PieChart>
                   </ResponsiveContainer>
-
-                  {/* Centered Donut Overlay Info */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 font-mono">
-                      Total SIPs
+                    <span className="text-[10px] uppercase tracking-[0.14em] text-[var(--color-text-dim)]">
+                      Plans
                     </span>
-                    <span className="text-xl font-black text-white font-mono mt-0.5">
+                    <span className="text-2xl font-display font-medium text-[var(--color-text-primary)] tabular-nums mt-0.5">
                       {filteredSIPs.length}
                     </span>
-                    <span className="text-[10px] text-cyan-400/90 font-medium">
-                      {frequencyStats.length} Frequency Cadence{frequencyStats.length > 1 ? 's' : ''}
+                    <span className="text-[10px] text-[var(--color-text-muted)]">
+                      {frequencyStats.length} cadence{frequencyStats.length > 1 ? 's' : ''}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Detailed Breakdown List by Frequency */}
-              <div className="lg:col-span-7 space-y-3">
-                {chartData.map((item) => {
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80 hover:border-slate-700 transition-all space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-3 text-xs">
-                        {/* Frequency Tag & Count */}
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: item.color }}
-                          />
-                          <span
-                            className={cn(
-                              'px-2.5 py-0.5 rounded-lg text-xs font-bold font-mono border',
-                              item.badgeBg,
-                              item.badgeText,
-                              item.badgeBorder
-                            )}
-                          >
-                            {item.name}
-                          </span>
-                          <span className="text-slate-400 text-[11px] font-mono">
-                            {item.count} Mandate{item.count > 1 ? 's' : ''}
-                            {item.count !== item.activeCount && (
-                              <span className="text-slate-500 ml-1">({item.activeCount} Active)</span>
-                            )}
-                          </span>
-                        </div>
-
-                        {/* Amount & Percentage */}
-                        <div className="text-right shrink-0">
-                          <div className="flex items-baseline justify-end gap-1.5 font-mono">
-                            <span className="text-sm font-bold text-white">
-                              {formatRupee(item.value)}
-                            </span>
-                            <span className="text-xs font-semibold text-cyan-400">
-                              {item.percentage}%
-                            </span>
-                          </div>
-                          {calculationMode === 'monthly' && item.id !== 'monthly' && (
-                            <span className="text-[10px] text-slate-500 font-mono block">
-                              Installment: {formatRupee(item.totalOutflow)} / cycle
-                            </span>
-                          )}
-                        </div>
+              <div className="lg:col-span-7 divide-y divide-[var(--color-divider)]">
+                {chartData.map((item) => (
+                  <div key={item.id} className="py-3 space-y-2">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="font-semibold text-[var(--color-text-primary)]">
+                          {item.name}
+                        </span>
+                        <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums">
+                          {item.count} plan{item.count > 1 ? 's' : ''}
+                          {item.count !== item.activeCount ? ` (${item.activeCount} active)` : ''}
+                        </span>
                       </div>
 
-                      {/* Percentage Progress Bar */}
-                      <div className="w-full h-1.5 bg-slate-800/80 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.max(3, parseFloat(item.percentage))}%`,
-                            backgroundColor: item.color,
-                          }}
-                        />
+                      <div className="text-right tabular-nums shrink-0">
+                        <span className="font-semibold text-[var(--color-text-primary)]">
+                          {formatRupee(item.value)}
+                        </span>
+                        <span className="text-[11px] text-[var(--color-text-dim)] ml-2">
+                          {item.percentage}%
+                        </span>
                       </div>
                     </div>
-                  );
-                })}
 
-                {/* Footnote on Normalized Outflow */}
-                <div className="flex items-center gap-1.5 text-[11px] text-slate-500 px-1 pt-1 font-mono">
-                  <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <div className="w-full h-1.5 bg-[var(--color-bg-subtle)] rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(3, parseFloat(item.percentage))}%`,
+                          backgroundColor: item.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex items-start gap-2 pt-3 text-[11px] text-[var(--color-text-dim)]">
+                  <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   <span>
-                    Monthly = 1x • Quarterly = 1/3x monthly • Annually = 1/12x monthly
+                    Normalized basis: Monthly = 1× · Quarterly = 1/3× · Weekly = 4.33× · Annually =
+                    1/12×. Actual realized returns belong in Portfolio Holdings.
                   </span>
                 </div>
               </div>
@@ -490,6 +370,6 @@ export const SIPAnalyticsBreakdown: React.FC<SIPAnalyticsBreakdownProps> = ({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 };

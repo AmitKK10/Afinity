@@ -10,8 +10,12 @@ export default defineConfig(() => {
       dedupe: [
         'react',
         'react-dom',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
         'react-router',
         'react-router-dom',
+        'motion',
+        'motion/react',
       ],
       alias: {
         '@': path.resolve(__dirname, '.'),
@@ -22,6 +26,8 @@ export default defineConfig(() => {
         'react',
         'react-dom',
         'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
         'react-router',
         'react-router-dom',
         'motion/react',

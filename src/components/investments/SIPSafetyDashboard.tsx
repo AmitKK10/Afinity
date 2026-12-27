@@ -2,31 +2,27 @@ import React, { useState, useMemo } from 'react';
 import {
   Calendar,
   Landmark,
-  ShieldCheck,
-  AlertTriangle,
-  AlertCircle,
-  CheckCircle2,
   RefreshCw,
   Plus,
   Search,
-  Filter,
-  ArrowUpDown,
-  Clock,
-  Layers,
-  ChevronRight,
-  Sparkles,
-  Info,
   PieChart as PieChartIcon,
+  LayoutGrid,
+  Clock,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { SIPRecord, SIPSafetyReport, BankAccount } from '../../types';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
-import { Badge } from '../ui/Badge';
 import { SIPCard } from './SIPCard';
-import { SIPSafetyAlertBanner } from './SIPSafetyAlertBanner';
 import { UpcomingPaymentRisksSection } from './UpcomingPaymentRisksSection';
 import { UpcomingSIPTimeline } from './UpcomingSIPTimeline';
 import { SIPAnalyticsBreakdown } from './SIPAnalyticsBreakdown';
 import { formatRupee } from '../../utils/formatters';
+import {
+  SIPDisplayMode,
+  loadSIPDisplayMode,
+  saveSIPDisplayMode,
+} from '../../utils/ipoSipDisplayPrefs';
 import { cn } from '../../utils/cn';
 
 interface SIPSafetyDashboardProps {
@@ -44,7 +40,6 @@ interface SIPSafetyDashboardProps {
 }
 
 type SIPFilterStatus = 'all' | 'active' | 'stopped' | 'at_risk';
-type SIPSortOption = 'date_asc' | 'amount_desc' | 'amount_asc' | 'name_asc';
 
 export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
   sips,
@@ -61,205 +56,222 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<SIPFilterStatus>('all');
-  const [sortBy, setSortBy] = useState<SIPSortOption>('date_asc');
-  const [activeSubView, setActiveSubView] = useState<'cards' | 'timeline' | 'bank_safety'>('cards');
+  const [activeSubView, setActiveSubView] = useState<SIPDisplayMode>(() => loadSIPDisplayMode());
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const handleSubViewChange = (mode: SIPDisplayMode) => {
+    setActiveSubView(mode);
+    saveSIPDisplayMode(mode);
+  };
+
   const handleManualCheck = async () => {
     setIsRefreshing(true);
-    await onRefreshSafety();
-    setTimeout(() => setIsRefreshing(false), 500);
+    try {
+      await onRefreshSafety();
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 400);
+    }
   };
 
   const activeSIPs = useMemo(() => sips.filter((s) => s.sipStatus === 'active'), [sips]);
   const stoppedSIPs = useMemo(() => sips.filter((s) => s.sipStatus === 'stopped'), [sips]);
 
-  // Total monthly commitment
   const totalMonthlyCommitment = useMemo(() => {
     return activeSIPs.reduce((sum, s) => {
-      // Normalize to monthly
       if (s.frequency === 'quarterly') return sum + s.amount / 3;
       if (s.frequency === 'weekly') return sum + s.amount * 4.33;
       return sum + s.amount;
     }, 0);
   }, [activeSIPs]);
 
-  // Safety evaluations map
   const evaluationMap = useMemo(() => {
     const map = new Map<string, any>();
     const list = safetyReport?.sipEvaluations || safetyReport?.evaluations;
     if (list && Array.isArray(list)) {
-      list.forEach((ev) => {
-        map.set(ev.sipId, ev);
-      });
+      list.forEach((ev) => map.set(ev.sipId, ev));
     }
     return map;
   }, [safetyReport]);
 
-  // Filtered & Sorted SIPs
+  const nextUpcomingEval = useMemo(() => {
+    const activeEvals = Array.from(evaluationMap.values()).filter((ev) => !ev.isStopped);
+    activeEvals.sort((a, b) => (a.daysUntil ?? 999) - (b.daysUntil ?? 999));
+    return activeEvals[0] || null;
+  }, [evaluationMap]);
+
+  const atRiskCount = useMemo(() => {
+    return activeSIPs.filter((s) => {
+      const ev = evaluationMap.get(s.id);
+      return (
+        ev?.safetyStatus === 'AT_RISK' ||
+        ev?.safetyStatus === 'CRITICAL_INSUFFICIENT' ||
+        ev?.safetyStatus === 'NO_BANK_LINKED'
+      );
+    }).length;
+  }, [activeSIPs, evaluationMap]);
+
   const filteredSIPs = useMemo(() => {
     return sips
       .filter((s) => {
-        // Status filter
         if (statusFilter === 'active' && s.sipStatus !== 'active') return false;
         if (statusFilter === 'stopped' && s.sipStatus !== 'stopped') return false;
         if (statusFilter === 'at_risk') {
           if (s.sipStatus !== 'active') return false;
           const ev = evaluationMap.get(s.id);
-          if (!ev || (ev.safetyStatus !== 'AT_RISK' && ev.safetyStatus !== 'CRITICAL_INSUFFICIENT' && ev.safetyStatus !== 'NO_BANK_LINKED')) {
+          if (
+            !ev ||
+            (ev.safetyStatus !== 'AT_RISK' &&
+              ev.safetyStatus !== 'CRITICAL_INSUFFICIENT' &&
+              ev.safetyStatus !== 'NO_BANK_LINKED')
+          ) {
             return false;
           }
         }
 
-        // Search query
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase().trim();
           const matchFund = (s.fundName || '').toLowerCase().includes(q);
           const matchBank = (s.bankName || '').toLowerCase().includes(q);
           const matchPlatform = (s.platform || '').toLowerCase().includes(q);
           const matchFolio = (s.folioNumber || '').toLowerCase().includes(q);
-          if (!matchFund && !matchBank && !matchPlatform && !matchFolio) {
-            return false;
-          }
+          if (!matchFund && !matchBank && !matchPlatform && !matchFolio) return false;
         }
-
         return true;
       })
       .sort((a, b) => {
         const evA = evaluationMap.get(a.id);
         const evB = evaluationMap.get(b.id);
-
-        switch (sortBy) {
-          case 'date_asc': {
-            const dateA = evA?.nextDeductionDate || '9999-99-99';
-            const dateB = evB?.nextDeductionDate || '9999-99-99';
-            return dateA.localeCompare(dateB);
-          }
-          case 'amount_desc':
-            return b.amount - a.amount;
-          case 'amount_asc':
-            return a.amount - b.amount;
-          case 'name_asc':
-            return a.fundName.localeCompare(b.fundName);
-          default:
-            return 0;
-        }
+        const dateA = evA?.nextDeductionDate || '9999-99-99';
+        const dateB = evB?.nextDeductionDate || '9999-99-99';
+        return dateA.localeCompare(dateB);
       });
-  }, [sips, statusFilter, searchQuery, sortBy, evaluationMap]);
+  }, [sips, statusFilter, searchQuery, evaluationMap]);
+
+  const subViews: { id: SIPDisplayMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'planner', label: 'Planner', icon: LayoutGrid },
+    { id: 'schedule', label: 'Schedule', icon: Clock },
+    { id: 'bank_safety', label: 'Banks', icon: ShieldCheck },
+  ];
 
   return (
-    <div id="sip-safety-dashboard" className="space-y-6 animate-in fade-in duration-300">
-      {/* 1. TOP SUMMARY CARD (Active SIPs | Monthly Commitment | Upcoming 7-Day Requirement) */}
-      <div className="af-hero rounded-2xl p-5 sm:p-6 relative overflow-hidden">
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[var(--color-text-primary)] font-heading">
-                SIP Management
-              </span>
-              <Badge variant="blue" size="sm">
-                {activeSIPs.length} Active · {stoppedSIPs.length} Paused
-              </Badge>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                id="btn-toggle-sip-analytics-hero"
-                onClick={() => setShowAnalytics(!showAnalytics)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all active:scale-95 cursor-pointer font-heading',
-                  showAnalytics
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50 shadow-sm shadow-cyan-950/40'
-                    : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-700/80'
-                )}
-                title="Toggle SIP Analytics & Outflows Breakdown"
-              >
-                <PieChartIcon className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{showAnalytics ? 'Hide Analytics' : 'SIP Analytics'}</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-manual-sip-check"
-                disabled={isRefreshing}
-                onClick={handleManualCheck}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-cyan-300 hover:text-white border border-cyan-500/30 text-xs font-bold transition-all active:scale-95 cursor-pointer font-heading"
-                title="Check account balances against all upcoming SIP commitments"
-              >
-                <RefreshCw className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')} />
-                <span>{isRefreshing ? 'Checking...' : 'Check Balance Safety'}</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-add-sip-hero"
-                onClick={onAddSIP}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-xs font-bold shadow-lg shadow-cyan-900/30 transition-all active:scale-95 cursor-pointer font-heading"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ New SIP</span>
-              </button>
-            </div>
+    <div id="sip-safety-dashboard" className="space-y-6">
+      {/* 1. Calm Private Wealth SIP Planner Hero */}
+      <section
+        id="sip-planner-hero"
+        className="af-hero rounded-2xl p-5 sm:p-6 space-y-5"
+        aria-label="SIP Investment Planner summary"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--color-text-dim)] block">
+              Recurring Wealth Cadence · Local Tracking Plans
+            </span>
+            <h2 className="text-2xl sm:text-[26px] font-display font-medium tracking-tight text-[var(--color-text-primary)] leading-tight">
+              SIP Investment Planner
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)] max-w-xl leading-relaxed">
+              Separates scheduled monthly commitments from actual recorded contributions. Plans
+              stored here are local records, not bank-verified auto-debit mandates.
+            </p>
           </div>
 
-          {/* Key Metrics Summary: Active SIPs | Monthly Commitment | Upcoming 7-Day Requirement */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
-            {/* 1. Active SIPs */}
-            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex flex-col justify-between">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">
-                Active SIPs
-              </span>
-              <div className="flex items-baseline gap-2 mt-1.5">
-                <span className="text-2xl font-black text-white font-mono">{activeSIPs.length}</span>
-                <span className="text-xs text-slate-400 font-medium font-mono">
-                  / {sips.length} Mandates ({stoppedSIPs.length} Paused)
-                </span>
-              </div>
-              <span className="text-[10px] text-emerald-400/90 font-medium block mt-1">
-                {activeSIPs.length > 0 ? '✓ Auto-debiting on schedule' : 'No active mandates'}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-toggle-sip-analytics-hero"
+              onClick={() => setShowAnalytics((prev) => !prev)}
+              className={cn(
+                'min-h-[42px] px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer',
+                showAnalytics
+                  ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-strong)] text-[var(--color-accent-primary-hover)] font-semibold'
+                  : 'bg-[var(--color-bg-card)] border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+              )}
+            >
+              <PieChartIcon className="w-3.5 h-3.5" />
+              <span>{showAnalytics ? 'Hide Mix' : 'Cadence Mix'}</span>
+            </button>
 
-            {/* 2. Monthly Commitment */}
-            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex flex-col justify-between">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">
-                Monthly Commitment
-              </span>
-              <div className="mt-1.5">
-                <MoneyDisplay
-                  amount={totalMonthlyCommitment}
-                  size="xl"
-                  className="font-extrabold text-white"
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 block mt-1">
-                Across active investment schedules
-              </span>
-            </div>
+            <button
+              type="button"
+              id="btn-manual-sip-check"
+              disabled={isRefreshing}
+              onClick={handleManualCheck}
+              className="min-h-[42px] px-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={cn('w-3.5 h-3.5', isRefreshing && 'animate-spin')} />
+              <span>{isRefreshing ? 'Checking…' : 'Check Balances'}</span>
+            </button>
 
-            {/* 3. Upcoming 7-Day Requirement */}
-            <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800/90 flex flex-col justify-between">
-              <span className="text-[11px] text-slate-400 uppercase tracking-wider block font-semibold">
-                Upcoming 7-Day Requirement
-              </span>
-              <div className="mt-1.5">
-                <MoneyDisplay
-                  amount={safetyReport?.requiredInNext7Days || 0}
-                  size="xl"
-                  className="font-extrabold text-cyan-300"
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 block mt-1">
-                Immediate liquidity needed next 7 days
-              </span>
-            </div>
+            <button
+              type="button"
+              id="btn-add-sip-hero"
+              onClick={onAddSIP}
+              className="min-h-[42px] px-4 rounded-xl bg-[var(--color-accent-primary)] hover:bg-[var(--color-accent-primary-hover)] text-[var(--color-accent-contrast)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New SIP Plan</span>
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* 2. UPCOMING PAYMENT RISKS SECTION (Prioritizes Critical Shortfalls -> Low Buffers -> Safe) */}
+        {/* Serene Editorial Metric Row (visually calmer than IPO's 4-cell terminal grid) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-4 border-t border-[var(--color-divider)]">
+          <div className="space-y-1">
+            <span className="text-[11px] text-[var(--color-text-dim)] block">
+              Normalized Monthly Commitment
+            </span>
+            <MoneyDisplay amount={totalMonthlyCommitment} size="2xl" className="font-medium" />
+            <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums block">
+              {activeSIPs.length} active · {stoppedSIPs.length} paused (scheduled only)
+            </span>
+          </div>
+
+          <div className="space-y-1 sm:border-l sm:border-[var(--color-divider)] sm:pl-5">
+            <span className="text-[11px] text-[var(--color-text-dim)] block">
+              Next Scheduled Debit
+            </span>
+            {nextUpcomingEval ? (
+              <>
+                <div className="text-lg font-display font-medium text-[var(--color-text-primary)] leading-snug truncate">
+                  {nextUpcomingEval.nextDeductionFormatted || nextUpcomingEval.nextDeductionDate}
+                </div>
+                <span className="text-[11px] text-[var(--color-text-muted)] truncate block tabular-nums">
+                  {formatRupee(nextUpcomingEval.amount ?? 0)} · {nextUpcomingEval.fundName}
+                </span>
+              </>
+            ) : (
+              <>
+                <div className="text-lg font-display font-medium text-[var(--color-text-muted)]">
+                  No active debit
+                </div>
+                <span className="text-[11px] text-[var(--color-text-dim)] block">
+                  Add or resume a SIP plan
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="space-y-1 sm:border-l sm:border-[var(--color-divider)] sm:pl-5">
+            <span className="text-[11px] text-[var(--color-text-dim)] block">
+              Due in Next 7 Days
+            </span>
+            <MoneyDisplay
+              amount={safetyReport?.requiredInNext7Days ?? safetyReport?.totalDueNext7Days ?? 0}
+              size="xl"
+              colorOverride={atRiskCount > 0 ? 'gold' : undefined}
+              className="font-medium"
+            />
+            <span className="text-[11px] text-[var(--color-text-muted)] block tabular-nums">
+              {atRiskCount > 0
+                ? `${atRiskCount} active plan${atRiskCount === 1 ? '' : 's'} need review`
+                : 'No liquidity shortfall flagged'}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. Funding Readiness Queue */}
       <UpcomingPaymentRisksSection
         evaluations={safetyReport?.sipEvaluations || safetyReport?.evaluations || []}
         sips={sips}
@@ -270,38 +282,25 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
         onViewDetailsSIP={onViewDetailsSIP}
       />
 
-      {/* 2B. TOGGLEABLE SIP ANALYTICS BREAKDOWN (Doughnut chart by frequency) */}
+      {/* 3. Toggleable Cadence Analytics Breakdown */}
       {showAnalytics && (
         <SIPAnalyticsBreakdown
           sips={sips}
           isExpanded={showAnalytics}
-          onToggleExpand={() => setShowAnalytics(!showAnalytics)}
+          onToggleExpand={() => setShowAnalytics((prev) => !prev)}
         />
       )}
 
-      {/* 3. CLEAN ACTIVE / PAUSED / ALL FILTER & SEARCH CONTROLS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800">
-        {/* Segment Tabs: Active SIPs | Paused SIPs | All SIPs */}
-        <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800/80 shrink-0 overflow-x-auto">
+      {/* 4. Filter, Search & Persisted Display Mode Controls */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 shrink-0">
           {[
-            {
-              key: 'active' as const,
-              label: 'Active SIPs',
-              count: activeSIPs.length,
-              activeStyle: 'bg-emerald-600/90 text-white shadow-sm',
-            },
-            {
-              key: 'stopped' as const,
-              label: 'Paused SIPs',
-              count: stoppedSIPs.length,
-              activeStyle: 'bg-slate-800 text-amber-300 shadow-sm',
-            },
-            {
-              key: 'all' as const,
-              label: 'All SIPs',
-              count: sips.length,
-              activeStyle: 'bg-cyan-600 text-white shadow-sm',
-            },
+            { key: 'all' as const, label: 'All', count: sips.length },
+            { key: 'active' as const, label: 'Active', count: activeSIPs.length },
+            { key: 'stopped' as const, label: 'Paused', count: stoppedSIPs.length },
+            ...(atRiskCount > 0
+              ? [{ key: 'at_risk' as const, label: 'Needs Review', count: atRiskCount }]
+              : []),
           ].map((f) => (
             <button
               key={f.key}
@@ -309,92 +308,92 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
               id={`filter-sip-${f.key}`}
               onClick={() => setStatusFilter(f.key)}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer font-heading min-h-[34px]',
+                'min-h-[40px] px-3.5 rounded-xl border text-xs font-medium whitespace-nowrap inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0',
                 statusFilter === f.key
-                  ? f.activeStyle
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] font-semibold'
+                  : 'bg-[var(--color-bg-card)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               )}
             >
               <span>{f.label}</span>
-              <span
-                className={cn(
-                  'px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold',
-                  statusFilter === f.key ? 'bg-black/25 text-white' : 'bg-slate-800 text-slate-400'
-                )}
-              >
-                {f.count}
-              </span>
+              <span className="tabular-nums text-[11px] opacity-80">{f.count}</span>
             </button>
           ))}
         </div>
 
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search SIP name, bank, or platform..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-cyan-500 min-h-[36px]"
-          />
-        </div>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-lg">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[var(--color-text-dim)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search scheme, bank, platform, folio…"
+              className="w-full pl-9 pr-9 min-h-[42px] rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-border-focus)]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear SIP search"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
-        {/* Sub-view Switcher (Cards / Timeline / Bank Safety) */}
-        <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveSubView('cards')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[30px]',
-              activeSubView === 'cards' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-            )}
+          <div
+            role="group"
+            aria-label="SIP view mode"
+            className="inline-flex items-center p-1 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] shrink-0 self-start sm:self-auto"
           >
-            Cards
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubView('timeline')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[30px]',
-              activeSubView === 'timeline' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-            )}
-          >
-            Calendar
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubView('bank_safety')}
-            className={cn(
-              'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer min-h-[30px]',
-              activeSubView === 'bank_safety' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-            )}
-          >
-            Bank Checker
-          </button>
+            {subViews.map((m) => {
+              const Icon = m.icon;
+              const active = activeSubView === m.id;
+              return (
+                <button
+                  key={m.id}
+                  id={`btn-sip-mode-${m.id}`}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSubViewChange(m.id)}
+                  className={cn(
+                    'min-h-[34px] px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
+                    active
+                      ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] font-semibold'
+                      : 'text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)]'
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* 4. SUBVIEWS */}
-      {/* 4A. CARDS VIEW */}
-      {activeSubView === 'cards' && (
-        <div className="space-y-4">
+      {/* 5. Subviews */}
+      {activeSubView === 'planner' && (
+        <div>
           {filteredSIPs.length === 0 ? (
-            <div className="p-10 rounded-3xl bg-slate-900/40 border border-slate-800 text-center space-y-3">
-              <Calendar className="w-10 h-10 text-slate-600 mx-auto" />
-              <div className="text-base font-bold text-slate-300 font-heading">No SIP mandates found</div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+            <div className="af-card rounded-2xl p-10 text-center space-y-3">
+              <Calendar className="w-7 h-7 text-[var(--color-text-dim)] mx-auto" />
+              <h3 className="text-base font-display font-medium text-[var(--color-text-primary)]">
+                No SIP plans found
+              </h3>
+              <p className="text-xs text-[var(--color-text-muted)] max-w-md mx-auto">
                 {searchQuery || statusFilter !== 'all'
-                  ? 'No SIP matches your current search or filter criteria. Try switching tabs or resetting search.'
-                  : 'Start tracking your monthly mutual fund & stock SIPs with automated balance safety checks.'}
+                  ? 'No recurring SIP matches your current filter or search query.'
+                  : 'Create a local SIP schedule to track monthly commitments and check bank readiness.'}
               </p>
               <button
                 type="button"
                 onClick={onAddSIP}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-md cursor-pointer font-heading min-h-[38px]"
+                className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[var(--color-accent-primary)] hover:bg-[var(--color-accent-primary-hover)] text-[var(--color-accent-contrast)] text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Create Your First SIP</span>
+                <span>Create First SIP Plan</span>
               </button>
             </div>
           ) : (
@@ -418,8 +417,7 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
         </div>
       )}
 
-      {/* 4B. TIMELINE / CALENDAR VIEW */}
-      {activeSubView === 'timeline' && (
+      {activeSubView === 'schedule' && (
         <UpcomingSIPTimeline
           evaluations={safetyReport?.sipEvaluations || safetyReport?.evaluations || []}
           onEditSIP={(sipId) => {
@@ -430,87 +428,117 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
             const found = sips.find((s) => s.id === sipId);
             if (found) onToggleSIPStatus(found);
           }}
+          onAddSIP={onAddSIP}
           onTransferFunds={onTransferFunds}
         />
       )}
 
-      {/* 4C. BANK-BY-BANK SAFETY CHECKER */}
       {activeSubView === 'bank_safety' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 font-heading">
-              Bank-Wise SIP Commitments & Balance Verification
-            </span>
-            <span className="text-xs text-slate-500">
-              Evaluated against real-time account balances
+        <section className="space-y-3" aria-label="Bank-wise SIP liquidity check">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--color-divider)]">
+            <h3 className="text-base font-display font-medium text-[var(--color-text-primary)]">
+              Bank-by-Bank Liquidity Ledger
+            </h3>
+            <span className="text-[11px] text-[var(--color-text-dim)]">
+              Evaluated against local account balances
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {safetyReport?.bankEvaluations && safetyReport.bankEvaluations.length > 0 ? (
-              safetyReport.bankEvaluations.map((be) => {
+          {safetyReport?.bankEvaluations && safetyReport.bankEvaluations.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {safetyReport.bankEvaluations.map((be) => {
                 const isShort = be.isInsufficient;
-                const bankName = be.bankDisplayName || be.bankName || be.accountDisplayName || 'Bank Account';
+                const bankName =
+                  be.bankDisplayName || be.bankName || be.accountDisplayName || 'Bank Account';
                 const totalDue = be.totalCommittedNext30Days ?? be.totalRequiredAmount ?? 0;
-                const sipsList = be.sipsDue || be.sips?.map((s) => ({ sipId: s.id, fundName: s.fundName, amount: s.amount })) || [];
+                const sipsList =
+                  be.sipsDue ||
+                  be.sips?.map((s) => ({ sipId: s.id, fundName: s.fundName, amount: s.amount })) ||
+                  [];
 
                 return (
                   <div
                     key={be.bankAccountId}
                     className={cn(
-                      'rounded-2xl p-4 border space-y-3 transition-all',
+                      'af-card rounded-2xl p-4 space-y-3.5 border',
                       isShort
-                        ? 'bg-rose-950/40 border-rose-600/50 shadow-lg shadow-rose-950/20'
-                        : 'bg-slate-900/70 border-slate-800'
+                        ? 'border-[var(--color-negative-border)]'
+                        : 'border-[var(--color-border-subtle)]'
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div
-                          className={cn(
-                            'p-2 rounded-xl border shrink-0',
-                            isShort ? 'bg-rose-500/20 text-rose-400 border-rose-500/30' : 'bg-slate-800 text-blue-400 border-slate-700'
-                          )}
-                        >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-text-secondary)] shrink-0">
                           <Landmark className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-white truncate">{bankName}</h4>
-                          <span className="text-[10px] text-slate-400 font-mono">{be.accountNumberMasked}</span>
+                          <h4 className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                            {bankName}
+                          </h4>
+                          <span className="text-[10px] text-[var(--color-text-dim)] tabular-nums">
+                            {be.accountNumberMasked || 'Account linked'}
+                          </span>
                         </div>
                       </div>
-
-                      <Badge variant={isShort ? 'danger' : 'success'} size="sm">
-                        {isShort ? 'Deficit' : 'Safe'}
-                      </Badge>
+                      <span
+                        className={cn(
+                          'px-2 py-0.5 rounded-md border text-[10px] font-semibold uppercase tracking-wide shrink-0',
+                          isShort
+                            ? 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
+                            : 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
+                        )}
+                      >
+                        {isShort ? 'Deficit' : 'Funded'}
+                      </span>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-950/80 text-xs font-mono">
+                    <div className="grid grid-cols-3 gap-2 py-2.5 border-t border-b border-[var(--color-divider)] text-xs tabular-nums">
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Balance</span>
-                        <span className="text-slate-200 font-bold">{formatRupee(be.availableBalance)}</span>
+                        <span className="text-[10px] text-[var(--color-text-dim)] block">
+                          Balance
+                        </span>
+                        <span className="font-semibold text-[var(--color-text-primary)]">
+                          {formatRupee(be.availableBalance)}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block">Due (30d)</span>
-                        <span className="text-cyan-300 font-bold">{formatRupee(totalDue)}</span>
+                        <span className="text-[10px] text-[var(--color-text-dim)] block">
+                          Due (30d)
+                        </span>
+                        <span className="font-semibold text-[var(--color-text-secondary)]">
+                          {formatRupee(totalDue)}
+                        </span>
                       </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block">{isShort ? 'Shortfall' : 'Surplus'}</span>
-                        <span className={cn('font-bold', isShort ? 'text-rose-400' : 'text-emerald-400')}>
-                          {isShort ? `-${formatRupee(be.shortfall)}` : `+${formatRupee(be.availableBalance - totalDue)}`}
+                      <div className="text-right">
+                        <span className="text-[10px] text-[var(--color-text-dim)] block">
+                          {isShort ? 'Shortfall' : 'Surplus'}
+                        </span>
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            isShort
+                              ? 'text-[var(--color-negative)]'
+                              : 'text-[var(--color-positive)]'
+                          )}
+                        >
+                          {isShort
+                            ? `−${formatRupee(be.shortfall)}`
+                            : `+${formatRupee(be.availableBalance - totalDue)}`}
                         </span>
                       </div>
                     </div>
 
-                    {/* Linked SIPs list */}
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">
-                        Linked SIPs ({sipsList.length}):
+                    <div className="space-y-1">
+                      <span className="text-[10px] uppercase tracking-wider text-[var(--color-text-dim)] block">
+                        Linked Plans ({sipsList.length})
                       </span>
                       {sipsList.map((s) => (
-                        <div key={s.sipId} className="flex items-center justify-between text-[11px] text-slate-300">
-                          <span className="truncate max-w-[170px]">{s.fundName}</span>
-                          <span className="font-mono text-slate-400">{formatRupee(s.amount)}</span>
+                        <div
+                          key={s.sipId}
+                          className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-text-secondary)]"
+                        >
+                          <span className="truncate">{s.fundName}</span>
+                          <span className="tabular-nums shrink-0">{formatRupee(s.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -519,21 +547,21 @@ export const SIPSafetyDashboard: React.FC<SIPSafetyDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onTransferFunds(be.bankAccountId)}
-                        className="w-full py-1.5 px-3 rounded-xl bg-rose-900/80 hover:bg-rose-800 text-white text-xs font-bold transition-all cursor-pointer"
+                        className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] text-xs font-semibold cursor-pointer"
                       >
                         Transfer Funds to {bankName}
                       </button>
                     )}
                   </div>
                 );
-              })
-            ) : (
-              <div className="col-span-full p-8 rounded-2xl bg-slate-900/40 border border-slate-800 text-center text-xs text-slate-400">
-                No bank accounts linked to active SIPs yet.
-              </div>
-            )}
-          </div>
-        </div>
+              })}
+            </div>
+          ) : (
+            <div className="af-card rounded-2xl p-8 text-center text-xs text-[var(--color-text-muted)]">
+              No bank accounts are linked to active SIP plans yet.
+            </div>
+          )}
+        </section>
       )}
     </div>
   );

@@ -28,6 +28,8 @@ import { PriceRefreshSummaryModal } from '../../components/financial/PriceRefres
 import { InvestmentPortfolioHero } from '../../components/financial/InvestmentPortfolioHero';
 import { InvestmentHoldingCard } from '../../components/financial/InvestmentHoldingCard';
 import { IPOHoldingCard } from '../../components/financial/IPOHoldingCard';
+import { IPOIntelligenceHero } from '../../components/financial/IPOIntelligenceHero';
+import { IPOActivityLedger } from '../../components/financial/IPOActivityLedger';
 import { GrowwBalanceCard } from '../../components/financial/GrowwBalanceCard';
 import { InvestmentAllocationCard } from '../../components/financial/InvestmentAllocationCard';
 import { InvestmentTrendChart } from '../../components/financial/InvestmentTrendChart';
@@ -68,6 +70,11 @@ import {
   loadInvestmentsDisplayMode,
   saveInvestmentsDisplayMode,
 } from '../../utils/investmentsDisplayPrefs';
+import {
+  IPODisplayMode,
+  loadIPODisplayMode,
+  saveIPODisplayMode,
+} from '../../utils/ipoSipDisplayPrefs';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { cn } from '../../utils/cn';
 
@@ -191,10 +198,18 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ initialTab }) 
   const [displayMode, setDisplayMode] = useState<InvestmentDisplayMode>(() =>
     loadInvestmentsDisplayMode()
   );
+  const [ipoDisplayMode, setIpoDisplayMode] = useState<IPODisplayMode>(() =>
+    loadIPODisplayMode()
+  );
 
   const handleDisplayModeChange = (mode: InvestmentDisplayMode) => {
     setDisplayMode(mode);
     saveInvestmentsDisplayMode(mode);
+  };
+
+  const handleIpoDisplayModeChange = (mode: IPODisplayMode) => {
+    setIpoDisplayMode(mode);
+    saveIPODisplayMode(mode);
   };
 
   useEffect(() => {
@@ -1132,48 +1147,50 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ initialTab }) 
             </section>
           )}
 
-          {/* IPO Bids Section (card interior untouched — UI 07+ scope) */}
+          {/* IPO Intelligence Center Section */}
           {(holdingCategory === 'all' ||
             holdingCategory === 'ipo' ||
             holdingCategory === 'archived') && (
-            <section className="space-y-3 pt-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-[var(--color-divider)]">
-                <div className="flex items-baseline gap-2.5">
-                  <h2 className="text-lg font-display font-medium text-[var(--color-text-primary)] tracking-tight">
-                    {holdingCategory === 'archived'
-                      ? 'Archived IPOs'
-                      : 'Active IPO Tracker'}
-                  </h2>
-                  <span className="text-xs text-[var(--color-text-dim)] tabular-nums">
-                    {displayedIpos.length}{' '}
-                    {displayedIpos.length === 1 ? 'application' : 'applications'}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setIsAddIpoOpen(true)}
-                  className="text-xs font-semibold text-[var(--color-accent-primary-hover)] hover:underline cursor-pointer"
-                >
-                  + Track New IPO
-                </button>
-              </div>
+            <section className="space-y-4 pt-2">
+              <IPOIntelligenceHero
+                ipos={displayedIpos}
+                displayMode={ipoDisplayMode}
+                onDisplayModeChange={handleIpoDisplayModeChange}
+                onAddIPO={() => setIsAddIpoOpen(true)}
+                isArchivedView={holdingCategory === 'archived'}
+              />
 
               {displayedIpos.length === 0 ? (
-                <div className="af-card rounded-2xl p-6 text-center space-y-1.5">
-                  <Building2 className="w-6 h-6 text-[var(--color-text-dim)] mx-auto" />
-                  <p className="text-xs text-[var(--color-text-muted)]">
+                <div className="af-card rounded-2xl p-8 text-center space-y-2.5">
+                  <Building2 className="w-7 h-7 text-[var(--color-text-dim)] mx-auto" />
+                  <h3 className="text-base font-display font-medium text-[var(--color-text-primary)]">
                     {holdingCategory === 'archived'
-                      ? 'No archived IPO applications.'
-                      : 'No active IPO applications.'}
+                      ? 'No archived IPO dossiers'
+                      : 'No active IPO applications'}
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)] max-w-md mx-auto">
+                    {holdingCategory === 'archived'
+                      ? 'Archived IPO records will appear here for reference.'
+                      : 'Log your first ASBA application to track blocked bank liens, allotments, and refunds.'}
                   </p>
+                  {holdingCategory !== 'archived' && (
+                    <button
+                      type="button"
+                      onClick={() => setIsAddIpoOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-[var(--color-accent-primary)] hover:bg-[var(--color-accent-primary-hover)] text-[var(--color-accent-contrast)] text-xs font-semibold cursor-pointer mt-1"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Track IPO Bid</span>
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ) : ipoDisplayMode === 'ledger' ? (
+                <div className="af-card rounded-2xl overflow-hidden">
                   {displayedIpos.map((ipo) => (
                     <IPOHoldingCard
                       key={ipo.id}
                       ipo={ipo}
+                      variant="ledger"
                       isArchived={holdingCategory === 'archived'}
                       onEdit={(item) => setEditingIpo(item)}
                       onConvertToHolding={handleConvertIPOToHolding}
@@ -1195,6 +1212,48 @@ export const InvestmentsPage: React.FC<InvestmentsPageProps> = ({ initialTab }) 
                     />
                   ))}
                 </div>
+              ) : (
+                <div
+                  className={cn(
+                    'grid gap-4',
+                    ipoDisplayMode === 'timeline'
+                      ? 'grid-cols-1'
+                      : 'grid-cols-1 md:grid-cols-2'
+                  )}
+                >
+                  {displayedIpos.map((ipo) => (
+                    <IPOHoldingCard
+                      key={ipo.id}
+                      ipo={ipo}
+                      variant={ipoDisplayMode}
+                      isArchived={holdingCategory === 'archived'}
+                      onEdit={(item) => setEditingIpo(item)}
+                      onConvertToHolding={handleConvertIPOToHolding}
+                      onArchive={async (id) => {
+                        await archiveIPOApplication(id);
+                        showToast('IPO application archived');
+                      }}
+                      onRestore={async (id) => {
+                        await restoreIPOApplication(id);
+                        showToast('IPO restored to active tracker');
+                      }}
+                      onDelete={(id) =>
+                        setPendingDelete({
+                          kind: 'ipo',
+                          id,
+                          label: ipo.companyName || ipo.name,
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+
+              {displayedIpos.length > 0 && (
+                <IPOActivityLedger
+                  ipos={displayedIpos}
+                  onEdit={holdingCategory === 'archived' ? undefined : (item) => setEditingIpo(item)}
+                />
               )}
             </section>
           )}

@@ -5,41 +5,59 @@ import '@fontsource-variable/manrope';
 import App from './App.tsx';
 import './index.css';
 
-// Register PWA Service Worker with non-intrusive, message-driven update flow
+// Register PWA Service Worker only in production; in dev clean up any stale SW/caches
+// so Vite pre-bundled dependencies never mix mismatched React chunk hashes.
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .then((reg) => {
-        const notifyUpdate = (worker: ServiceWorker | null) => {
-          if (!worker) return;
-          window.dispatchEvent(
-            new CustomEvent('afinity-sw-update-available', {
-              detail: { registration: reg, worker },
-            })
-          );
-        };
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((reg) => {
+          const notifyUpdate = (worker: ServiceWorker | null) => {
+            if (!worker) return;
+            window.dispatchEvent(
+              new CustomEvent('afinity-sw-update-available', {
+                detail: { registration: reg, worker },
+              })
+            );
+          };
 
-        // Already waiting on initial load
-        if (reg.waiting && navigator.serviceWorker.controller) {
-          notifyUpdate(reg.waiting);
-        }
+          // Already waiting on initial load
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            notifyUpdate(reg.waiting);
+          }
 
-        // Future updates found during session
-        reg.addEventListener('updatefound', () => {
-          const installingWorker = reg.installing;
-          if (!installingWorker) return;
-          installingWorker.addEventListener('statechange', () => {
-            if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              notifyUpdate(installingWorker);
-            }
+          // Future updates found during session
+          reg.addEventListener('updatefound', () => {
+            const installingWorker = reg.installing;
+            if (!installingWorker) return;
+            installingWorker.addEventListener('statechange', () => {
+              if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                notifyUpdate(installingWorker);
+              }
+            });
           });
+        })
+        .catch((err) => {
+          console.warn('[SW] Registration note:', err);
         });
-      })
-      .catch((err) => {
-        console.warn('[SW] Registration note:', err);
-      });
-  });
+    });
+  } else {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+    if ('caches' in window) {
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys.filter((k) => k.startsWith('afinity-vault-')).map((k) => caches.delete(k))
+          )
+        )
+        .catch(() => {});
+    }
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

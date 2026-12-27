@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
-const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -34,10 +34,15 @@ function isCacheableResponse(request, response) {
     return false;
   }
 
-  // Never cache backup, export, or API endpoints
+  // Never cache backup, export, API, or Vite dev-server module endpoints
   const urlPath = new URL(request.url).pathname.toLowerCase();
   if (
     urlPath.startsWith('/api/') ||
+    urlPath.startsWith('/node_modules/') ||
+    urlPath.startsWith('/@vite/') ||
+    urlPath.startsWith('/@fs/') ||
+    urlPath.startsWith('/@react-refresh') ||
+    urlPath.startsWith('/src/') ||
     urlPath.includes('backup') ||
     urlPath.includes('export')
   ) {
@@ -92,7 +97,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   const requestUrl = new URL(request.url);
-  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/api/')) {
+  if (
+    requestUrl.origin !== self.location.origin ||
+    requestUrl.pathname.startsWith('/api/') ||
+    requestUrl.pathname.startsWith('/node_modules/') ||
+    requestUrl.pathname.startsWith('/@vite/') ||
+    requestUrl.pathname.startsWith('/@fs/') ||
+    requestUrl.pathname.startsWith('/@react-refresh') ||
+    requestUrl.pathname.startsWith('/src/')
+  ) {
     return;
   }
 
