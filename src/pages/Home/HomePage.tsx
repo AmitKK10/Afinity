@@ -74,6 +74,7 @@ import {
   calculateTotalInvestmentValue,
   getHoldingCategoryCounts,
 } from '../../services/calculations';
+import { getUtilizationSemanticTone } from '../../utils/creditCardsDisplayPrefs';
 import { auditFinancialDataIntegrity } from '../../services/reconciliationService';
 import {
   getResolvedDashboardLayout,
@@ -1108,9 +1109,24 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                       <span className="af-editorial-eyebrow text-[var(--color-text-muted)]">
                         Credit Outstanding
                       </span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold border ${utilInfo.badgeClass}`}>
-                        {creditPosition.totalUtilization}% Utilized
-                      </span>
+                      {(() => {
+                        const homeUtilTone = getUtilizationSemanticTone(creditPosition.totalUtilization, {
+                          creditLimit: creditPosition.totalCreditLimit,
+                          outstanding: creditPosition.totalCreditLiability,
+                        });
+                        return (
+                          <span
+                            className="text-[10px] px-2 py-0.5 rounded-md font-semibold border tabular-nums"
+                            style={{
+                              backgroundColor: homeUtilTone.bg,
+                              borderColor: homeUtilTone.border,
+                              color: homeUtilTone.text,
+                            }}
+                          >
+                            {creditPosition.totalUtilization}% Utilized
+                          </span>
+                        );
+                      })()}
                       <span
                         className="text-[10px] px-2 py-0.5 rounded-md font-semibold border"
                         style={{

@@ -1133,12 +1133,12 @@ html.light .border-slate-600\/80:not([data-ui-v2]) {
   border-color: var(--color-border-card) !important;
 }
 
-html.light h1:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]),
-html.light h2:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]),
-html.light h3:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]),
-html.light h4:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]),
-html.light h5:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]),
-html.light h6:not([id^="credit-card"]):not([class*="text-white"]):not([data-ui-v2]) {
+html.light h1:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]),
+html.light h2:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]),
+html.light h3:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]),
+html.light h4:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]),
+html.light h5:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]),
+html.light h6:not([id^="credit-card"]):not([id^="credit-card"] *):not([class*="text-white"]):not([data-ui-v2]) {
   color: var(--color-text-primary) !important;
 }
 

@@ -1,10 +1,10 @@
 /**
- * UpdateOutstandingModal.tsx — Quick Outstanding Balance Updater (Step 6B)
- * Logs balance changes, reasons, notes, and audits.
+ * UpdateOutstandingModal.tsx — Premium V3 Quick Outstanding Balance Updater
+ * Logs balance adjustments with live delta preview and full Privacy Mode masking on read-only values.
  */
 
 import React, { useState, useEffect } from 'react';
-import { TrendingDown, TrendingUp, Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
+import { TrendingDown, TrendingUp, ArrowRight, AlertCircle } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { FinancialAmountInput } from '../ui/FinancialAmountInput';
 import { SelectField } from '../ui/SelectionSheet';
@@ -53,6 +53,7 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!isValidNumber && rawParsed !== '') {
       setErrorMessage('Please enter a valid numeric outstanding amount');
       return;
@@ -65,7 +66,7 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
       const combinedReason = notes.trim() ? `${reason} - ${notes.trim()}` : reason;
       await updateCreditCardOutstanding(card.id, parsedNew, combinedReason);
 
-      onSuccess?.(`✓ Updated outstanding for ${card.displayName || card.cardName}: ₹${parsedNew}`);
+      onSuccess?.(`Updated outstanding for ${card.displayName || card.cardName} to ${formatRupee(parsedNew, { exact: true })}`);
       onClose();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to update balance');
@@ -74,43 +75,48 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
     }
   };
 
+  const inputClass =
+    'w-full p-2.5 rounded-xl bg-[var(--color-bg-input,var(--color-bg-subtle))] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-accent-primary)]';
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title="Update Outstanding Dues"
-      subtitle={`${card.issuer || card.bankName} • ${card.cardName || card.displayName} (•••• ${card.lastFourDigits || '••••'})`}
+      subtitle={`${card.issuer || card.bankName} · ${card.cardName || card.displayName} (•••• ${card.lastFourDigits ? String(card.lastFourDigits).slice(-4) : '••••'})`}
+      id="update-outstanding-modal"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {errorMessage && (
-          <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 font-medium">
-            {errorMessage}
+          <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Current Balance Display */}
-        <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] text-slate-400 block font-medium">Current Balance on Record</span>
-            <span className="text-base font-extrabold text-slate-100 tabular-nums">
+            <span className="text-[11px] text-[var(--color-text-muted)] block font-medium">Current Balance on Record</span>
+            <span className="text-base font-bold text-[var(--color-text-primary)] tabular-nums font-heading">
               {currentOutstanding < 0
-                ? `₹${Math.abs(currentOutstanding)} Credit Balance`
+                ? `${formatRupee(Math.abs(currentOutstanding))} Credit Balance`
                 : formatRupee(currentOutstanding)}
             </span>
           </div>
           <div className="text-right">
-            <span className="text-[11px] text-slate-400 block font-medium">Credit Limit</span>
-            <span className="text-sm font-bold text-slate-300 tabular-nums">
-              {formatRupee(card.creditLimit)}
+            <span className="text-[11px] text-[var(--color-text-muted)] block font-medium">Credit Limit</span>
+            <span className="text-sm font-semibold text-[var(--color-text-secondary)] tabular-nums font-heading">
+              {Number(card.creditLimit || 0) > 0 ? formatRupee(card.creditLimit) : 'Not set'}
             </span>
           </div>
         </div>
 
-        {/* New Outstanding Input Field */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between">
-            <label className="text-slate-300 font-semibold">New Outstanding Balance (₹) *</label>
-            <span className="text-[10px] text-cyan-400">Can be negative (refund/overpaid)</span>
+        {/* New Outstanding Input (Editable field remains numeric) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-[var(--color-text-secondary)] font-semibold">New Outstanding Balance (₹) *</label>
+            <span className="text-[10px] text-[var(--color-accent-primary)]">Negative = refund credit</span>
           </div>
           <FinancialAmountInput
             id="input-new-outstanding"
@@ -120,46 +126,59 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
             currencySymbol={null}
             autoFocus
             placeholder="0"
-            inputClassName="p-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono text-base font-bold focus:outline-none focus:border-rose-500"
+            inputClassName="p-3 rounded-xl bg-[var(--color-bg-input,var(--color-bg-subtle))] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono text-base font-bold focus:outline-none focus:border-[var(--color-accent-primary)]"
           />
         </div>
 
         {/* Live Computed Difference */}
         {isValidNumber && (
           <div
-            className={`p-3 rounded-xl border flex items-center justify-between ${
+            className="p-3 rounded-xl border flex items-center justify-between gap-2"
+            style={
               diff < 0
-                ? 'bg-emerald-950/40 border-emerald-800/50 text-emerald-300'
+                ? {
+                    backgroundColor: 'var(--color-positive-soft)',
+                    borderColor: 'var(--color-positive-border)',
+                    color: 'var(--color-positive)',
+                  }
                 : diff > 0
-                ? 'bg-rose-950/40 border-rose-800/50 text-rose-300'
-                : 'bg-slate-900/60 border-slate-800 text-slate-400'
-            }`}
+                ? {
+                    backgroundColor: 'var(--color-negative-soft)',
+                    borderColor: 'var(--color-negative-border)',
+                    color: 'var(--color-negative)',
+                  }
+                : {
+                    backgroundColor: 'var(--color-bg-subtle)',
+                    borderColor: 'var(--color-border-subtle)',
+                    color: 'var(--color-text-muted)',
+                  }
+            }
           >
             <div className="flex items-center gap-2">
               {diff < 0 ? (
-                <TrendingDown className="w-4 h-4 text-emerald-400" />
+                <TrendingDown className="w-4 h-4 shrink-0" />
               ) : diff > 0 ? (
-                <TrendingUp className="w-4 h-4 text-rose-400" />
+                <TrendingUp className="w-4 h-4 shrink-0" />
               ) : (
-                <span className="w-2 h-2 rounded-full bg-slate-500" />
+                <span className="w-2 h-2 rounded-full bg-[var(--color-text-dim)]" />
               )}
-              <span className="font-semibold">
+              <span className="font-semibold tabular-nums">
                 {diff < 0
-                  ? `Payment / Reduction: -₹${Math.abs(diff)}`
+                  ? `Reduction: -${formatRupee(Math.abs(diff))}`
                   : diff > 0
-                  ? `Additional Spend: +₹${diff}`
+                  ? `Increase: +${formatRupee(diff)}`
                   : 'No Change in Balance'}
               </span>
             </div>
             {parsedNew < 0 && (
-              <span className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+              <span className="text-[10px] font-semibold uppercase tracking-wide">
                 Refund Credit
               </span>
             )}
           </div>
         )}
 
-        {/* Update Reason */}
+        {/* Reason */}
         <div>
           <SelectField
             label="Reason for Update *"
@@ -179,25 +198,34 @@ export const UpdateOutstandingModal: React.FC<UpdateOutstandingModalProps> = ({
 
         {/* Notes */}
         <div>
-          <label className="text-slate-300 font-semibold block mb-1">Notes (Optional)</label>
+          <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Notes (Optional)</label>
           <input
             type="text"
-            placeholder="e.g. Paid in full via CRED / HDFC Netbanking"
+            placeholder="e.g. Synced with monthly statement"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500"
+            className={inputClass}
           />
         </div>
 
-        {/* Submit */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:opacity-95 text-white font-bold text-xs shadow-xl shadow-rose-950/40 flex items-center justify-center gap-2 cursor-pointer font-heading mt-2"
-        >
-          <span>{isSubmitting ? 'Saving...' : 'Update Outstanding Dues'}</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+        {/* Actions */}
+        <div className="flex items-center gap-2.5 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="af-btn-secondary w-1/3 min-h-[44px] rounded-xl font-semibold text-xs cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="af-btn-primary w-2/3 min-h-[44px] rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer font-heading disabled:opacity-50"
+          >
+            <span>{isSubmitting ? 'Saving...' : 'Update Dues'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
       </form>
     </Modal>
   );

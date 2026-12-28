@@ -16,6 +16,8 @@ interface CreditCardVisualProps {
   className?: string;
   onClick?: () => void;
   showDetails?: boolean;
+  showPrivacyNote?: boolean;
+  minimal?: boolean;
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -25,6 +27,8 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
   className,
   onClick,
   showDetails = true,
+  showPrivacyNote = false,
+  minimal = false,
   size = 'md',
 }) => {
   const preset = customPreset || (card.cardVariant && CARD_VISUAL_PRESETS[card.cardVariant]) || matchCardVisualPreset(card);
@@ -599,13 +603,59 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
     ? `linear-gradient(135deg, ${card.customGradientFrom} 0%, #0d1527 60%, ${card.customGradientTo} 100%)`
     : `linear-gradient(${preset.gradient.angle || '135deg'}, ${preset.gradient.from} 0%, ${preset.gradient.via || '#0d1527'} 55%, ${preset.gradient.to} 100%)`;
 
-  return (
+  const showSubtitle =
+    Boolean(preset.variantName) &&
+    preset.variantName.trim().toLowerCase() !== cardName.trim().toLowerCase();
+
+  if (minimal) {
+    return (
+      <div
+        id={card.id ? `credit-card-visual-${card.id}` : 'credit-card-visual-preview'}
+        onClick={onClick}
+        className={cn(
+          'group relative w-full aspect-[1.586/1] rounded-xl p-2 overflow-hidden border border-white/20 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)] transition-transform duration-200 motion-reduce:transition-none select-none flex flex-col justify-between',
+          onClick && 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]',
+          className
+        )}
+        style={{
+          background: backgroundGradient,
+          color: preset.textColor || '#ffffff',
+        }}
+        aria-hidden="true"
+      >
+        <div
+          className="pointer-events-none absolute inset-[1px] rounded-[11px] border border-white/10"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-25"
+          style={{
+            background:
+              'linear-gradient(118deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.03) 36%, transparent 55%, rgba(255,255,255,0.10) 100%)',
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between gap-1">
+          <div className="w-5 h-3.5 rounded-[3px] border border-amber-600/60 bg-gradient-to-tr from-amber-500 via-yellow-200 to-amber-600 shadow-xs shrink-0" />
+          <span className="text-[7px] font-black uppercase tracking-wider text-white/85 truncate">
+            {(issuerName || '').split(' ')[0]}
+          </span>
+        </div>
+        <div className="relative z-10 flex items-end justify-between gap-1">
+          <span className="font-mono text-[8.5px] font-bold tracking-wider text-white/95 drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)] tabular-nums">
+            ••{lastFour}
+          </span>
+          <span className="w-2 h-2 rounded-full bg-white/30 border border-white/40 shrink-0" />
+        </div>
+      </div>
+    );
+  }
+
+  const cardFace = (
     <div
       id={card.id ? `credit-card-visual-${card.id}` : 'credit-card-visual-preview'}
       onClick={onClick}
       className={cn(
-        'group relative w-full aspect-[1.586/1] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 overflow-hidden border border-white/15 shadow-2xl transition-all duration-300 select-none flex flex-col justify-between',
-        onClick && 'cursor-pointer hover:scale-[1.015] hover:shadow-cyan-950/40 active:scale-[0.99]',
+        'group relative w-full aspect-[1.586/1] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 overflow-hidden border border-white/20 shadow-[0_14px_30px_-12px_rgba(0,0,0,0.45)] transition-transform duration-300 motion-reduce:transition-none select-none flex flex-col justify-between',
+        onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_22px_40px_-16px_rgba(0,0,0,0.55)] active:scale-[0.99]',
         className
       )}
       style={{
@@ -613,6 +663,20 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         color: preset.textColor || '#ffffff',
       }}
     >
+      {/* Inner metallic/ceramic hairline bevel */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-[1px] rounded-[15px] sm:rounded-[23px] border border-white/10"
+      />
+      {/* Subtle diagonal architectural specular sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-20 group-hover:opacity-35 transition-opacity duration-500 motion-reduce:transition-none"
+        style={{
+          background:
+            'linear-gradient(118deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.03) 34%, transparent 52%, rgba(255,255,255,0.08) 100%)',
+        }}
+      />
       {/* Background patterns and luster highlights */}
       {renderBackgroundPattern()}
       <div className="absolute -top-12 -right-12 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none" />
@@ -630,15 +694,21 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
 
       {/* Card Variant Name */}
       <div className="relative z-10 my-0.5">
-        <h4 className="text-xs sm:text-sm font-extrabold tracking-tight truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] font-heading">
+        <h4
+          data-ui-v2="true"
+          className="text-xs sm:text-sm font-extrabold tracking-tight truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] font-heading"
+          style={{ color: preset.textColor || '#ffffff' }}
+        >
           {cardName}
         </h4>
-        <span
-          className="text-[9px] sm:text-[10px] block -mt-0.5 truncate font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.7)]"
-          style={{ color: preset.subtextColor || 'rgba(255,255,255,0.85)' }}
-        >
-          {preset.variantName || 'Credit Card'}
-        </span>
+        {showSubtitle && (
+          <span
+            className="text-[9px] sm:text-[10px] block -mt-0.5 truncate font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.7)]"
+            style={{ color: preset.subtextColor || 'rgba(255,255,255,0.85)' }}
+          >
+            {preset.variantName}
+          </span>
+        )}
       </div>
 
       {/* Center Row: EMV Chip + Contactless Wave */}
@@ -680,6 +750,17 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
           {renderNetworkLogo()}
         </div>
       </div>
+    </div>
+  );
+
+  if (!showPrivacyNote) return cardFace;
+
+  return (
+    <div className="space-y-1.5">
+      {cardFace}
+      <p className="text-[10px] text-center text-[var(--color-text-dim)] tracking-wide">
+        Masked last 4 digits only · Full card number, CVV & PIN are never stored
+      </p>
     </div>
   );
 };

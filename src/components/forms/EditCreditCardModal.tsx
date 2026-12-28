@@ -1,9 +1,6 @@
 /**
- * EditCreditCardModal.tsx — Edit Existing Credit Card
- * Allows editing all card properties: issuer, card name, nickname, last 4 digits,
- * credit limit, current outstanding dues, minimum amount due, payment bank account,
- * auto-pay safety toggle, billing cycle/due date, and notes.
- * Preserves each card's unique ID and history when editing.
+ * EditCreditCardModal.tsx — Premium V3 Edit Credit Card Modal
+ * Preserves card ID, payment history, and billing cycle configuration with semantic V3 styling.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -22,6 +19,7 @@ import { BankBrandBadge } from '../brand/BankBrandBadge';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { CreditCardVisual } from '../financial/CreditCardVisual';
 import { CreditCard } from '../../types';
+import { formatRupee } from '../../utils/formatters';
 import {
   CARD_VISUAL_PRESETS,
   POPULAR_ISSUERS,
@@ -78,29 +76,29 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
 
   useEffect(() => {
     if (card) {
-      const issuer = card.issuer || card.bankName || 'SBI Card';
-      setSelectedIssuer(issuer);
+      setSelectedIssuer(card.issuer || card.bankName || 'SBI Card');
       setSelectedPresetId(card.cardVariant || 'custom_card');
       setCardName(card.cardName || card.displayName || card.name || '');
       setCardNickname(card.cardNickname || card.nickname || '');
       setLastFourDigits(card.lastFourDigits || '');
-      setCardNetwork((card.cardNetwork as any) || 'visa');
+      setCardNetwork((card.cardNetwork as 'visa' | 'mastercard' | 'rupay' | 'amex' | 'diners') || 'visa');
       setCardholderName(card.cardholderName || '');
       setExpiryDisplay(card.expiryDisplay || '08/29');
-      setCreditLimit(String(card.creditLimit || '100000'));
+      setCreditLimit(String(card.creditLimit ?? '100000'));
       setOutstandingBalance(String(card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0));
       setMinAmountDue(String(card.minAmountDue !== undefined ? card.minAmountDue : card.minimumDue || 0));
       setPaymentBankAccountId(card.paymentBankAccountId || '');
       setAutoPay(card.autoPay === true || card.isAutoPayEnabled === true);
-      setOwner((String(card.owner).toUpperCase() as any) || 'SELF');
-      setManagedBy((String(card.managedBy || 'ME').toUpperCase() as any) || 'ME');
+      setOwner((String(card.owner).toUpperCase() as 'SELF' | 'PARENT' | 'FAMILY' | 'OTHER') || 'SELF');
+      setManagedBy((String(card.managedBy || 'ME').toUpperCase() as 'ME' | 'PARENT' | 'OWNER' | 'OTHER') || 'ME');
       setIncludeInNetWorth(card.includeInNetWorth !== false);
       setStatementDay(String(card.statementDay || card.billingCycleDate || 15));
-      setDueDateType((card.dueDateType as any) || 'DAYS_AFTER_STATEMENT');
+      setDueDateType((card.dueDateType as 'DAYS_AFTER_STATEMENT' | 'FIXED_DAY') || 'DAYS_AFTER_STATEMENT');
       setDaysAfterStatement(String(card.daysAfterStatement || 20));
       setDueDay(String(card.dueDay || 5));
       setSharedLimitGroupId(card.creditLimitGroupId || card.sharedLimitGroupId || '');
       setNotes(card.notes || '');
+      setErrorMessage(null);
     }
   }, [card]);
 
@@ -111,21 +109,19 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
     const preset = CARD_VISUAL_PRESETS[presetId];
     if (preset) {
       setCardName(preset.cardName);
-      setCardNetwork(preset.defaultNetwork as any);
+      setCardNetwork(preset.defaultNetwork as 'visa' | 'mastercard' | 'rupay' | 'amex' | 'diners');
     }
   };
 
   const handleIssuerChange = (issuer: string) => {
     setSelectedIssuer(issuer);
     const presets = getPresetsForIssuer(issuer);
-    if (presets.length > 0) {
-      handlePresetSelect(presets[0].id);
-    }
+    if (presets.length > 0) handlePresetSelect(presets[0].id);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!card) return;
+    if (!card || isSubmitting) return;
 
     setErrorMessage(null);
     const limit = parseFloat(creditLimit);
@@ -134,7 +130,7 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
     const minDue = minAmountDue.trim() ? parseFloat(minAmountDue) : 0;
 
     if (isNaN(limit) || limit < 0) {
-      setErrorMessage('Please enter a valid positive credit limit');
+      setErrorMessage('Please enter a valid non-negative credit limit');
       return;
     }
 
@@ -153,23 +149,24 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
       const selectedGroup = creditLimitGroups.find((g) => g.id === sharedLimitGroupId);
       const linkedBank = activeBanks.find((b) => b.id === paymentBankAccountId);
       const isNegative = outstanding < 0;
+      const last4 = lastFourDigits.replace(/\D/g, '').slice(-4) || '0000';
 
       await updateCreditCard(card.id, {
-        name: `${selectedIssuer} ${cardName}`,
-        displayName: cardName,
+        name: `${selectedIssuer} ${cardName.trim()}`,
+        displayName: cardName.trim(),
         cardNickname: cardNickname.trim() || undefined,
         nickname: cardNickname.trim() || undefined,
         issuer: selectedIssuer,
         bankName: selectedIssuer,
-        cardName,
+        cardName: cardName.trim(),
         cardVariant: selectedPresetId,
-        lastFourDigits: lastFourDigits.slice(-4) || '0000',
-        maskedCardNumber: `•••• •••• •••• ${lastFourDigits.slice(-4) || '0000'}`,
+        lastFourDigits: last4,
+        maskedCardNumber: `•••• •••• •••• ${last4}`,
         cardNetwork,
         cardholderName: cardholderName.trim() || undefined,
         expiryDisplay: expiryDisplay.trim() || undefined,
         creditLimit: limit,
-        outstanding: outstanding,
+        outstanding,
         outstandingBalance: outstanding,
         minAmountDue: isNaN(minDue) ? 0 : minDue,
         minimumDue: isNaN(minDue) ? 0 : minDue,
@@ -195,7 +192,7 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
         notes: notes.trim() || undefined,
       });
 
-      onSuccess?.(`✓ Updated Credit Card: ${selectedIssuer} ${cardName}`);
+      onSuccess?.(`Updated Credit Card: ${selectedIssuer} ${cardName.trim()}`);
       onClose();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Failed to update card');
@@ -219,129 +216,129 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
   };
 
   const selectedBank = activeBanks.find((b) => b.id === paymentBankAccountId);
+  const parsedOut = parseFloat(outstandingBalance || '0') || 0;
+  const inputClass =
+    'w-full p-2.5 rounded-xl bg-[var(--color-bg-input,var(--color-bg-subtle))] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-accent-primary)]';
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       title="Edit Credit Card"
-      subtitle="Update card info, limits, due dates & auto-pay safety link"
+      subtitle="Update card details, limits, billing cycle & local auto-pay link"
+      id="edit-credit-card-modal"
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         {errorMessage && (
-          <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 font-medium flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Live Card Preview */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-heading block">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)] block">
               Card Preview
             </span>
             {cardNickname && (
-              <span className="text-[10px] text-cyan-400 font-medium px-2 py-0.5 rounded-full bg-cyan-950/60 border border-cyan-800/50">
-                🏷️ {cardNickname}
+              <span className="text-[10px] text-[var(--color-accent-primary)] font-semibold truncate">
+                {cardNickname}
               </span>
             )}
           </div>
           <div className="max-w-sm mx-auto">
-            <CreditCardVisual card={previewCard} size="md" />
+            <CreditCardVisual card={previewCard} size="md" showPrivacyNote />
           </div>
         </div>
 
         {/* Issuer and Preset */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <div>
-            <SelectField
-              label="Bank Issuer"
-              required
-              value={selectedIssuer}
-              onChange={(val) => handleIssuerChange(val)}
-              showSearch={true}
-              searchPlaceholder="Search issuer..."
-              options={POPULAR_ISSUERS.map((issuer) => ({
-                value: issuer,
-                label: issuer,
-                icon: <BankBrandBadge bankName={issuer} size="sm" showIconOnly={true} />,
-              }))}
-            />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <SelectField
+            label="Bank Issuer"
+            required
+            value={selectedIssuer}
+            onChange={(val) => handleIssuerChange(val)}
+            showSearch={true}
+            searchPlaceholder="Search issuer..."
+            options={POPULAR_ISSUERS.map((issuer) => ({
+              value: issuer,
+              label: issuer,
+              icon: <BankBrandBadge bankName={issuer} size="sm" showIconOnly={true} />,
+            }))}
+          />
 
-          <div>
-            <SelectField
-              label="Card Variant Preset"
-              required
-              value={selectedPresetId}
-              onChange={(val) => handlePresetSelect(val)}
-              showSearch={true}
-              options={[
-                ...availablePresets.map((p) => ({
-                  value: p.id,
-                  label: p.cardName,
-                  sublabel: p.category.toUpperCase(),
-                  badge: (p.defaultNetwork || 'card').toUpperCase(),
-                  badgeColor: 'cyan' as const,
-                  icon: <CreditCardIcon className="w-4 h-4 text-cyan-400" />,
-                })),
-                {
-                  value: 'custom_card',
-                  label: 'Custom / Other Design',
-                  sublabel: 'Custom visual style',
-                  icon: <Sparkles className="w-4 h-4 text-amber-400" />,
-                },
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Card Variant Preset"
+            required
+            value={selectedPresetId}
+            onChange={(val) => handlePresetSelect(val)}
+            showSearch={true}
+            options={[
+              ...availablePresets.map((p) => ({
+                value: p.id,
+                label: p.cardName,
+                sublabel: p.category.toUpperCase(),
+                badge: (p.defaultNetwork || 'card').toUpperCase(),
+                badgeColor: 'cyan' as const,
+                icon: <CreditCardIcon className="w-4 h-4 text-[var(--color-accent-primary)]" />,
+              })),
+              {
+                value: 'custom_card',
+                label: 'Custom / Other Design',
+                sublabel: 'Custom visual style',
+                icon: <Sparkles className="w-4 h-4 text-[var(--color-warning)]" />,
+              },
+            ]}
+          />
         </div>
 
-        {/* Card Name and Nickname */}
+        {/* Name & Nickname */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Card Name / Variant *</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Card Name / Variant *</label>
             <input
               type="text"
               required
               value={cardName}
               onChange={(e) => setCardName(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500 font-medium"
+              className={`${inputClass} font-medium`}
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">
-              Card Nickname <span className="text-slate-500 font-normal">(Optional)</span>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">
+              Card Nickname <span className="text-[var(--color-text-dim)] font-normal">(Optional)</span>
             </label>
             <input
               type="text"
-              placeholder="e.g. Primary Spends, Travel Card"
+              placeholder="e.g. Primary Spends, Travel"
               value={cardNickname}
               onChange={(e) => setCardNickname(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500"
+              className={inputClass}
             />
           </div>
         </div>
 
-        {/* Last 4 Digits & Network & Expiry */}
+        {/* Last 4, Network, Holder, Expiry */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Last 4 Digits *</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Last 4 Digits *</label>
             <input
               type="text"
               maxLength={4}
               value={lastFourDigits}
               onChange={(e) => setLastFourDigits(e.target.value.replace(/\D/g, ''))}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
+              className={`${inputClass} font-mono`}
             />
           </div>
 
           <div>
             <SelectField
-              label="Card Network"
+              label="Network"
               value={cardNetwork}
-              onChange={(val) => setCardNetwork(val as any)}
+              onChange={(val) => setCardNetwork(val as 'visa' | 'mastercard' | 'rupay' | 'amex' | 'diners')}
               options={[
                 { value: 'visa', label: 'Visa', badge: 'VISA', badgeColor: 'blue' },
                 { value: 'mastercard', label: 'Mastercard', badge: 'MC', badgeColor: 'rose' },
@@ -353,45 +350,45 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Cardholder Name</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Cardholder</label>
             <input
               type="text"
               value={cardholderName}
               onChange={(e) => setCardholderName(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500 uppercase"
+              className={`${inputClass} uppercase`}
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Expiry (MM/YY)</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Expiry</label>
             <input
               type="text"
               maxLength={5}
               value={expiryDisplay}
               onChange={(e) => setExpiryDisplay(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
+              className={`${inputClass} font-mono`}
             />
           </div>
         </div>
 
-        {/* Limit, Outstanding & Min Amount Due */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-2xl bg-slate-950/60 border border-slate-800">
+        {/* Limits, Outstanding & MAD */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Credit Limit (₹) *</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Credit Limit (₹) *</label>
             <input
               type="number"
               required
               min="0"
               value={creditLimit}
               onChange={(e) => setCreditLimit(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
+              className={`${inputClass} font-mono font-bold`}
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-slate-300 font-semibold">Current Outstanding (₹)</label>
-              <span className="text-[10px] text-cyan-400">Can be negative</span>
+              <label className="text-[var(--color-text-secondary)] font-semibold">Outstanding (₹)</label>
+              <span className="text-[10px] text-[var(--color-accent-primary)]">Neg. allowed</span>
             </div>
             <FinancialAmountInput
               id="input-edit-card-outstanding"
@@ -400,212 +397,239 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
               allowNegative={true}
               currencySymbol={null}
               placeholder="0"
-              inputClassName="p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold focus:outline-none focus:border-rose-500"
+              inputClassName="p-2.5 rounded-xl bg-[var(--color-bg-input,var(--color-bg-card))] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-mono font-bold focus:outline-none focus:border-[var(--color-accent-primary)]"
             />
           </div>
 
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Min Amount Due (MAD ₹)</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Min Due (₹)</label>
             <input
               type="number"
               min="0"
               placeholder="0"
               value={minAmountDue}
               onChange={(e) => setMinAmountDue(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-amber-500"
+              className={`${inputClass} font-mono`}
             />
           </div>
         </div>
 
-        {/* PAYMENT SAFETY: Payment Bank Account & Auto-Pay Toggle */}
-        <div className="p-3 rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-950 border border-cyan-900/30 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Payment Safety & Auto-Pay */}
+        <div className="p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-3">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span className="font-bold text-slate-200 font-heading">Payment Safety & Auto-Pay</span>
+              <ShieldCheck className="w-4 h-4 text-[var(--color-positive)] shrink-0" />
+              <span className="font-semibold text-[var(--color-text-primary)] font-heading">Payment Safety &amp; Auto-Pay</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-300">Auto-Pay</span>
-              <button
-                type="button"
-                onClick={() => setAutoPay(!autoPay)}
-                className={`w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out ${
-                  autoPay ? 'bg-emerald-600 justify-end' : 'bg-slate-700 justify-start'
-                }`}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={autoPay}
+              onClick={() => setAutoPay(!autoPay)}
+              className="inline-flex items-center gap-2 cursor-pointer"
+            >
+              <span className="text-[11px] font-medium text-[var(--color-text-secondary)]">
+                {autoPay ? 'Tracked On' : 'Manual'}
+              </span>
+              <span
+                className="w-11 h-6 flex items-center rounded-full p-1 transition-colors"
+                style={{
+                  backgroundColor: autoPay ? 'var(--color-positive)' : 'var(--color-border-strong)',
+                  justifyContent: autoPay ? 'flex-end' : 'flex-start',
+                }}
               >
-                <div className="w-4 h-4 rounded-full bg-white shadow-md transform transition-transform" />
-              </button>
-            </div>
+                <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
+              </span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
-            <SelectField
-              label="Payment Bank Account"
-              value={paymentBankAccountId}
-              onChange={(val) => setPaymentBankAccountId(val)}
-              options={[
-                { value: '', label: 'None / Manual Settlement', sublabel: 'No automated balance verification' },
-                ...activeBanks.map((b) => ({
-                  value: b.id,
-                  label: b.displayName || b.name,
-                  sublabel: `${b.institutionName || 'Bank'} • ${b.accountNumberMasked || `•••• ${b.last4 || ''}`} • Bal: ₹${(b.balance || 0).toLocaleString('en-IN')}`,
-                  badge: (b.balance || 0) < 0 ? 'Overdraft' : 'Available',
-                  badgeColor: ((b.balance || 0) >= 0 ? 'emerald' : 'rose') as 'emerald' | 'rose',
-                  icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
-                })),
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Settlement Bank Account"
+            value={paymentBankAccountId}
+            onChange={(val) => setPaymentBankAccountId(val)}
+            options={[
+              { value: '', label: 'None / Manual Settlement', sublabel: 'No automated balance check' },
+              ...activeBanks.map((b) => ({
+                value: b.id,
+                label: b.displayName || b.name,
+                sublabel: `${b.institutionName || 'Bank'} · ${b.accountNumberMasked || `•••• ${b.last4 || ''}`} · Bal ${formatRupee(b.balance || 0)}`,
+                badge: (b.balance || 0) < 0 ? 'Overdraft' : 'Active',
+                badgeColor: ((b.balance || 0) >= 0 ? 'emerald' : 'rose') as 'emerald' | 'rose',
+                icon: <BankBrandBadge bankName={b.institutionName || b.bankName || b.name} size="sm" showIconOnly={true} />,
+              })),
+            ]}
+          />
 
           {selectedBank && (
-            <div className="p-2 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between text-[11px]">
-              <div className="flex items-center gap-2">
-                <Landmark className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="text-slate-300">
-                  {selectedBank.displayName || selectedBank.name} Balance:
+            <div className="p-2.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2 min-w-0">
+                <Landmark className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
+                <span className="text-[var(--color-text-secondary)] truncate">
+                  {selectedBank.displayName || selectedBank.name}
                 </span>
               </div>
-              <span className={`font-mono font-bold ${(selectedBank.balance || 0) >= parseFloat(outstandingBalance || '0') ? 'text-emerald-400' : 'text-rose-400'}`}>
-                ₹{(selectedBank.balance || 0).toLocaleString('en-IN')}
-                {(selectedBank.balance || 0) < parseFloat(outstandingBalance || '0') && autoPay && (
-                  <span className="ml-1 text-[10px] text-rose-400 font-normal">
-                    (Shortfall ₹{(parseFloat(outstandingBalance || '0') - (selectedBank.balance || 0)).toLocaleString('en-IN')})
+              <span
+                className="font-semibold tabular-nums font-heading shrink-0"
+                style={{ color: (selectedBank.balance || 0) >= parsedOut ? 'var(--color-positive)' : 'var(--color-negative)' }}
+              >
+                {formatRupee(selectedBank.balance || 0)}
+                {(selectedBank.balance || 0) < parsedOut && autoPay && (
+                  <span className="ml-1 font-normal">
+                    (short {formatRupee(parsedOut - (selectedBank.balance || 0))})
                   </span>
                 )}
               </span>
             </div>
           )}
 
-          <p className="text-[10px] text-slate-400 leading-relaxed">
+          <p className="text-[10px] text-[var(--color-text-dim)] leading-relaxed">
             {autoPay
-              ? '🟢 Auto-Pay is active. Afinity monitors your bank balance before each due date and alerts you of shortfalls.'
-              : '⚪ Manual Settlement. Auto-pay safety checks are disabled for this card.'}
+              ? 'Local tracking only — Afinity checks this bank balance before due dates for planning. This is not a bank-verified e-mandate and never auto-deducts money.'
+              : 'Manual settlement mode. Auto-pay balance shortfall checks are disabled for this card.'}
           </p>
         </div>
 
-        {/* Ownership & Payment Responsibility */}
+        {/* Ownership & Responsibility */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <SelectField
-              label="Card Owner"
-              required
-              value={owner}
-              onChange={(val) => setOwner(val as any)}
-              options={[
-                { value: 'SELF', label: 'Self (My Card)', sublabel: 'Personal primary card', badge: 'ME', badgeColor: 'emerald' },
-                { value: 'PARENT', label: 'Parent (Father / Mother)', sublabel: 'Family dependent card', badge: 'PARENT', badgeColor: 'blue' },
-                { value: 'FAMILY', label: 'Family Member / Spouse', sublabel: 'Add-on / Joint holder', badge: 'FAMILY', badgeColor: 'purple' },
-                { value: 'OTHER', label: 'Other / Corporate', sublabel: 'Business or other holder', badge: 'OTHER', badgeColor: 'slate' },
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Card Owner"
+            required
+            value={owner}
+            onChange={(val) => setOwner(val as 'SELF' | 'PARENT' | 'FAMILY' | 'OTHER')}
+            options={[
+              { value: 'SELF', label: 'Self (My Card)', sublabel: 'Personal primary card', badge: 'ME', badgeColor: 'emerald' },
+              { value: 'PARENT', label: 'Parent (Father / Mother)', sublabel: 'Family dependent card', badge: 'PARENT', badgeColor: 'blue' },
+              { value: 'FAMILY', label: 'Family Member / Spouse', sublabel: 'Add-on / Joint holder', badge: 'FAMILY', badgeColor: 'purple' },
+              { value: 'OTHER', label: 'Other / Corporate', sublabel: 'Business or other holder', badge: 'OTHER', badgeColor: 'slate' },
+            ]}
+          />
 
-          <div>
-            <SelectField
-              label="Paid / Managed By"
-              required
-              value={managedBy}
-              onChange={(val) => setManagedBy(val as any)}
-              options={[
-                { value: 'ME', label: 'I Pay / Manage This Card', sublabel: 'Included in my monthly dues', badge: 'I PAY', badgeColor: 'emerald' },
-                { value: 'PARENT', label: 'Parent Pays Directly', sublabel: 'Direct settlement by parent', badge: 'PARENT', badgeColor: 'blue' },
-                { value: 'OWNER', label: 'Cardholder Pays Directly', sublabel: 'Settled by primary owner', badge: 'OWNER', badgeColor: 'slate' },
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Paid / Managed By"
+            required
+            value={managedBy}
+            onChange={(val) => setManagedBy(val as 'ME' | 'PARENT' | 'OWNER' | 'OTHER')}
+            options={[
+              { value: 'ME', label: 'I Pay / Manage This Card', sublabel: 'Included in my dues', badge: 'I PAY', badgeColor: 'emerald' },
+              { value: 'PARENT', label: 'Parent Pays Directly', sublabel: 'Settled by parent', badge: 'PARENT', badgeColor: 'blue' },
+              { value: 'OWNER', label: 'Cardholder Pays Directly', sublabel: 'Settled by owner', badge: 'OWNER', badgeColor: 'slate' },
+            ]}
+          />
         </div>
 
-        {/* Statement Day and Due Date */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Billing Cycle */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="text-slate-300 font-semibold block mb-1">Statement Day (1–31)</label>
+            <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Statement Day (1–31)</label>
             <input
               type="number"
               min="1"
               max="31"
               value={statementDay}
               onChange={(e) => setStatementDay(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono focus:outline-none focus:border-cyan-500"
+              className={`${inputClass} font-mono`}
             />
           </div>
 
-          <div>
-            <SelectField
-              label="Due Date Calculation"
-              value={dueDateType}
-              onChange={(val) => setDueDateType(val as any)}
-              options={[
-                { value: 'DAYS_AFTER_STATEMENT', label: '20 Days After Statement', sublabel: 'Standard RBI grace window', badge: 'Dynamic', badgeColor: 'cyan' },
-                { value: 'FIXED_DAY', label: 'Fixed Day of Month', sublabel: 'Explicit payment calendar date', badge: 'Fixed', badgeColor: 'amber' },
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Due Date Rule"
+            value={dueDateType}
+            onChange={(val) => setDueDateType(val as 'DAYS_AFTER_STATEMENT' | 'FIXED_DAY')}
+            options={[
+              { value: 'DAYS_AFTER_STATEMENT', label: 'Days After Statement', sublabel: 'Grace window' },
+              { value: 'FIXED_DAY', label: 'Fixed Day of Month', sublabel: 'Calendar date' },
+            ]}
+          />
+
+          {dueDateType === 'DAYS_AFTER_STATEMENT' ? (
+            <div>
+              <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Grace Days</label>
+              <input
+                type="number"
+                min="1"
+                max="45"
+                value={daysAfterStatement}
+                onChange={(e) => setDaysAfterStatement(e.target.value)}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Fixed Due Day</label>
+              <input
+                type="number"
+                min="1"
+                max="31"
+                value={dueDay}
+                onChange={(e) => setDueDay(e.target.value)}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Shared Limit Group */}
+        {/* Shared Pool */}
         {creditLimitGroups.length > 0 && (
-          <div>
-            <SelectField
-              label="Shared Limit Pool (Optional)"
-              value={sharedLimitGroupId}
-              onChange={(val) => setSharedLimitGroupId(val)}
-              options={[
-                { value: '', label: 'Standalone Card', sublabel: 'Has independent credit limit' },
-                ...creditLimitGroups.map((g) => ({
-                  value: g.id,
-                  label: g.name,
-                  sublabel: `Shared Limit: ₹${(g.totalLimit || g.sharedLimit || 0).toLocaleString('en-IN')}`,
-                  badge: 'Shared',
-                  badgeColor: 'purple' as const,
-                })),
-              ]}
-            />
-          </div>
+          <SelectField
+            label="Shared Limit Pool (Optional)"
+            value={sharedLimitGroupId}
+            onChange={(val) => setSharedLimitGroupId(val)}
+            options={[
+              { value: '', label: 'Standalone Card', sublabel: 'Independent credit limit' },
+              ...creditLimitGroups.map((g) => ({
+                value: g.id,
+                label: g.name,
+                sublabel: `Shared Limit: ${formatRupee(g.totalLimit || g.sharedLimit || 0)}`,
+                badge: 'Shared',
+                badgeColor: 'purple' as const,
+              })),
+            ]}
+          />
         )}
 
         {/* Notes */}
         <div>
-          <label className="text-slate-300 font-semibold block mb-1">
-            Notes / Card Description <span className="text-slate-500 font-normal">(Optional)</span>
+          <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">
+            Notes / Benefits <span className="text-[var(--color-text-dim)] font-normal">(Optional)</span>
           </label>
           <textarea
             rows={2}
-            placeholder="e.g. 5% cashback card, auto-pay linked to HDFC salary account"
+            placeholder="e.g. Cashback categories, linked account notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-cyan-500 resize-none"
+            className={`${inputClass} resize-none`}
           />
         </div>
 
-        {/* Net Worth Checkbox */}
-        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/40 border border-slate-800">
+        {/* Net Worth */}
+        <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] cursor-pointer select-none">
           <input
             type="checkbox"
             id="includeInNetWorth-edit"
             checked={includeInNetWorth}
             onChange={(e) => setIncludeInNetWorth(e.target.checked)}
-            className="rounded border-slate-700 text-cyan-500 focus:ring-cyan-500 h-4 w-4"
+            className="rounded border-[var(--color-border-default)] h-4 w-4 accent-[var(--color-accent-primary)]"
           />
-          <label htmlFor="includeInNetWorth-edit" className="text-slate-300 text-xs select-none cursor-pointer">
+          <span className="text-[var(--color-text-secondary)] text-xs">
             Include outstanding liability in Net Worth calculation
-          </label>
-        </div>
+          </span>
+        </label>
 
-        {/* Actions (sticky footer) */}
-        <div className="sticky -bottom-2 bg-[#0f182d]/95 backdrop-blur-md pt-3 pb-1 mt-3 border-t border-slate-800 flex items-center gap-3">
+        {/* Sticky Footer */}
+        <div className="sticky -bottom-2 bg-[var(--color-bg-card)] pt-3 pb-1 border-t border-[var(--color-border-subtle)] flex items-center gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="w-1/3 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition-colors cursor-pointer"
+            className="af-btn-secondary w-1/3 min-h-[44px] rounded-xl font-semibold text-xs cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-2/3 py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-cyan-950/40 flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+            className="af-btn-primary w-2/3 min-h-[44px] rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer font-heading disabled:opacity-50"
           >
-            <span>{isSubmitting ? 'Updating...' : '✓ Update Credit Card'}</span>
+            <span>{isSubmitting ? 'Updating...' : 'Update Credit Card'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

@@ -1,19 +1,21 @@
 /**
- * SharedLimitSection.tsx — Dedicated Shared Limit Pools Command Center (Step 6D)
- * Displays combined shared credit pools with member cards, combined dues, utilization, and limit deduplication.
+ * SharedLimitSection.tsx — Premium V3 Shared Credit Limit Pools Command Center
+ * Displays deduplicated shared pools with member cards, combined dues, utilization,
+ * and explicit non-double-counting notice.
  */
 
 import React from 'react';
-import { Layers, Plus, ShieldCheck, CreditCard as CreditCardIcon, Edit3, ArrowRight } from 'lucide-react';
+import { Layers, Plus, CreditCard as CreditCardIcon, Edit3 } from 'lucide-react';
 import { CreditLimitGroup, CreditCard } from '../../types';
 import {
   calculateCreditLimitGroupOutstanding,
   calculateCreditLimitGroupAvailableCredit,
   calculateCreditLimitGroupUtilization,
-  getCreditUtilizationInfo,
 } from '../../services/calculations';
 import { formatRupee } from '../../utils/formatters';
 import { ProgressBar } from '../ui/ProgressBar';
+import { MoneyDisplay } from '../ui/MoneyDisplay';
+import { getUtilizationSemanticTone } from '../../utils/creditCardsDisplayPrefs';
 
 interface SharedLimitSectionProps {
   groups: CreditLimitGroup[];
@@ -34,22 +36,22 @@ export const SharedLimitSection: React.FC<SharedLimitSectionProps> = ({
   const activeCards = creditCards.filter((c) => c.status === 'active');
 
   return (
-    <div id="shared-limit-pools-section" className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold text-white font-heading flex items-center gap-2">
-            <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
+    <section id="shared-limit-pools-section" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] font-heading flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[var(--color-accent-primary)] shrink-0" />
             <span>Shared Limit Pools</span>
           </h3>
-          <p className="text-xs text-slate-400">
-            Combined credit limits shared across multiple cards from the same issuer
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Combined issuer limits counted once across linked cards — never double-counted in total limit.
           </p>
         </div>
 
         <button
           type="button"
           onClick={onAddGroup}
-          className="shrink-0 py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 hover:text-white text-xs font-bold border border-slate-700 flex items-center gap-1.5 cursor-pointer font-heading transition-all"
+          className="af-btn-secondary shrink-0 px-3.5 min-h-[40px] rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>New Pool</span>
@@ -57,16 +59,18 @@ export const SharedLimitSection: React.FC<SharedLimitSectionProps> = ({
       </div>
 
       {activeGroups.length === 0 ? (
-        <div className="p-6 rounded-3xl bg-slate-900/60 border border-slate-800 text-center space-y-2">
-          <Layers className="w-8 h-8 text-slate-600 mx-auto" />
-          <p className="text-slate-300 font-bold text-xs">No shared credit pools configured</p>
-          <p className="text-slate-500 text-[11px] max-w-sm mx-auto">
-            If you have multiple cards from the same bank (e.g. ICICI, HDFC) sharing a single credit limit, create a shared pool to avoid double-counting limits.
+        <div className="p-7 rounded-2xl bg-[var(--color-bg-card)] border border-dashed border-[var(--color-border-default)] text-center space-y-2.5">
+          <Layers className="w-8 h-8 text-[var(--color-text-dim)] mx-auto" />
+          <p className="text-[var(--color-text-primary)] font-semibold text-sm font-heading">
+            No shared credit pools configured
+          </p>
+          <p className="text-[var(--color-text-muted)] text-xs max-w-md mx-auto leading-relaxed">
+            If you hold multiple cards from the same issuer (for example HDFC or ICICI) sharing a single credit limit, group them here so total credit capacity is deduplicated accurately.
           </p>
           <button
             type="button"
             onClick={onAddGroup}
-            className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-600/30 hover:bg-cyan-600/50 text-cyan-200 text-xs font-bold border border-cyan-500/40 cursor-pointer font-heading"
+            className="mt-1 af-btn-primary inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl text-xs font-semibold cursor-pointer font-heading"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create First Shared Pool</span>
@@ -88,123 +92,150 @@ export const SharedLimitSection: React.FC<SharedLimitSectionProps> = ({
             const combinedOutstanding = calculateCreditLimitGroupOutstanding(group, activeCards);
             const availableCredit = calculateCreditLimitGroupAvailableCredit(group, activeCards);
             const utilization = calculateCreditLimitGroupUtilization(group, activeCards);
-            const utilInfo = getCreditUtilizationInfo(utilization);
+            const tone = getUtilizationSemanticTone(utilization, {
+              creditLimit: totalLimit,
+              outstanding: combinedOutstanding,
+            });
 
             return (
-              <div
+              <article
                 key={group.id}
-                className="p-4 sm:p-5 rounded-3xl bg-slate-900/90 border border-slate-800/90 space-y-3.5 hover:border-slate-700 transition-all shadow-lg"
+                className="p-4 sm:p-5 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] transition-colors space-y-4"
               >
-                {/* Header: Group Name, Issuer & Edit */}
+                {/* Header */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white font-heading">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] font-heading truncate">
                         {group.name}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold">
+                      <span className="text-[11px] text-[var(--color-accent-primary)] font-medium">
                         {group.issuer || group.bankName || 'Shared'}
                       </span>
                     </div>
-                    <span className="text-[11px] text-slate-400 block">
-                      {memberCards.length} Linked Card{memberCards.length === 1 ? '' : 's'}
+                    <span className="text-[11px] text-[var(--color-text-muted)] block">
+                      {memberCards.length} linked {memberCards.length === 1 ? 'card' : 'cards'} · Counted once in portfolio limit
                     </span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => onEditGroup(group)}
-                    className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    className="af-btn-secondary w-9 min-h-[36px] inline-flex items-center justify-center rounded-lg cursor-pointer shrink-0"
                     title="Edit Shared Pool"
+                    aria-label={`Edit ${group.name}`}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                {/* Primary Metrics */}
-                <div className="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-center">
+                {/* Primary Deduplicated Pool Metrics */}
+                <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]">
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-medium">Shared Limit</span>
-                    <div className="text-xs sm:text-sm font-bold text-white font-mono mt-0.5">
-                      {formatRupee(totalLimit)}
+                    <span className="text-[10px] text-[var(--color-text-muted)] block">Shared Limit</span>
+                    <div className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] tabular-nums font-heading mt-0.5">
+                      {totalLimit > 0 ? formatRupee(totalLimit) : 'Not set'}
                     </div>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-400 block font-medium">Combined Dues</span>
-                    <div className="text-xs sm:text-sm font-extrabold text-rose-300 font-mono mt-0.5">
-                      {formatRupee(combinedOutstanding)}
+                    <span className="text-[10px] text-[var(--color-text-muted)] block">Combined Dues</span>
+                    <div className="mt-0.5">
+                      <MoneyDisplay
+                        amount={combinedOutstanding}
+                        size="sm"
+                        className={combinedOutstanding > 0 ? 'text-[var(--color-negative)]' : 'text-[var(--color-positive)]'}
+                      />
                     </div>
                   </div>
-                  <div>
-                    <span className="text-[10px] text-slate-400 block font-medium">Available</span>
-                    <div className="text-xs sm:text-sm font-bold text-emerald-400 font-mono mt-0.5">
-                      {formatRupee(availableCredit)}
+                  <div className="text-right">
+                    <span className="text-[10px] text-[var(--color-text-muted)] block">Available Line</span>
+                    <div className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] tabular-nums font-heading mt-0.5">
+                      {totalLimit > 0 ? formatRupee(availableCredit) : '—'}
                     </div>
                   </div>
                 </div>
 
-                {/* Utilization bar */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 text-[11px]">Pool Utilization</span>
-                    <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${utilInfo.badgeClass}`}>
-                      {utilization}% • {utilInfo.label}
+                {/* Utilization */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[var(--color-text-muted)]">Pool Utilization</span>
+                    <span
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-md border tabular-nums"
+                      style={{
+                        backgroundColor: tone.bg,
+                        borderColor: tone.border,
+                        color: tone.text,
+                      }}
+                    >
+                      {totalLimit > 0 ? `${utilization}% · ${tone.shortLabel}` : tone.label}
                     </span>
                   </div>
-                  <ProgressBar
-                    value={Math.max(0, combinedOutstanding)}
-                    max={totalLimit || 1}
-                    showPercentage={false}
-                    variant="dynamic"
-                    size="sm"
-                  />
+                  {totalLimit > 0 && (
+                    <ProgressBar
+                      value={Math.max(0, combinedOutstanding)}
+                      max={totalLimit}
+                      showPercentage={false}
+                      variant="dynamic"
+                      size="sm"
+                    />
+                  )}
                 </div>
 
-                {/* Member Cards List */}
-                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading block">
-                    Member Cards in this Pool:
+                {/* Member Cards */}
+                <div className="pt-3 border-t border-[var(--color-border-subtle)] space-y-2">
+                  <span className="text-[10px] font-semibold text-[var(--color-text-muted)] uppercase tracking-[0.12em] block">
+                    Member Cards
                   </span>
-                  <div className="space-y-1">
-                    {memberCards.map((c) => {
-                      const out = Number(c.outstanding !== undefined ? c.outstanding : c.outstandingBalance || 0);
-                      const isCredit = out < 0;
+                  {memberCards.length === 0 ? (
+                    <p className="text-xs text-[var(--color-text-dim)] italic">
+                      No active cards linked to this pool yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[var(--color-border-subtle)] rounded-xl border border-[var(--color-border-subtle)] overflow-hidden">
+                      {memberCards.map((c) => {
+                        const out = Number(c.outstanding !== undefined ? c.outstanding : c.outstandingBalance || 0);
+                        const isCredit = out < 0;
 
-                      return (
-                        <div
-                          key={c.id}
-                          onClick={() => onSelectCard?.(c)}
-                          className="px-2.5 py-1.5 rounded-xl bg-slate-950/40 border border-slate-800/60 flex items-center justify-between text-xs cursor-pointer hover:bg-slate-800/60 transition-colors"
-                        >
-                          <div className="flex items-center gap-2">
-                            <CreditCardIcon className="w-3.5 h-3.5 text-slate-500" />
-                            <span className="font-semibold text-slate-200">
-                              {c.displayName || c.cardName}
-                            </span>
-                            <span className="text-[10px] text-slate-500 font-mono">
-                              •••• {c.lastFourDigits || '••••'}
-                            </span>
-                          </div>
-
-                          <span
-                            className={`font-mono text-xs font-bold ${
-                              isCredit ? 'text-emerald-400' : out > 0 ? 'text-rose-300' : 'text-slate-500'
-                            }`}
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => onSelectCard?.(c)}
+                            className="w-full px-3 py-2.5 bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors text-left min-h-[44px]"
                           >
-                            {isCredit
-                              ? `₹${Math.abs(out).toLocaleString('en-IN')} Cr`
-                              : formatRupee(out)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <CreditCardIcon className="w-3.5 h-3.5 text-[var(--color-text-dim)] shrink-0" />
+                              <span className="font-semibold text-[var(--color-text-primary)] truncate">
+                                {c.displayName || c.cardName}
+                              </span>
+                              <span className="text-[10px] text-[var(--color-text-dim)] font-mono shrink-0 tabular-nums">
+                                •••• {c.lastFourDigits ? String(c.lastFourDigits).slice(-4) : '••••'}
+                              </span>
+                            </div>
+
+                            <span
+                              className="font-heading text-xs font-semibold tabular-nums shrink-0"
+                              style={{
+                                color: isCredit
+                                  ? 'var(--color-positive)'
+                                  : out > 0
+                                  ? 'var(--color-text-primary)'
+                                  : 'var(--color-text-dim)',
+                              }}
+                            >
+                              {isCredit ? `${formatRupee(Math.abs(out))} Cr` : formatRupee(out)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 };

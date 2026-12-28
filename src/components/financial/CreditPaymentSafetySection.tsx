@@ -1,28 +1,25 @@
 /**
- * CreditPaymentSafetySection.tsx — Credit Card Payment Safety & Combined Liquidity Protection
- * Evaluates Auto-Pay credit cards against linked bank balances.
- * Shows Sufficient vs. Insufficient balance indicators, exact shortfall, countdown to due date,
- * and Combined SIP + Credit Card liquidity breakdown with clear risk source attribution.
+ * CreditPaymentSafetySection.tsx — Premium V3 Payment Safety & Combined Funding Center
+ * Reuses authoritative creditSafetyService for per-card auto-pay checks and
+ * combined SIP + Credit Card funding checks per linked bank account.
+ * Clearly discloses that auto-pay status is tracked locally and is NOT bank-verified.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ShieldCheck,
   AlertTriangle,
-  CheckCircle2,
   Landmark,
   ArrowRightLeft,
-  CreditCard as CreditCardIcon,
-  Clock,
-  ArrowRight,
   TrendingDown,
-  Sparkles,
-  Zap,
+  Info,
+  CreditCard as CreditCardIcon,
+  Layers,
 } from 'lucide-react';
 import { CreditCard, BankAccount, SIPRecord } from '../../types';
 import { creditSafetyService } from '../../services/creditSafetyService';
-import { formatRupee, formatFinancialDate } from '../../utils/formatters';
-import { BankBrandBadge } from '../brand/BankBrandBadge';
+import { formatRupee } from '../../utils/formatters';
+import { MoneyDisplay } from '../ui/MoneyDisplay';
 
 interface CreditPaymentSafetySectionProps {
   creditCards: CreditCard[];
@@ -41,327 +38,319 @@ export const CreditPaymentSafetySection: React.FC<CreditPaymentSafetySectionProp
   onPayCard,
   onSelectCard,
 }) => {
-  const cardSafetyReport = useMemo(() => {
-    return creditSafetyService.evaluateCreditCardSafety(creditCards, bankAccounts);
-  }, [creditCards, bankAccounts]);
+  const [view, setView] = useState<'combined' | 'cards'>('combined');
 
-  const combinedReport = useMemo(() => {
-    return creditSafetyService.evaluateCombinedPaymentSafety(sips, creditCards, bankAccounts);
-  }, [sips, creditCards, bankAccounts]);
+  const combinedReport = useMemo(
+    () => creditSafetyService.evaluateCombinedPaymentSafety(sips, creditCards, bankAccounts),
+    [sips, creditCards, bankAccounts]
+  );
 
-  const autoPayCards = cardSafetyReport.evaluations;
-  const insufficientCards = autoPayCards.filter((c) => c.isInsufficient);
-  const sufficientCards = autoPayCards.filter((c) => !c.isInsufficient);
-
-  // Sort: Insufficient first, then due soon, then by daysUntilDue
-  const sortedCards = useMemo(() => {
-    return [...autoPayCards].sort((a, b) => {
-      if (a.isInsufficient && !b.isInsufficient) return -1;
-      if (!a.isInsufficient && b.isInsufficient) return 1;
-      if (a.isOverdue && !b.isOverdue) return -1;
-      if (!a.isOverdue && b.isOverdue) return 1;
-      return a.daysUntilDue - b.daysUntilDue;
-    });
-  }, [autoPayCards]);
-
-  if (autoPayCards.length === 0 && !combinedReport.hasRisk) {
-    return (
-      <div
-        id="credit-payment-safety-empty"
-        className="p-4 sm:p-5 rounded-3xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-4"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5 text-cyan-400" />
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-white font-heading">Auto-Pay Safety Verification</h4>
-            <p className="text-[11px] text-slate-400">
-              Enable Auto-Pay on your credit cards to automatically monitor linked bank balances and prevent payment shortfalls.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const cardSafety = combinedReport.creditCardSafety;
+  const activeBanksWithLoad = combinedReport.bankEvaluations.filter(
+    (b) => b.totalRequiredAmount > 0 || b.isInsufficient
+  );
+  const autoPayEvaluations = cardSafety.evaluations;
 
   return (
-    <div id="credit-payment-safety-section" className="space-y-4">
-      {/* 1. Main Header Container */}
-      <div className="p-4 sm:p-5 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${
-              cardSafetyReport.hasInsufficientBalance
-                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-            }`}>
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-white font-heading">
-                  Credit Card Payment Safety
-                </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-800/60 uppercase">
-                  Auto-Pay Active ({autoPayCards.length})
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">
-                Live balance verification against linked bank accounts
-              </p>
-            </div>
-          </div>
-
+    <section
+      id="credit-payment-safety-section"
+      className="rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] p-4 sm:p-6 space-y-5"
+    >
+      {/* Header & View Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5 min-w-0">
           <div className="flex items-center gap-2">
-            {insufficientCards.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30 animate-pulse">
-                <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                {insufficientCards.length} Insufficient (Shortfall {formatRupee(cardSafetyReport.totalShortfall)})
-              </span>
+            {combinedReport.hasRisk ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'var(--color-negative)' }} />
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                All Auto-Pay Balances Sufficient
-              </span>
+              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: 'var(--color-positive)' }} />
             )}
+            <h3 className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] font-heading">
+              Payment Safety &amp; Combined Funding Check
+            </h3>
           </div>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Checks linked bank balances against combined active SIP mandates and auto-pay credit card dues.
+          </p>
         </div>
 
-        {/* 2. Auto-Pay Individual Card Safety Cards */}
-        <div className="space-y-3">
-          {sortedCards.map((item) => {
-            const isShort = item.isInsufficient;
-            const card = item.card;
-
-            return (
-              <div
-                key={item.cardId}
-                id={`card-safety-item-${item.cardId}`}
-                className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
-                  isShort
-                    ? 'bg-gradient-to-r from-rose-950/40 via-slate-900/90 to-slate-900/90 border-rose-800/60 shadow-lg shadow-rose-950/20'
-                    : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  {/* Left: Card & Bank Meta */}
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-white font-heading">
-                        {item.cardDisplayName}
-                      </span>
-                      {item.cardNickname && (
-                        <span className="text-[10px] text-cyan-300 font-medium px-2 py-0.5 rounded-md bg-cyan-950/60 border border-cyan-800/50">
-                          🏷️ {item.cardNickname}
-                        </span>
-                      )}
-                      <span className="text-[11px] font-mono text-slate-400">
-                        •••• {item.lastFourDigits}
-                      </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold border border-slate-700">
-                        {item.issuer}
-                      </span>
-                    </div>
-
-                    {/* Linked Bank details */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                      <div className="flex items-center gap-1.5 text-slate-300">
-                        <Landmark className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>{item.bankName}</span>
-                      </div>
-                      <span>•</span>
-                      <span>
-                        Available Balance:{' '}
-                        <strong className="font-mono text-white">
-                          {formatRupee(item.availableBalance)}
-                        </strong>
-                      </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-slate-400" />
-                        {item.isOverdue ? (
-                          <span className="text-rose-400 font-bold">Overdue by {Math.abs(item.daysUntilDue)}d</span>
-                        ) : item.daysUntilDue <= 3 ? (
-                          <span className="text-amber-400 font-bold">Due in {item.daysUntilDue}d</span>
-                        ) : (
-                          <span>Due in {item.daysUntilDue}d ({item.dueDateFormatted})</span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Right: Dues, Safety Status & Actions */}
-                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/80">
-                    <div className="text-left sm:text-right">
-                      <div className="text-xs text-slate-400">Required Payment</div>
-                      <div className="text-sm sm:text-base font-extrabold font-mono text-white">
-                        {formatRupee(item.requiredAmount)}
-                      </div>
-                      {item.minAmountDue > 0 && item.minAmountDue !== item.requiredAmount && (
-                        <div className="text-[10px] text-amber-300/80">
-                          Min Due: {formatRupee(item.minAmountDue)}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isShort ? (
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[var(--color-negative-soft)] text-[var(--color-negative)] border border-[var(--color-negative-border)]">
-                            <span className="w-2 h-2 rounded-full bg-[var(--color-negative)]" aria-hidden="true" />
-                            Insufficient Balance
-                          </span>
-                          <span className="text-[10px] text-rose-400 font-mono font-semibold">
-                            Shortfall: {formatRupee(item.shortfall)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          🟢 Sufficient Balance
-                        </span>
-                      )}
-
-                      {/* Top Up Action Button */}
-                      {isShort && onTransferFunds && (
-                        <button
-                          type="button"
-                          onClick={() => onTransferFunds(item.bankAccountId)}
-                          className="py-1.5 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-md flex items-center gap-1.5 cursor-pointer transition-all"
-                        >
-                          <ArrowRightLeft className="w-3.5 h-3.5" />
-                          <span>Top Up / Transfer</span>
-                        </button>
-                      )}
-
-                      {onPayCard && (
-                        <button
-                          type="button"
-                          onClick={() => onPayCard(card)}
-                          className="py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 flex items-center gap-1 cursor-pointer transition-all"
-                        >
-                          <span>Pay Card</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="inline-flex p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setView('combined')}
+            className={`px-3 min-h-[36px] rounded-lg text-xs font-semibold cursor-pointer font-heading transition-colors whitespace-nowrap ${
+              view === 'combined'
+                ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
+            }`}
+          >
+            By Bank ({activeBanksWithLoad.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('cards')}
+            className={`px-3 min-h-[36px] rounded-lg text-xs font-semibold cursor-pointer font-heading transition-colors whitespace-nowrap ${
+              view === 'cards'
+                ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)]'
+                : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] border border-transparent'
+            }`}
+          >
+            Auto-Pay Cards ({autoPayEvaluations.length})
+          </button>
         </div>
       </div>
 
-      {/* 3. Combined Bank Payment Safety Breakdown (SIP + Credit Card) */}
-      {combinedReport.bankEvaluations.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
-            <div className="flex items-center gap-2">
-              <ArrowRightLeft className="w-4 h-4 text-cyan-400" />
-              <h4 className="text-xs font-bold text-white font-heading uppercase tracking-wider">
-                Combined Bank Liquidity (SIPs + Credit Cards)
-              </h4>
-            </div>
-            <span className="text-[10px] text-slate-400">
-              Available − Upcoming SIPs − Upcoming Cards
-            </span>
-          </div>
+      {/* Explicit Local-Only Auto-Pay Disclosure */}
+      <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[11px] text-[var(--color-text-secondary)]">
+        <Info className="w-4 h-4 text-[var(--color-accent-primary)] shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          Auto-pay settings shown here are recorded locally inside Afinity for planning and balance checks only. They are <strong className="font-semibold text-[var(--color-text-primary)]">not bank-verified e-mandates</strong>, and Afinity never automatically deducts money.
+        </p>
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {combinedReport.bankEvaluations.map((be) => {
-              const hasRisk = be.isInsufficient;
+      {/* Portfolio Safety Summary Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-1 border-t border-[var(--color-border-subtle)]">
+        <div>
+          <span className="text-[11px] text-[var(--color-text-muted)] block">Auto-Pay Cards</span>
+          <span className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] tabular-nums font-heading">
+            {cardSafety.totalCardsWithAutoPay}
+          </span>
+        </div>
+        <div>
+          <span className="text-[11px] text-[var(--color-text-muted)] block">Card Commitment</span>
+          <span className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] tabular-nums font-heading">
+            {formatRupee(cardSafety.totalAutoPayCommitment)}
+          </span>
+        </div>
+        <div>
+          <span className="text-[11px] text-[var(--color-text-muted)] block">Risk Banks</span>
+          <span
+            className="text-sm sm:text-base font-semibold tabular-nums font-heading"
+            style={{ color: combinedReport.riskBankCount > 0 ? 'var(--color-negative)' : 'var(--color-positive)' }}
+          >
+            {combinedReport.riskBankCount}
+          </span>
+        </div>
+        <div>
+          <span className="text-[11px] text-[var(--color-text-muted)] block">Total Shortfall</span>
+          <span
+            className="text-sm sm:text-base font-semibold tabular-nums font-heading"
+            style={{ color: combinedReport.totalShortfall > 0 ? 'var(--color-negative)' : 'var(--color-positive)' }}
+          >
+            {combinedReport.totalShortfall > 0 ? formatRupee(combinedReport.totalShortfall) : formatRupee(0)}
+          </span>
+        </div>
+      </div>
+
+      {/* VIEW: COMBINED PER BANK */}
+      {view === 'combined' && (
+        <div className="space-y-3">
+          {activeBanksWithLoad.length === 0 ? (
+            <div className="p-6 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-center space-y-1">
+              <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                No combined bank commitments detected
+              </p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">
+                Link an active bank account to an auto-pay credit card or SIP to monitor aggregate funding safety.
+              </p>
+            </div>
+          ) : (
+            activeBanksWithLoad.map((bank) => {
+              const isRisk = bank.isInsufficient;
+              const statusColor = isRisk ? 'var(--color-negative)' : 'var(--color-positive)';
+              const statusBg = isRisk ? 'var(--color-negative-soft)' : 'var(--color-positive-soft)';
+              const statusBorder = isRisk ? 'var(--color-negative-border)' : 'var(--color-positive-border)';
 
               return (
                 <div
-                  key={be.bankAccountId}
-                  id={`combined-bank-safety-${be.bankAccountId}`}
-                  className={`p-3.5 rounded-2xl border transition-all ${
-                    hasRisk
-                      ? 'bg-rose-950/30 border-rose-800/60 shadow-md shadow-rose-950/20'
-                      : 'bg-slate-950/60 border-slate-800'
-                  }`}
+                  key={bank.bankAccountId}
+                  className="p-4 rounded-xl border bg-[var(--color-bg-subtle)] space-y-3"
+                  style={{ borderColor: isRisk ? statusBorder : 'var(--color-border-subtle)' }}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <BankBrandBadge bankName={be.bankName} size="sm" showIconOnly={true} />
-                      <div>
-                        <div className="font-bold text-xs text-white font-heading">
-                          {be.accountDisplayName}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-9 h-9 rounded-lg border flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: statusBg, borderColor: statusBorder, color: statusColor }}
+                      >
+                        <Landmark className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--color-text-primary)] font-heading truncate">
+                          {bank.accountDisplayName}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {be.accountNumberMasked}
+                        <div className="text-[11px] text-[var(--color-text-muted)] truncate">
+                          {bank.bankName}
+                          {bank.accountNumberMasked ? ` · ${bank.accountNumberMasked}` : ''}
                         </div>
                       </div>
                     </div>
 
-                    {hasRisk ? (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        {be.riskLabel}
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                        🟢 Safe Liquidity
-                      </span>
-                    )}
+                    <span
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-md border shrink-0 whitespace-nowrap"
+                      style={{ backgroundColor: statusBg, borderColor: statusBorder, color: statusColor }}
+                    >
+                      {bank.riskLabel}
+                    </span>
                   </div>
 
-                  {/* Math Breakdown Equation */}
-                  <div className="grid grid-cols-4 gap-1 p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-[10px] text-center mb-2.5">
+                  {/* Equation Breakdown: Balance - SIP - Card Dues = Remaining */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[var(--color-border-subtle)] text-xs">
                     <div>
-                      <div className="text-slate-500">Available</div>
-                      <div className="font-mono font-bold text-white text-[11px]">
-                        {formatRupee(be.availableBalance)}
-                      </div>
+                      <span className="text-[10px] text-[var(--color-text-dim)] block">Available Balance</span>
+                      <span className="font-semibold text-[var(--color-text-primary)] tabular-nums font-heading">
+                        {formatRupee(bank.availableBalance)}
+                      </span>
                     </div>
                     <div>
-                      <div className="text-slate-500">SIPs</div>
-                      <div className="font-mono font-semibold text-cyan-400 text-[11px]">
-                        -{formatRupee(be.sipCommitment)}
-                      </div>
+                      <span className="text-[10px] text-[var(--color-text-dim)] block">
+                        SIP Load ({bank.sips.length})
+                      </span>
+                      <span className="font-semibold text-[var(--color-text-primary)] tabular-nums font-heading">
+                        {formatRupee(bank.sipCommitment)}
+                      </span>
                     </div>
                     <div>
-                      <div className="text-slate-500">Cards</div>
-                      <div className="font-mono font-semibold text-indigo-400 text-[11px]">
-                        -{formatRupee(be.creditCardCommitment)}
-                      </div>
+                      <span className="text-[10px] text-[var(--color-text-dim)] block">
+                        Card Dues ({bank.creditCards.length})
+                      </span>
+                      <span className="font-semibold text-[var(--color-text-primary)] tabular-nums font-heading">
+                        {formatRupee(bank.creditCardCommitment)}
+                      </span>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Remaining</div>
-                      <div className={`font-mono font-bold text-[11px] ${be.remainingBalance < 0 ? 'text-rose-400 font-extrabold' : 'text-emerald-400'}`}>
-                        {formatRupee(be.remainingBalance)}
-                      </div>
+                    <div className="sm:text-right">
+                      <span className="text-[10px] text-[var(--color-text-dim)] block">
+                        {isRisk ? 'Projected Shortfall' : 'Remaining Buffer'}
+                      </span>
+                      <span
+                        className="font-semibold tabular-nums font-heading"
+                        style={{ color: statusColor }}
+                      >
+                        {isRisk ? formatRupee(bank.shortfall) : formatRupee(bank.remainingBalance)}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Risk Footer & Transfer CTA */}
-                  <div className="flex items-center justify-between text-xs">
-                    {hasRisk ? (
-                      <div className="text-[11px] text-rose-300 font-semibold">
-                        Shortfall: <span className="font-mono font-bold text-rose-200">{formatRupee(be.shortfall)}</span>
-                      </div>
-                    ) : (
-                      <div className="text-[10px] text-emerald-400">
-                        ✓ All commitments covered
-                      </div>
-                    )}
-
-                    {hasRisk && onTransferFunds && (
+                  {isRisk && onTransferFunds && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+                      <span className="text-[11px] text-[var(--color-text-muted)]">
+                        Fund at least {formatRupee(bank.shortfall)} to cover combined commitments.
+                      </span>
                       <button
                         type="button"
-                        onClick={() => onTransferFunds(be.bankAccountId)}
-                        className="py-1 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-all shadow-sm"
+                        onClick={() => onTransferFunds(bank.bankAccountId)}
+                        className="af-btn-secondary inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
-                        <ArrowRightLeft className="w-3 h-3" />
-                        <span>Top Up Bank</span>
+                        <ArrowRightLeft className="w-3.5 h-3.5" />
+                        <span>Transfer Funds</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* VIEW: PER AUTO-PAY CARD */}
+      {view === 'cards' && (
+        <div className="space-y-2.5">
+          {autoPayEvaluations.length === 0 ? (
+            <div className="p-6 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-center space-y-1">
+              <Layers className="w-6 h-6 text-[var(--color-text-dim)] mx-auto" />
+              <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                No cards have local auto-pay enabled
+              </p>
+              <p className="text-[11px] text-[var(--color-text-muted)]">
+                Toggle auto-pay in Edit Card to monitor linked settlement bank balances before each due date.
+              </p>
+            </div>
+          ) : (
+            autoPayEvaluations.map((ev) => {
+              const isIssue = ev.isInsufficient;
+              const isSettled = ev.status === 'NO_DUE';
+              const toneColor = isIssue
+                ? ev.status === 'NO_BANK_LINKED'
+                  ? 'var(--color-warning)'
+                  : 'var(--color-negative)'
+                : 'var(--color-positive)';
+              const toneBg = isIssue
+                ? ev.status === 'NO_BANK_LINKED'
+                  ? 'var(--color-warning-soft)'
+                  : 'var(--color-negative-soft)'
+                : 'var(--color-positive-soft)';
+              const toneBorder = isIssue
+                ? ev.status === 'NO_BANK_LINKED'
+                  ? 'var(--color-warning-border)'
+                  : 'var(--color-negative-border)'
+                : 'var(--color-positive-border)';
+
+              const statusText =
+                ev.status === 'NO_DUE'
+                  ? 'Settled'
+                  : ev.status === 'NO_BANK_LINKED'
+                  ? 'Bank Unlinked'
+                  : ev.status === 'INSUFFICIENT'
+                  ? `Shortfall ${formatRupee(ev.shortfall)}`
+                  : 'Covered';
+
+              return (
+                <div
+                  key={ev.cardId}
+                  className="p-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectCard?.(ev.card)}
+                    className="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+                  >
+                    <CreditCardIcon className="w-4 h-4 text-[var(--color-text-dim)] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] font-heading truncate">
+                        {ev.cardDisplayName} · •••• {String(ev.lastFourDigits).slice(-4)}
+                      </div>
+                      <div className="text-[11px] text-[var(--color-text-muted)] truncate">
+                        {ev.bankName} · Due {ev.dueDateFormatted}
+                      </div>
+                      {!isSettled && ev.status === 'INSUFFICIENT' && (
+                        <div className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--color-negative)' }}>
+                          Requires {formatRupee(ev.requiredAmount)} · Available {formatRupee(ev.availableBalance)}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                    <div className="text-left sm:text-right">
+                      <MoneyDisplay amount={ev.requiredAmount} size="sm" className="text-[var(--color-text-primary)]" />
+                      <div>
+                        <span
+                          className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md border mt-0.5"
+                          style={{ backgroundColor: toneBg, borderColor: toneBorder, color: toneColor }}
+                        >
+                          {statusText}
+                        </span>
+                      </div>
+                    </div>
+
+                    {!isSettled && onPayCard && (
+                      <button
+                        type="button"
+                        onClick={() => onPayCard(ev.card)}
+                        className="af-btn-secondary inline-flex items-center gap-1 px-3 min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        <TrendingDown className="w-3.5 h-3.5" />
+                        <span>Pay</span>
                       </button>
                     )}
                   </div>
                 </div>
               );
-            })}
-          </div>
+            })
+          )}
         </div>
       )}
-    </div>
+    </section>
   );
 };

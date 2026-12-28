@@ -1,0 +1,183 @@
+{
+  "generatedAt": "2026-12-28T08:29:35.942Z",
+  "screenshots": [
+    "01_credit_hero_dark_390.png",
+    "03_credit_signature_cards_dark_390.png",
+    "09_credit_payment_safety_dark_390.png",
+    "07_credit_billing_cycles_dark_390.png",
+    "08_credit_shared_pools_dark_390.png",
+    "11_credit_detail_modal_dark_390.png",
+    "12_credit_add_modal_dark_390.png",
+    "14_credit_pay_modal_dark_390.png",
+    "15_credit_adjust_modal_dark_390.png",
+    "16_credit_history_modal_dark_390.png",
+    "17_credit_pool_modal_dark_390.png",
+    "18_credit_archive_confirm_modal_dark_390.png",
+    "19_credit_delete_confirm_modal_dark_390.png",
+    "20_credit_privacy_mode_dark_390.png",
+    "02_credit_hero_light_390.png",
+    "13_credit_edit_modal_light_390.png",
+    "24_home_credit_summary_light_390.png",
+    "theme_titanium_dark_390.png",
+    "theme_midnight_amoled_390.png",
+    "theme_royal_sapphire_390.png",
+    "theme_emerald_wealth_390.png",
+    "theme_luxury_gold_390.png",
+    "theme_graphite_silver_390.png",
+    "theme_aurora_violet_390.png",
+    "theme_pearl_light_390.png",
+    "theme_high_contrast_light_390.png",
+    "04_credit_ledger_mode_dark_1280.png",
+    "05_credit_terminal_mode_dark_1280.png",
+    "10_credit_utilization_history_dark_1280.png",
+    "06_credit_groups_mode_light_1280.png",
+    "22_credit_desktop_dark_1440.png",
+    "23_credit_desktop_light_1440.png",
+    "21_credit_empty_state_light_390.png"
+  ],
+  "overflowChecks": [
+    {
+      "mode": "signature",
+      "viewport": "vp_320",
+      "width": 320,
+      "scrollWidth": 320,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_360",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_375",
+      "width": 375,
+      "scrollWidth": 375,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_390",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_412",
+      "width": 412,
+      "scrollWidth": 412,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_430",
+      "width": 430,
+      "scrollWidth": 430,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_768",
+      "width": 768,
+      "scrollWidth": 768,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_1280",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflowPx": 0
+    },
+    {
+      "mode": "signature",
+      "viewport": "vp_1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_320",
+      "width": 320,
+      "scrollWidth": 320,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_360",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_375",
+      "width": 375,
+      "scrollWidth": 375,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_390",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_412",
+      "width": 412,
+      "scrollWidth": 412,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_430",
+      "width": 430,
+      "scrollWidth": 430,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_768",
+      "width": 768,
+      "scrollWidth": 768,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_1280",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflowPx": 0
+    },
+    {
+      "mode": "ledger",
+      "viewport": "vp_1440",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "overflowPx": 0
+    }
+  ],
+  "workflows": {
+    "partialPayment": {
+      "expectedBankBalance": 57000,
+      "expectedCardOutstanding": 43000,
+      "actual": {
+        "bankBalance": 57000,
+        "cardOutstanding": 43000,
+        "paymentCount": 5
+      },
+      "netWorthNeutral": true
+    },
+    "archiveCancelPreserved": true,
+    "privacyModeMasked": true,
+    "displayModePersisted": true
+  },
+  "pageErrors": [],
+  "nativeDialogs": []
+}
