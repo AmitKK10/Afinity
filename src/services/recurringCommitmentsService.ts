@@ -119,7 +119,65 @@ export function generateScheduledOccurrences(params: {
   const [startYear, startMonth] = startDate.split('-').map(Number);
   const [endYear, endMonth] = endDate.split('-').map(Number);
 
-  // Helper to determine if an occurrence is recorded in Cashflow
+  // Pre-index linked (non-TRACKING_ONLY) cashflow transactions once in O(N) for O(1) lookups
+  const byScheduledEventId = new Map<string, CashflowTransaction>();
+  const byCommitmentAndDate = new Map<string, CashflowTransaction>();
+  const cardPaymentByCardAndMonth = new Map<string, CashflowTransaction>();
+  const sipBySipIdAndMonth = new Map<string, CashflowTransaction>();
+  const sipByCommitmentAndMonth = new Map<string, CashflowTransaction>();
+  const sipByCommitmentAndDate = new Map<string, CashflowTransaction>();
+
+  for (let i = 0; i < cashflowTransactions.length; i++) {
+    const tx = cashflowTransactions[i];
+    if (tx.balanceImpactMode === 'TRACKING_ONLY') continue;
+
+    if (tx.scheduledEventId && !byScheduledEventId.has(tx.scheduledEventId)) {
+      byScheduledEventId.set(tx.scheduledEventId, tx);
+    }
+
+    if (tx.recurringCommitmentId) {
+      if (tx.occurrenceDate) {
+        const k = `${tx.recurringCommitmentId}::${tx.occurrenceDate}`;
+        if (!byCommitmentAndDate.has(k)) byCommitmentAndDate.set(k, tx);
+      }
+      if (tx.date) {
+        const k = `${tx.recurringCommitmentId}::${tx.date}`;
+        if (!byCommitmentAndDate.has(k)) byCommitmentAndDate.set(k, tx);
+      }
+    }
+
+    if (tx.type === 'CARD_PAYMENT' && tx.destinationId && tx.date) {
+      const k = `${tx.destinationId}::${tx.date.slice(0, 7)}`;
+      if (!cardPaymentByCardAndMonth.has(k)) cardPaymentByCardAndMonth.set(k, tx);
+    }
+
+    if (tx.type === 'INVESTMENT') {
+      const txMonth = tx.date ? tx.date.slice(0, 7) : '';
+      if (tx.investmentDetails?.sipId) {
+        const sipRcId = `rc_sip_${tx.investmentDetails.sipId}`;
+        if (tx.occurrenceDate) {
+          const kd = `${sipRcId}::${tx.occurrenceDate}`;
+          if (!sipByCommitmentAndDate.has(kd)) sipByCommitmentAndDate.set(kd, tx);
+        }
+        if (txMonth) {
+          const km = `${sipRcId}::${txMonth}`;
+          if (!sipBySipIdAndMonth.has(km)) sipBySipIdAndMonth.set(km, tx);
+        }
+      }
+      if (tx.recurringCommitmentId) {
+        if (tx.occurrenceDate) {
+          const kd = `${tx.recurringCommitmentId}::${tx.occurrenceDate}`;
+          if (!sipByCommitmentAndDate.has(kd)) sipByCommitmentAndDate.set(kd, tx);
+        }
+        if (txMonth) {
+          const km = `${tx.recurringCommitmentId}::${txMonth}`;
+          if (!sipByCommitmentAndMonth.has(km)) sipByCommitmentAndMonth.set(km, tx);
+        }
+      }
+    }
+  }
+
+  // Helper to determine if an occurrence is recorded in Cashflow in O(1)
   const findLinkedCashflowTx = (
     commitmentId: string,
     occurrenceId: string,
@@ -127,38 +185,28 @@ export function generateScheduledOccurrences(params: {
     type: string,
     cardId?: string
   ): CashflowTransaction | undefined => {
-    return cashflowTransactions.find((tx) => {
-      if (tx.balanceImpactMode === 'TRACKING_ONLY') return false;
-      // Direct scheduled event ID match
-      if (tx.scheduledEventId && tx.scheduledEventId === occurrenceId) return true;
+    const direct = byScheduledEventId.get(occurrenceId);
+    if (direct) return direct;
 
-      // Direct commitment ID and occurrence date match
-      if (
-        tx.recurringCommitmentId &&
-        tx.recurringCommitmentId === commitmentId &&
-        (tx.occurrenceDate === dateStr || tx.date === dateStr)
-      ) {
-        return true;
-      }
+    const byCommitDate = byCommitmentAndDate.get(`${commitmentId}::${dateStr}`);
+    if (byCommitDate) return byCommitDate;
 
-      // Fallback for Credit Card payment in same month/cycle
-      if (type === 'CARD_PAYMENT' && cardId && tx.type === 'CARD_PAYMENT') {
-        if (tx.destinationId === cardId && tx.date.slice(0, 7) === dateStr.slice(0, 7)) {
-          return true;
-        }
-      }
+    const monthKey = dateStr.slice(0, 7);
+    if (type === 'CARD_PAYMENT' && cardId) {
+      const cardTx = cardPaymentByCardAndMonth.get(`${cardId}::${monthKey}`);
+      if (cardTx) return cardTx;
+    }
 
-      // Linkage for SIP Investment in same month or matching occurrence
-      if (type === 'SIP' && tx.type === 'INVESTMENT') {
-        const sipIdMatch = tx.investmentDetails?.sipId && `rc_sip_${tx.investmentDetails.sipId}` === commitmentId;
-        const commitmentMatch = tx.recurringCommitmentId === commitmentId;
-        if ((sipIdMatch || commitmentMatch) && (tx.occurrenceDate === dateStr || tx.date.slice(0, 7) === dateStr.slice(0, 7))) {
-          return true;
-        }
-      }
+    if (type === 'SIP') {
+      const sipExact = sipByCommitmentAndDate.get(`${commitmentId}::${dateStr}`);
+      if (sipExact) return sipExact;
+      const sipMonth = sipBySipIdAndMonth.get(`${commitmentId}::${monthKey}`);
+      if (sipMonth) return sipMonth;
+      const sipCommitMonth = sipByCommitmentAndMonth.get(`${commitmentId}::${monthKey}`);
+      if (sipCommitMonth) return sipCommitMonth;
+    }
 
-      return false;
-    });
+    return undefined;
   };
 
   // 1. Process standard recurring commitments across each month in the range

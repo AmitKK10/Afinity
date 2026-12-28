@@ -4,6 +4,7 @@ import { useFinancialData } from '../../context/FinancialDataContext';
 import { calculateBudgetVsActual } from '../../services/budgetService';
 import { getCategoryIconComponent } from '../categories/CategoryIconPicker';
 import { formatRupee } from '../../utils/formatters';
+import { computeBudgetStatusMeta } from '../../utils/budgetGoalStudio';
 
 interface BudgetProgressCardProps {
   onOpenBudgetCommandCenter: () => void;
@@ -96,7 +97,7 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
             className="min-h-[36px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: 'var(--color-accent-primary)',
-              color: 'var(--color-accent-contrast)',
+              color: 'var(--color-text-inverse)',
             }}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -115,6 +116,11 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
                 ? 'var(--color-warning)'
                 : 'var(--color-positive)';
 
+              const statusMeta = computeBudgetStatusMeta(
+                res,
+                activeBudgets.find((b) => b.id === res.budgetId)?.warningThresholdPercentage ?? 80
+              );
+
               return (
                 <button
                   key={res.budgetId}
@@ -129,9 +135,17 @@ export const BudgetProgressCard: React.FC<BudgetProgressCardProps> = ({
                     >
                       <IconComp className="w-4 h-4" />
                     </div>
-                    <h4 className="font-heading text-sm font-semibold text-[var(--color-text-primary)] truncate">
-                      {res.categoryName}
-                    </h4>
+                    <div className="min-w-0">
+                      <h4 className="font-heading text-sm font-semibold text-[var(--color-text-primary)] truncate">
+                        {res.categoryName}
+                      </h4>
+                      <span
+                        className="text-[11px] font-medium block truncate"
+                        style={{ color: statusMeta.colorVar }}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex items-baseline justify-between gap-2 text-[11px] af-tabular-num">

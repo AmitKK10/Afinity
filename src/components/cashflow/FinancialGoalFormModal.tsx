@@ -1,21 +1,33 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Target,
-  Calendar,
-  Layers,
-  FileText,
   AlertCircle,
-  Plus,
+  Calendar,
   Check,
-  ShieldCheck,
-  TrendingUp,
-  Plane,
+  Info,
   Laptop,
+  Layers,
+  Plane,
+  ShieldCheck,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useFinancialData } from '../../context/FinancialDataContext';
+import { calculateGoalProgress } from '../../services/goalService';
 import { FinancialGoal, FinancialGoalCategory } from '../../types';
+import {
+  GOAL_CATEGORY_IDENTITIES,
+  computeGoalPlanningGuidance,
+  roundCurrency,
+} from '../../utils/budgetGoalStudio';
 import { formatRupee } from '../../utils/formatters';
+import { createAsyncSubmitGuard } from '../../utils/appSafety';
+import {
+  StudioAmountHero,
+  StudioDiscardBanner,
+  useStudioUnsavedGuard,
+} from './studio';
+import { cn } from '../../utils/cn';
 
 interface FinancialGoalFormModalProps {
   isOpen: boolean;
@@ -24,20 +36,38 @@ interface FinancialGoalFormModalProps {
   onSuccess?: (message: string) => void;
 }
 
-const CATEGORIES: Array<{
-  id: FinancialGoalCategory;
-  name: string;
-  icon: string;
-  color: string;
-}> = [
-  { id: 'EMERGENCY', name: 'Emergency Fund', icon: 'ShieldCheck', color: '#10b981' },
-  { id: 'SAVINGS', name: 'Savings & Reserve', icon: 'Target', color: '#06b6d4' },
-  { id: 'PURCHASE', name: 'Purchase & Tech', icon: 'Laptop', color: '#8b5cf6' },
-  { id: 'TRAVEL', name: 'Travel & Vacation', icon: 'Plane', color: '#3b82f6' },
-  { id: 'INVESTMENT', name: 'Wealth & Investment', icon: 'TrendingUp', color: '#f59e0b' },
-  { id: 'DEBT_PAYOFF', name: 'Debt Payoff', icon: 'Layers', color: '#ec4899' },
-  { id: 'OTHER', name: 'Other Milestone', icon: 'Target', color: '#64748b' },
+const CATEGORY_ORDER: FinancialGoalCategory[] = [
+  'EMERGENCY',
+  'SAVINGS',
+  'PURCHASE',
+  'TRAVEL',
+  'INVESTMENT',
+  'DEBT_PAYOFF',
+  'OTHER',
 ];
+
+const CATEGORY_COLOR_HEX: Record<FinancialGoalCategory, string> = {
+  EMERGENCY: '#10b981',
+  SAVINGS: '#06b6d4',
+  PURCHASE: '#8b5cf6',
+  TRAVEL: '#3b82f6',
+  INVESTMENT: '#f59e0b',
+  DEBT_PAYOFF: '#ec4899',
+  OTHER: '#64748b',
+};
+
+const CATEGORY_ICON_NAME: Record<FinancialGoalCategory, string> = {
+  EMERGENCY: 'ShieldCheck',
+  SAVINGS: 'Target',
+  PURCHASE: 'Laptop',
+  TRAVEL: 'Plane',
+  INVESTMENT: 'TrendingUp',
+  DEBT_PAYOFF: 'Layers',
+  OTHER: 'Target',
+};
+
+import { renderGoalCategoryIcon } from '../../utils/goalCategoryIcon';
+export { renderGoalCategoryIcon };
 
 export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
   isOpen,
@@ -45,268 +75,439 @@ export const FinancialGoalFormModal: React.FC<FinancialGoalFormModalProps> = ({
   goalToEdit,
   onSuccess,
 }) => {
-  const { saveFinancialGoal } = useFinancialData();
+  const { saveFinancialGoal, cashflowTransactions } = useFinancialData();
 
   const [name, setName] = useState<string>('');
   const [category, setCategory] = useState<FinancialGoalCategory>('SAVINGS');
   const [targetAmount, setTargetAmount] = useState<string>('');
-  const [baselineAmount, setBaselineAmount] = useState<string>('');
+  const [baselineAmount, setBaselineAmount] = useState<string>('0');
   const [targetDate, setTargetDate] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const isSubmittingRef = useRef<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const submitGuardRef = useRef(createAsyncSubmitGuard());
+  const prevIsOpenRef = useRef(false);
+  const [initialSnapshot, setInitialSnapshot] = useState<string>('');
+
   useEffect(() => {
-    if (isOpen) {
-      setErrorMessage(null);
-      setIsSubmitting(false);
-      if (goalToEdit) {
-        setName(goalToEdit.name);
-        setCategory(goalToEdit.category);
-        setTargetAmount(String(goalToEdit.targetAmount));
-        setBaselineAmount(goalToEdit.baselineAmount ? String(goalToEdit.baselineAmount) : '0');
-        setTargetDate(goalToEdit.targetDate || '');
-        setNotes(goalToEdit.notes || '');
-      } else {
-        setName('');
-        setCategory('SAVINGS');
-        setTargetAmount('');
-        setBaselineAmount('0');
-        setTargetDate('');
-        setNotes('');
-      }
+    const justOpened = isOpen && !prevIsOpenRef.current;
+    prevIsOpenRef.current = isOpen;
+    if (!justOpened) return;
+
+    setErrorMessage(null);
+    setIsSubmitting(false);
+
+    if (goalToEdit) {
+      const snap = {
+        name: goalToEdit.name,
+        category: goalToEdit.category,
+        targetAmount: String(goalToEdit.targetAmount),
+        baselineAmount: goalToEdit.baselineAmount ? String(goalToEdit.baselineAmount) : '0',
+        targetDate: goalToEdit.targetDate || '',
+        notes: goalToEdit.notes || '',
+      };
+      setName(snap.name);
+      setCategory(snap.category);
+      setTargetAmount(snap.targetAmount);
+      setBaselineAmount(snap.baselineAmount);
+      setTargetDate(snap.targetDate);
+      setNotes(snap.notes);
+      setInitialSnapshot(JSON.stringify(snap));
+    } else {
+      const snap = {
+        name: '',
+        category: 'SAVINGS' as FinancialGoalCategory,
+        targetAmount: '',
+        baselineAmount: '0',
+        targetDate: '',
+        notes: '',
+      };
+      setName(snap.name);
+      setCategory(snap.category);
+      setTargetAmount(snap.targetAmount);
+      setBaselineAmount(snap.baselineAmount);
+      setTargetDate(snap.targetDate);
+      setNotes(snap.notes);
+      setInitialSnapshot(JSON.stringify(snap));
     }
   }, [isOpen, goalToEdit]);
 
+  const currentSnapshot = JSON.stringify({
+    name,
+    category,
+    targetAmount,
+    baselineAmount,
+    targetDate,
+    notes,
+  });
+
+  const isDirty = isOpen && initialSnapshot !== '' && currentSnapshot !== initialSnapshot;
+
+  const { showDiscardConfirm, requestClose, confirmDiscard, cancelDiscard } =
+    useStudioUnsavedGuard({
+      formId: 'financial-goal-form-modal',
+      isOpen,
+      isDirty,
+      isBusy: isSubmitting,
+      onConfirmClose: onClose,
+    });
+
+  const parsedTarget = roundCurrency(parseFloat(targetAmount) || 0);
+  const parsedBaseline = roundCurrency(parseFloat(baselineAmount) || 0);
+
+  const existingCashflowTotal = useMemo(() => {
+    if (!goalToEdit) return 0;
+    return calculateGoalProgress(goalToEdit, cashflowTransactions || [])
+      .cashflowContributionsTotal;
+  }, [goalToEdit, cashflowTransactions]);
+
+  const projectedProgress = roundCurrency(Math.max(0, parsedBaseline) + existingCashflowTotal);
+  const projectedRemaining = Math.max(0, roundCurrency(parsedTarget - projectedProgress));
+  const projectedPct =
+    parsedTarget > 0 ? Math.min(100, Math.round((projectedProgress / parsedTarget) * 100)) : 0;
+
+  const planningGuidance = useMemo(() => {
+    if (parsedTarget <= 0) return null;
+    return computeGoalPlanningGuidance({
+      targetAmount: parsedTarget,
+      totalProgress: projectedProgress,
+      targetDate: targetDate || undefined,
+    });
+  }, [parsedTarget, projectedProgress, targetDate]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmittingRef.current || isSubmitting) return;
     setErrorMessage(null);
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setErrorMessage('Please enter a goal name');
+      setErrorMessage('Please enter a goal name.');
       return;
     }
 
-    const parsedTarget = parseFloat(targetAmount);
-    if (isNaN(parsedTarget) || parsedTarget <= 0) {
-      setErrorMessage('Target amount must be greater than ₹0');
+    if (Number.isNaN(parsedTarget) || parsedTarget <= 0) {
+      setErrorMessage('Target amount must be greater than ₹0.');
       return;
     }
 
-    const parsedBaseline = parseFloat(baselineAmount) || 0;
-    if (parsedBaseline < 0) {
-      setErrorMessage('Baseline amount cannot be negative');
+    if (Number.isNaN(parsedBaseline) || parsedBaseline < 0) {
+      setErrorMessage('Baseline saved amount cannot be negative.');
       return;
     }
 
-    isSubmittingRef.current = true;
-    setIsSubmitting(true);
-    try {
-      const selectedCategoryObj = CATEGORIES.find((c) => c.id === category);
-      const goalPayload: FinancialGoal = {
-        id: goalToEdit?.id || `goal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        name: trimmedName,
-        category,
-        targetAmount: parsedTarget,
-        baselineAmount: parsedBaseline,
-        targetDate: targetDate || undefined,
-        color: selectedCategoryObj?.color || '#10b981',
-        icon: selectedCategoryObj?.icon || 'Target',
-        notes: notes.trim() || undefined,
-        status: goalToEdit?.status || 'ACTIVE',
-        createdAt: goalToEdit?.createdAt || new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
+    await submitGuardRef.current.run(async () => {
+      setIsSubmitting(true);
+      try {
+        const goalPayload: FinancialGoal = {
+          id:
+            goalToEdit?.id ||
+            `goal_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: trimmedName,
+          category,
+          targetAmount: parsedTarget,
+          baselineAmount: parsedBaseline,
+          targetDate: targetDate || undefined,
+          color: CATEGORY_COLOR_HEX[category] || '#10b981',
+          icon: CATEGORY_ICON_NAME[category] || 'Target',
+          notes: notes.trim() || undefined,
+          status: goalToEdit?.status || 'ACTIVE',
+          createdAt: goalToEdit?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
 
-      await saveFinancialGoal(goalPayload);
-      onSuccess?.(
-        goalToEdit
-          ? `Updated goal "${goalPayload.name}"`
-          : `Created new goal "${goalPayload.name}" with target ${formatRupee(parsedTarget)}`
-      );
-      onClose();
-    } catch (err: any) {
-      console.error('Failed to save financial goal:', err);
-      setErrorMessage(err.message || 'Failed to save financial goal');
-    } finally {
-      isSubmittingRef.current = false;
-      setIsSubmitting(false);
-    }
+        await saveFinancialGoal(goalPayload);
+        onSuccess?.(
+          goalToEdit
+            ? `Updated goal "${goalPayload.name}"`
+            : `Created goal "${goalPayload.name}" with target ${formatRupee(parsedTarget)}`
+        );
+        onClose();
+      } catch (err: unknown) {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Failed to save financial goal.'
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    });
   };
 
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
-      title={goalToEdit ? 'Edit Financial Goal' : 'New Financial Goal'}
-      subtitle="Define a savings milestone to link with Cashflow income allocations"
-      maxWidth="max-w-lg"
+      onClose={requestClose}
+      closeOnEscape={!isSubmitting}
+      closeOnBackdrop={!isSubmitting}
+      disableClose={isSubmitting}
       id="cashflow-goal-form-modal"
+      title={goalToEdit ? 'Edit Financial Ambition' : 'New Financial Ambition'}
+      subtitle="Define a milestone funded by explicit Income Studio allocations"
+      maxWidth="max-w-lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+      <form onSubmit={handleSubmit} className="space-y-4 pt-1" data-ui-v2="true">
+        <StudioDiscardBanner
+          visible={showDiscardConfirm}
+          onKeepEditing={cancelDiscard}
+          onDiscard={confirmDiscard}
+        />
+
         {errorMessage && (
-          <div className="p-3 rounded-2xl bg-rose-950/80 border border-rose-800/80 text-rose-200 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span className="flex-1 font-medium">{errorMessage}</span>
+          <div
+            role="alert"
+            className="p-3 rounded-xl border text-xs flex items-start gap-2"
+            style={{
+              backgroundColor: 'var(--color-negative-soft)',
+              borderColor: 'var(--color-negative-border)',
+              color: 'var(--color-negative)',
+            }}
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="font-medium text-[var(--color-text-primary)]">{errorMessage}</span>
           </div>
         )}
 
-        {/* Goal Name */}
+        {/* 1. Target Amount Hero */}
+        <StudioAmountHero
+          id="goal-target-amount-input"
+          label="Target Milestone Amount"
+          value={targetAmount}
+          onChange={setTargetAmount}
+          tone="income"
+          presets={[25000, 50000, 100000, 250000, 500000]}
+          presetMode="set"
+          calculatorToggleId="goal-target-calculator-toggle"
+          disabled={isSubmitting}
+        />
+
+        {/* 2. Goal Name */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 font-heading">
-            <Target className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Goal Name *</span>
+          <label
+            htmlFor="goal-name-input"
+            className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]"
+          >
+            Milestone Name *
           </label>
           <input
             type="text"
             id="goal-name-input"
             value={name}
+            disabled={isSubmitting}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Emergency Fund, Bali Vacation, New Car..."
+            placeholder="e.g. Emergency Reserve, Japan Trip, Home Downpayment"
             required
             maxLength={60}
-            className="w-full py-2.5 px-3 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50 text-white text-sm font-medium placeholder:text-slate-600 transition-all"
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)] focus:outline-none text-base sm:text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)]"
           />
         </div>
 
-        {/* Category Selector */}
+        {/* 3. Semantic Category Picker */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 font-heading">
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Category *</span>
-          </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {CATEGORIES.map((cat) => (
-              <button
-                type="button"
-                key={cat.id}
-                onClick={() => setCategory(cat.id)}
-                className={`p-2.5 rounded-xl border text-left flex items-center gap-2 transition-all cursor-pointer ${
-                  category === cat.id
-                    ? 'bg-emerald-950/50 border-emerald-500/80 text-white shadow-sm'
-                    : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-                }`}
-              >
-                <div
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                />
-                <span className="text-xs font-semibold truncate font-heading">{cat.name}</span>
-              </button>
-            ))}
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]">
+            Ambition Category
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {CATEGORY_ORDER.map((catId) => {
+              const iden = GOAL_CATEGORY_IDENTITIES[catId];
+              const active = category === catId;
+              return (
+                <button
+                  key={catId}
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => setCategory(catId)}
+                  className={cn(
+                    'min-h-[44px] px-3 py-2 rounded-xl border text-left inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap',
+                    active
+                      ? 'bg-[var(--color-bg-card)] border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
+                      : 'bg-[var(--color-bg-subtle)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
+                  )}
+                >
+                  <span
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: iden.softBgVar,
+                      color: iden.accentVar,
+                    }}
+                  >
+                    {renderGoalCategoryIcon(catId, 'w-3.5 h-3.5')}
+                  </span>
+                  <span className="text-xs font-semibold">{iden.shortLabel}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Target Amount & Baseline Amount */}
+        {/* 4. Baseline Saved & Target Date */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* Target Amount */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 font-heading">
-              Target Amount (₹) *
+            <label
+              htmlFor="goal-baseline-amount-input"
+              className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]"
+            >
+              Prior Saved Baseline (₹)
             </label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-mono text-xs">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-dim)] text-xs font-semibold">
                 ₹
               </span>
               <input
                 type="number"
-                id="goal-target-amount-input"
-                step="any"
-                min="1"
-                value={targetAmount}
-                onChange={(e) => setTargetAmount(e.target.value)}
-                placeholder="100000"
-                required
-                className="w-full py-2.5 pl-7 pr-3 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-emerald-500 text-white text-sm font-mono font-bold"
-              />
-            </div>
-          </div>
-
-          {/* Baseline Saved Amount */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-300 font-heading">
-              Baseline / Saved (₹)
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 font-mono text-xs">
-                ₹
-              </span>
-              <input
-                type="number"
+                inputMode="decimal"
                 id="goal-baseline-amount-input"
                 step="any"
                 min="0"
                 value={baselineAmount}
+                disabled={isSubmitting}
                 onChange={(e) => setBaselineAmount(e.target.value)}
                 placeholder="0"
-                className="w-full py-2.5 pl-7 pr-3 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-cyan-500 text-white text-sm font-mono font-bold"
+                className="w-full min-h-[44px] pl-7 pr-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)] focus:outline-none text-base sm:text-sm font-semibold af-tabular-num text-[var(--color-text-primary)]"
               />
             </div>
-            <p className="text-[10px] text-slate-400">
-              Prior savings before Cashflow tracking
+            <p className="text-[11px] text-[var(--color-text-dim)]">
+              Starting attribution only; does not alter bank cash.
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="goal-target-date-input"
+              className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)] inline-flex items-center gap-1"
+            >
+              <Calendar className="w-3 h-3 text-[var(--color-accent-primary)]" />
+              <span>Target Date (Optional)</span>
+            </label>
+            <input
+              type="date"
+              id="goal-target-date-input"
+              value={targetDate}
+              disabled={isSubmitting}
+              onChange={(e) => setTargetDate(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)] focus:outline-none text-base sm:text-sm text-[var(--color-text-primary)] cursor-pointer"
+            />
           </div>
         </div>
 
-        {/* Target Date */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 font-heading">
-            <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Target Completion Date (Optional)</span>
-          </label>
-          <input
-            type="date"
-            id="goal-target-date-input"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-            className="w-full py-2 px-3 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-cyan-500 text-white text-xs font-mono cursor-pointer"
-          />
-        </div>
+        {/* 5. Live Progress & Planning Preview */}
+        {parsedTarget > 0 && (
+          <div
+            id="goal-form-live-preview"
+            className="p-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] space-y-2.5"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]">
+                {goalToEdit ? 'Updated Target Preview' : 'Milestone Preview'}
+              </span>
+              <span
+                className="font-semibold af-tabular-num"
+                style={{ color: 'var(--color-positive)' }}
+              >
+                {projectedPct}% funded
+              </span>
+            </div>
 
-        {/* Notes */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs af-tabular-num">
+              {goalToEdit && (
+                <div>
+                  <span className="text-[11px] text-[var(--color-text-dim)] block">
+                    Previous Target
+                  </span>
+                  <span className="font-semibold text-[var(--color-text-secondary)]">
+                    {formatRupee(goalToEdit.targetAmount)}
+                  </span>
+                </div>
+              )}
+              <div>
+                <span className="text-[11px] text-[var(--color-text-dim)] block">
+                  Recorded Progress
+                </span>
+                <span className="font-semibold text-[var(--color-text-primary)]">
+                  {formatRupee(projectedProgress)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] text-[var(--color-text-dim)] block">
+                  Remaining
+                </span>
+                <span className="font-semibold text-[var(--color-text-primary)]">
+                  {formatRupee(projectedRemaining)}
+                </span>
+              </div>
+              {!goalToEdit && planningGuidance?.requiredMonthlyAllocation !== null && planningGuidance && (
+                <div>
+                  <span className="text-[11px] text-[var(--color-text-dim)] block">
+                    Simple Pace
+                  </span>
+                  <span className="font-semibold text-[var(--color-accent-primary)]">
+                    {formatRupee(planningGuidance.requiredMonthlyAllocation)}/mo
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {goalToEdit && existingCashflowTotal > 0 && (
+              <p className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
+                Linked Income contributions ({formatRupee(existingCashflowTotal)}) are preserved
+                automatically.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* 6. Notes */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 font-heading">
-            <FileText className="w-3.5 h-3.5 text-slate-400" />
-            <span>Notes / Strategic Plan (Optional)</span>
+          <label
+            htmlFor="goal-notes-input"
+            className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-muted)]"
+          >
+            Strategic Notes (Optional)
           </label>
           <input
             type="text"
             id="goal-notes-input"
             value={notes}
+            disabled={isSubmitting}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="e.g. Save ₹5,000 monthly from primary salary inflow..."
+            placeholder="e.g. Allocate ₹5,000 monthly from salary inflow"
             maxLength={200}
-            className="w-full py-2 px-3 rounded-xl bg-slate-900/90 border border-slate-700/90 focus:border-cyan-500 text-white text-xs placeholder:text-slate-600"
+            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] focus:border-[var(--color-accent-primary)] focus:outline-none text-base sm:text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)]"
           />
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+        {/* Accounting Neutrality Note */}
+        <div className="flex items-start gap-2 text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--color-positive)]" />
+          <span>
+            Creating or editing a goal never creates money, records income, or alters your net
+            worth. Progress is tracked strictly from baseline plus linked Income Studio entries.
+          </span>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-[var(--color-divider)]">
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={isSubmitting}
-            className="py-2 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all cursor-pointer font-heading"
+            className="af-btn-secondary min-h-[44px] px-4 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             id="save-financial-goal-btn"
-            disabled={isSubmitting}
-            className="py-2 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-lg shadow-emerald-900/30 flex items-center gap-2 transition-all cursor-pointer font-heading"
+            disabled={isSubmitting || parsedTarget <= 0}
+            className="min-h-[44px] px-5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-opacity hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
+            style={{
+              backgroundColor: 'var(--color-positive)',
+              color: 'var(--color-text-inverse)',
+            }}
           >
-            {isSubmitting ? (
-              <span>Saving...</span>
-            ) : (
-              <>
-                <Check className="w-4 h-4 stroke-[2.5]" />
-                <span>{goalToEdit ? 'Save Changes' : 'Create Goal'}</span>
-              </>
-            )}
+            <Check className="w-4 h-4" />
+            <span>
+              {isSubmitting ? 'Saving...' : goalToEdit ? 'Save Changes' : 'Create Goal'}
+            </span>
           </button>
         </div>
       </form>

@@ -54,7 +54,7 @@ export const FinancialGoalsHomeCard: React.FC<FinancialGoalsHomeCardProps> = ({
         </div>
 
         <div className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] mt-1">
-          <span>Goals Hub</span>
+          <span>Ambition Studio</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
         </div>
       </div>

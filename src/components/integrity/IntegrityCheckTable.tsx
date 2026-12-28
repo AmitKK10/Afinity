@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -24,8 +24,23 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<IntegrityStatus | 'ALL'>('ALL');
   const [expandedCheckId, setExpandedCheckId] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(50);
+
+  const statusCounts = useMemo(() => {
+    let error = 0;
+    let warning = 0;
+    let pass = 0;
+    for (let i = 0; i < checks.length; i++) {
+      const s = checks[i].status;
+      if (s === 'ERROR') error += 1;
+      else if (s === 'WARNING') warning += 1;
+      else pass += 1;
+    }
+    return { error, warning, pass };
+  }, [checks]);
 
   const filteredChecks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return checks.filter((c) => {
       const matchesStatus =
         statusFilter === 'ALL'
@@ -36,8 +51,7 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
 
       if (!matchesStatus) return false;
 
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
+      if (!q) return true;
       return (
         c.title.toLowerCase().includes(q) ||
         c.description.toLowerCase().includes(q) ||
@@ -46,6 +60,15 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
       );
     });
   }, [checks, statusFilter, searchQuery]);
+
+  useEffect(() => {
+    setVisibleLimit(50);
+  }, [statusFilter, searchQuery, checks.length]);
+
+  const pagedChecks = useMemo(
+    () => filteredChecks.slice(0, visibleLimit),
+    [filteredChecks, visibleLimit]
+  );
 
   const toggleExpand = (id: string) => {
     setExpandedCheckId((prev) => (prev === id ? null : id));
@@ -130,7 +153,7 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-            Errors ({checks.filter((c) => c.status === 'ERROR').length})
+            Errors ({statusCounts.error})
           </button>
           <button
             type="button"
@@ -143,7 +166,7 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-            Warnings ({checks.filter((c) => c.status === 'WARNING').length})
+            Warnings ({statusCounts.warning})
           </button>
           <button
             type="button"
@@ -155,7 +178,7 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
                 : 'text-slate-400 hover:text-slate-200'
             )}
           >
-            Passed ({checks.filter((c) => c.status === 'PASS' || c.status === 'INFO').length})
+            Passed ({statusCounts.pass})
           </button>
         </div>
       </div>
@@ -169,7 +192,7 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
         </div>
       ) : (
         <div className="space-y-2.5">
-          {filteredChecks.map((check) => {
+          {pagedChecks.map((check) => {
             const isExpanded = expandedCheckId === check.id;
 
             return (
@@ -288,6 +311,30 @@ export const IntegrityCheckTable: React.FC<IntegrityCheckTableProps> = ({ checks
               </div>
             );
           })}
+          {filteredChecks.length > pagedChecks.length && (
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>
+                Showing <strong className="text-white">{pagedChecks.length}</strong> of{' '}
+                <strong className="text-white">{filteredChecks.length}</strong> checks
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((prev) => prev + 50)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-500/50 text-slate-200 font-medium cursor-pointer"
+                >
+                  Load {Math.min(50, filteredChecks.length - pagedChecks.length)} more
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit(filteredChecks.length)}
+                  className="px-3 py-1.5 rounded-lg text-cyan-300 hover:underline font-medium cursor-pointer"
+                >
+                  Show all
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1062,8 +1062,11 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       setLastPriceRefreshSummary(summary);
-      // Reload fresh state to trigger recalculations
-      await refreshAllData();
+      // Reload only investments (avoid re-reading 20 stores & large cashflow ledger for price updates)
+      if (summary.totalUpdated > 0) {
+        const refreshedHoldings = await repository.getAllInvestments();
+        setInvestments(refreshedHoldings);
+      }
       return summary;
     } finally {
       setIsPriceRefreshing(false);

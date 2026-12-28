@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -137,10 +137,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Static same-origin assets
+  const isImmutableHashedAsset =
+    requestUrl.pathname.startsWith('/assets/') &&
+    /-[A-Za-z0-9_-]{6,}\.(js|mjs|css|woff2|woff|svg|png|jpg|jpeg|webp)$/i.test(requestUrl.pathname);
+
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
-        // Refresh cache safely in the background
+        // Vite hashed build artifacts are content-addressed & immutable: serve directly with zero redundant network revalidation
+        if (isImmutableHashedAsset) {
+          return cachedResponse;
+        }
+
+        // Refresh mutable non-hashed assets (manifest, icons) safely in the background
         fetch(request)
           .then((networkResponse) => {
             if (isCacheableResponse(request, networkResponse)) {

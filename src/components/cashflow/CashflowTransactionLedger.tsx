@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -66,7 +66,7 @@ interface CashflowTransactionLedgerProps {
   onAddExpense: () => void;
 }
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 const MODE_ICONS: Record<CashflowDisplayMode, React.FC<{ className?: string }>> = {
   editorial: LayoutList,
@@ -136,7 +136,28 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
   const [collapsedDays, setCollapsedDays] = useState<Record<string, boolean>>({});
   const [collapsedCats, setCollapsedCats] = useState<Record<string, boolean>>({});
 
-  // Reset pagination when filters/period/sort change size significantly
+  // Reset pagination whenever period, sort, or filter count changes
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [periodLabel, sortBy, activeFilterCount]);
+
+  // O(1) lookup index for split-expense Khatabook settlements (avoids linear scans per row)
+  const khatabookLookup = useMemo(() => {
+    const byId = new Map<string, KhatabookEntry>();
+    const byTxAndPerson = new Map<string, KhatabookEntry>();
+    for (let i = 0; i < (khatabookEntries || []).length; i++) {
+      const k = khatabookEntries[i];
+      if (k.id) byId.set(k.id, k);
+      if (k.cashflowTransactionId && k.personName) {
+        byTxAndPerson.set(
+          `${k.cashflowTransactionId}::${k.personName.trim().toLowerCase()}`,
+          k
+        );
+      }
+    }
+    return { byId, byTxAndPerson };
+  }, [khatabookEntries]);
+
   const effectiveVisibleCount = Math.min(visibleLimit, transactions.length);
   const pagedTransactions = useMemo(
     () => transactions.slice(0, effectiveVisibleCount),
@@ -179,7 +200,7 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
       <article
         key={tx.id}
         className={cn(
-          'group transition-colors hover:bg-[var(--color-bg-hover)] min-w-0',
+          'group transition-colors hover:bg-[var(--color-bg-hover)] min-w-0 [content-visibility:auto] [contain-intrinsic-size:0_76px]',
           compact ? 'py-2.5 px-3' : 'py-3.5 px-3 sm:px-4'
         )}
       >
@@ -267,12 +288,11 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
                   <span>Your share {formatRupee(tx.splitDetails.myShare)}</span>
                   {tx.splitDetails.participants && tx.splitDetails.participants.length > 0
                     ? tx.splitDetails.participants.map((p, idx) => {
-                        const linkedKb = (khatabookEntries || []).find(
-                          (k) =>
-                            (p.khatabookEntryId && k.id === p.khatabookEntryId) ||
-                            (k.cashflowTransactionId === tx.id &&
-                              k.personName.trim().toLowerCase() === p.personName.trim().toLowerCase())
-                        );
+                        const linkedKb =
+                          (p.khatabookEntryId ? khatabookLookup.byId.get(p.khatabookEntryId) : undefined) ||
+                          khatabookLookup.byTxAndPerson.get(
+                            `${tx.id}::${p.personName.trim().toLowerCase()}`
+                          );
                         const isSettled = Boolean(p.isSettled || linkedKb?.isSettled);
                         return (
                           <span key={idx} className="inline-flex items-center gap-1.5">
@@ -520,7 +540,7 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
                       className="min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center af-tabular-num"
                       style={{
                         backgroundColor: 'var(--color-accent-primary)',
-                        color: 'var(--color-accent-contrast)',
+                        color: 'var(--color-text-inverse)',
                       }}
                     >
                       {activeFilterCount}
@@ -702,7 +722,7 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
                           className="min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer hover:opacity-90"
                           style={{
                             backgroundColor: 'var(--color-accent-primary)',
-                            color: 'var(--color-accent-contrast)',
+                            color: 'var(--color-text-inverse)',
                           }}
                         >
                           Record
@@ -757,7 +777,7 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
                   className="min-h-[40px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   style={{
                     backgroundColor: 'var(--color-accent-primary)',
-                    color: 'var(--color-accent-contrast)',
+                    color: 'var(--color-text-inverse)',
                   }}
                 >
                   <Plus className="w-3.5 h-3.5" />

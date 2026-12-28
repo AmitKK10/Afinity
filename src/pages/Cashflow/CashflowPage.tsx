@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { Modal } from '../../components/ui/Modal';
+import { PageSkeleton } from '../../components/ui/PageState';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { repository } from '../../services/repository';
 import { formatFinancialDate, formatRupee } from '../../utils/formatters';
@@ -17,6 +18,7 @@ import {
   computeCashflowOverview,
   computeCategorySpendingDistribution,
   exportCashflowTransactionsCsv,
+  extractCashflowFacets,
   filterCashflowTransactions,
   loadCashflowDisplayMode,
   resolvePeriodDateRange,
@@ -44,36 +46,80 @@ import type {
 } from '../../types';
 import type { MoneyManagerParseResult } from '../../services/moneyManagerParser';
 import type { FinancialStateComparison } from '../../services/moneyManagerImportService';
+import type { InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
+import type { InitialIncomeValues } from '../../components/cashflow/AddIncomeModal';
+import type { InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
+import type { InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
+import type { InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
 import { CashflowHero } from '../../components/cashflow/CashflowHero';
 import { CashflowMonthlyOverview } from '../../components/cashflow/CashflowMonthlyOverview';
 import { CashflowTransactionLedger } from '../../components/cashflow/CashflowTransactionLedger';
 import { CashflowSpendingCard } from '../../components/cashflow/CashflowSpendingCard';
-import { CashflowFilterSheet } from '../../components/cashflow/CashflowFilterSheet';
-import { CashflowConfirmModal } from '../../components/cashflow/CashflowConfirmModal';
 import { BudgetProgressCard } from '../../components/cashflow/BudgetProgressCard';
 import { FinancialGoalsCard } from '../../components/cashflow/FinancialGoalsCard';
-import { AddExpenseModal, InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
-import { AddIncomeModal, InitialIncomeValues } from '../../components/cashflow/AddIncomeModal';
-import { TransferMoneyModal, InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
-import { RecordCardPaymentModal, InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
-import { KhatabookSettlementModal } from '../../components/khatabook/KhatabookSettlementModal';
-import { RefundExpenseModal } from '../../components/cashflow/RefundExpenseModal';
-import { EditTrackingOnlyTransactionModal } from '../../components/cashflow/EditTrackingOnlyTransactionModal';
-import { CashflowAnalyticsView } from '../../components/cashflow/CashflowAnalyticsView';
-import { CashflowUpcomingView } from '../../components/cashflow/CashflowUpcomingView';
-import { ManageRecurringCommitmentsModal } from '../../components/cashflow/ManageRecurringCommitmentsModal';
-import { TransactionAuditInspectorModal } from '../../components/cashflow/TransactionAuditInspectorModal';
-import { BudgetCommandCenterModal } from '../../components/cashflow/BudgetCommandCenterModal';
-import { CategoryBudgetFormModal } from '../../components/cashflow/CategoryBudgetFormModal';
-import { FinancialGoalsHubModal } from '../../components/cashflow/FinancialGoalsHubModal';
-import { FinancialGoalFormModal } from '../../components/cashflow/FinancialGoalFormModal';
-import {
-  RecordInvestmentModal,
-  InitialInvestmentContributionValues,
-} from '../../components/cashflow/RecordInvestmentModal';
-import { MoneyManagerImportModal } from '../../components/cashflow/MoneyManagerImportModal';
-import { MoneyManagerReconciliationModal } from '../../components/cashflow/MoneyManagerReconciliationModal';
 import { cn } from '../../utils/cn';
+
+// Lazy-load secondary views and heavy workflow modals so opening Cashflow never parses/mounts unused trees
+const CashflowAnalyticsView = lazy(() =>
+  import('../../components/cashflow/CashflowAnalyticsView').then((m) => ({ default: m.CashflowAnalyticsView }))
+);
+const CashflowUpcomingView = lazy(() =>
+  import('../../components/cashflow/CashflowUpcomingView').then((m) => ({ default: m.CashflowUpcomingView }))
+);
+const CashflowFilterSheet = lazy(() =>
+  import('../../components/cashflow/CashflowFilterSheet').then((m) => ({ default: m.CashflowFilterSheet }))
+);
+const CashflowConfirmModal = lazy(() =>
+  import('../../components/cashflow/CashflowConfirmModal').then((m) => ({ default: m.CashflowConfirmModal }))
+);
+const AddExpenseModal = lazy(() =>
+  import('../../components/cashflow/AddExpenseModal').then((m) => ({ default: m.AddExpenseModal }))
+);
+const AddIncomeModal = lazy(() =>
+  import('../../components/cashflow/AddIncomeModal').then((m) => ({ default: m.AddIncomeModal }))
+);
+const TransferMoneyModal = lazy(() =>
+  import('../../components/cashflow/TransferMoneyModal').then((m) => ({ default: m.TransferMoneyModal }))
+);
+const RecordCardPaymentModal = lazy(() =>
+  import('../../components/forms/RecordCardPaymentModal').then((m) => ({ default: m.RecordCardPaymentModal }))
+);
+const KhatabookSettlementModal = lazy(() =>
+  import('../../components/khatabook/KhatabookSettlementModal').then((m) => ({ default: m.KhatabookSettlementModal }))
+);
+const RefundExpenseModal = lazy(() =>
+  import('../../components/cashflow/RefundExpenseModal').then((m) => ({ default: m.RefundExpenseModal }))
+);
+const EditTrackingOnlyTransactionModal = lazy(() =>
+  import('../../components/cashflow/EditTrackingOnlyTransactionModal').then((m) => ({ default: m.EditTrackingOnlyTransactionModal }))
+);
+const ManageRecurringCommitmentsModal = lazy(() =>
+  import('../../components/cashflow/ManageRecurringCommitmentsModal').then((m) => ({ default: m.ManageRecurringCommitmentsModal }))
+);
+const TransactionAuditInspectorModal = lazy(() =>
+  import('../../components/cashflow/TransactionAuditInspectorModal').then((m) => ({ default: m.TransactionAuditInspectorModal }))
+);
+const BudgetCommandCenterModal = lazy(() =>
+  import('../../components/cashflow/BudgetCommandCenterModal').then((m) => ({ default: m.BudgetCommandCenterModal }))
+);
+const CategoryBudgetFormModal = lazy(() =>
+  import('../../components/cashflow/CategoryBudgetFormModal').then((m) => ({ default: m.CategoryBudgetFormModal }))
+);
+const FinancialGoalsHubModal = lazy(() =>
+  import('../../components/cashflow/FinancialGoalsHubModal').then((m) => ({ default: m.FinancialGoalsHubModal }))
+);
+const FinancialGoalFormModal = lazy(() =>
+  import('../../components/cashflow/FinancialGoalFormModal').then((m) => ({ default: m.FinancialGoalFormModal }))
+);
+const RecordInvestmentModal = lazy(() =>
+  import('../../components/cashflow/RecordInvestmentModal').then((m) => ({ default: m.RecordInvestmentModal }))
+);
+const MoneyManagerImportModal = lazy(() =>
+  import('../../components/cashflow/MoneyManagerImportModal').then((m) => ({ default: m.MoneyManagerImportModal }))
+);
+const MoneyManagerReconciliationModal = lazy(() =>
+  import('../../components/cashflow/MoneyManagerReconciliationModal').then((m) => ({ default: m.MoneyManagerReconciliationModal }))
+);
 
 interface CashflowPageProps {
   onToast?: (message: string) => void;
@@ -122,6 +168,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     resetAndSeedSmartSplitTestData,
     saveCategoryBudget,
     settings,
+    updateUserSettings,
     refreshAllData,
   } = useFinancialData();
 
@@ -197,8 +244,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
 
   const handleToggleDefaultRecordingMode = async (nextMode: 'TRACKING_ONLY' | 'LINKED_ACCOUNTING') => {
     try {
-      await repository.updateSettings({ defaultCashflowRecordingMode: nextMode });
-      await refreshAllData();
+      await updateUserSettings({ defaultCashflowRecordingMode: nextMode });
       onToast?.(
         nextMode === 'TRACKING_ONLY'
           ? 'New manual Cashflow entries now default to Tracking Only (₹0 balance impact).'
@@ -268,43 +314,17 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     return count;
   }, [sourceFilter, typeFilter, categoryFilter, subcategoryFilter, accountFilter, batchFilter, minAmount, maxAmount]);
 
-  // Available facet options for Filter Sheet
-  const availableCategories = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          (cashflowTransactions || [])
-            .map((t) => t.categoryName)
-            .filter(Boolean) as string[]
-        )
-      ).sort((a, b) => a.localeCompare(b)),
-    [cashflowTransactions]
-  );
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
-  const availableSubcategories = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          (cashflowTransactions || [])
-            .filter((t) => categoryFilter === 'ALL' || (t.categoryName || 'Uncategorized') === categoryFilter)
-            .map((t) => t.subcategoryName)
-            .filter(Boolean) as string[]
-        )
-      ).sort((a, b) => a.localeCompare(b)),
-    [cashflowTransactions, categoryFilter]
+  // Single-pass facet extraction; build sorted dropdown sets only when Filter Sheet is open
+  const facets = useMemo(
+    () => extractCashflowFacets(cashflowTransactions || [], categoryFilter, isFilterSheetOpen),
+    [cashflowTransactions, categoryFilter, isFilterSheetOpen]
   );
-
-  const availableAccounts = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          (cashflowTransactions || [])
-            .flatMap((t) => [t.sourceAccountName || t.paymentSourceName, t.sourceToAccountName || t.destinationName])
-            .filter(Boolean) as string[]
-        )
-      ).sort((a, b) => a.localeCompare(b)),
-    [cashflowTransactions]
-  );
+  const availableCategories = facets.availableCategories;
+  const availableSubcategories = facets.availableSubcategories;
+  const availableAccounts = facets.availableAccounts;
+  const mmImportedCount = facets.mmImportedCount;
 
   const availableBatches = useMemo(() => {
     const batches = settings?.moneyManagerImportBatches || [];
@@ -313,11 +333,6 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       label: `${b.fileName} (${b.recordCount.toLocaleString('en-IN')})`,
     }));
   }, [settings?.moneyManagerImportBatches]);
-
-  const mmImportedCount = useMemo(
-    () => (cashflowTransactions || []).filter((t) => t.source === 'MONEY_MANAGER').length,
-    [cashflowTransactions]
-  );
 
   // Filter & Sort transactions
   const filterCriteria: CashflowFilterCriteria = useMemo(
@@ -332,7 +347,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       batchFilter,
       minAmount,
       maxAmount,
-      searchQuery,
+      searchQuery: deferredSearchQuery,
     }),
     [
       dateRange.startDate,
@@ -345,7 +360,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       batchFilter,
       minAmount,
       maxAmount,
-      searchQuery,
+      deferredSearchQuery,
     ]
   );
 
@@ -387,30 +402,41 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     [filteredTransactions]
   );
 
-  // Scheduled Occurrences (current month badge + active period list)
-  const pendingUpcomingOccurrences = useMemo<ScheduledEventOccurrence[]>(() => {
-    const commitments = getEffectiveRecurringCommitments({ recurringCommitments } as any);
+  // Scheduled Occurrences — computed once for current month and reused when active period matches
+  const currentMonthWindow = useMemo(() => {
     const y = todayRef.getFullYear();
     const m = todayRef.getMonth();
     const start = `${y}-${String(m + 1).padStart(2, '0')}-01`;
     const lastDay = new Date(y, m + 1, 0).getDate();
     const end = `${y}-${String(m + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-    const occs = generateScheduledOccurrences({
+    return { start, end };
+  }, [todayRef]);
+
+  const currentMonthOccurrences = useMemo<ScheduledEventOccurrence[]>(() => {
+    const commitments = getEffectiveRecurringCommitments({ recurringCommitments } as any);
+    return generateScheduledOccurrences({
       commitments,
       sips: sips || [],
       creditCards: creditCards || [],
       bankAccounts: bankAccounts || [],
       cashflowTransactions: cashflowTransactions || [],
       skippedOccurrences: skippedOccurrences || {},
-      startDate: start,
-      endDate: end,
+      startDate: currentMonthWindow.start,
+      endDate: currentMonthWindow.end,
       refDate: todayRef,
     });
-    return occs.filter((o) => o.status === 'UPCOMING' || o.status === 'DUE');
-  }, [recurringCommitments, sips, creditCards, bankAccounts, cashflowTransactions, skippedOccurrences, todayRef]);
+  }, [recurringCommitments, sips, creditCards, bankAccounts, cashflowTransactions, skippedOccurrences, currentMonthWindow, todayRef]);
+
+  const pendingUpcomingOccurrences = useMemo<ScheduledEventOccurrence[]>(
+    () => currentMonthOccurrences.filter((o) => o.status === 'UPCOMING' || o.status === 'DUE'),
+    [currentMonthOccurrences]
+  );
 
   const periodOccurrences = useMemo<ScheduledEventOccurrence[]>(() => {
     if (!dateRange.startDate || !dateRange.endDate) return pendingUpcomingOccurrences;
+    if (dateRange.startDate === currentMonthWindow.start && dateRange.endDate === currentMonthWindow.end) {
+      return currentMonthOccurrences;
+    }
     const commitments = getEffectiveRecurringCommitments({ recurringCommitments } as any);
     return generateScheduledOccurrences({
       commitments,
@@ -426,6 +452,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
   }, [
     dateRange.startDate,
     dateRange.endDate,
+    currentMonthWindow,
+    currentMonthOccurrences,
     pendingUpcomingOccurrences,
     recurringCommitments,
     sips,
@@ -803,19 +831,23 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
 
       {activeTab === 'analytics' ? (
         <ErrorBoundary compact fallbackTitle="Cashflow analytics unavailable">
-          <CashflowAnalyticsView />
+          <Suspense fallback={<PageSkeleton />}>
+            <CashflowAnalyticsView />
+          </Suspense>
         </ErrorBoundary>
       ) : activeTab === 'upcoming' ? (
         <ErrorBoundary compact fallbackTitle="Upcoming events unavailable">
-          <CashflowUpcomingView
-            onRecordExpense={handleRecordExpenseFromUpcoming}
-            onRecordIncome={handleRecordIncomeFromUpcoming}
-            onRecordTransfer={handleRecordTransferFromUpcoming}
-            onRecordCardPayment={handleRecordCardPaymentFromUpcoming}
-            onRecordInvestment={handleRecordInvestmentFromUpcoming}
-            onInspectTransaction={(tx) => setInspectingTransaction(tx)}
-            onOpenManageCommitments={() => setIsManageCommitmentsOpen(true)}
-          />
+          <Suspense fallback={<PageSkeleton />}>
+            <CashflowUpcomingView
+              onRecordExpense={handleRecordExpenseFromUpcoming}
+              onRecordIncome={handleRecordIncomeFromUpcoming}
+              onRecordTransfer={handleRecordTransferFromUpcoming}
+              onRecordCardPayment={handleRecordCardPaymentFromUpcoming}
+              onRecordInvestment={handleRecordInvestmentFromUpcoming}
+              onInspectTransaction={(tx) => setInspectingTransaction(tx)}
+              onOpenManageCommitments={() => setIsManageCommitmentsOpen(true)}
+            />
+          </Suspense>
         </ErrorBoundary>
       ) : (
         <div className="space-y-5 min-w-0">
@@ -995,218 +1027,300 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         </div>
       )}
 
-      {/* Advanced Filter Sheet */}
-      <CashflowFilterSheet
-        isOpen={isFilterSheetOpen}
-        onClose={() => setIsFilterSheetOpen(false)}
-        criteria={filterCriteria}
-        availableCategories={availableCategories}
-        availableSubcategories={availableSubcategories}
-        availableAccounts={availableAccounts}
-        availableBatches={availableBatches}
-        matchedCount={filteredTransactions.length}
-        onUpdate={(patch) => {
-          if (patch.typeFilter !== undefined) setTypeFilter(patch.typeFilter);
-          if (patch.sourceFilter !== undefined) setSourceFilter(patch.sourceFilter);
-          if (patch.categoryFilter !== undefined) setCategoryFilter(patch.categoryFilter);
-          if (patch.subcategoryFilter !== undefined) setSubcategoryFilter(patch.subcategoryFilter);
-          if (patch.accountFilter !== undefined) setAccountFilter(patch.accountFilter);
-          if (patch.batchFilter !== undefined) setBatchFilter(patch.batchFilter);
-          if (patch.minAmount !== undefined) setMinAmount(patch.minAmount);
-          if (patch.maxAmount !== undefined) setMaxAmount(patch.maxAmount);
-        }}
-        onReset={handleResetFilters}
-      />
+      {/* Advanced Filter Sheet (Lazy + Conditional Mount) */}
+      {isFilterSheetOpen && (
+        <Suspense fallback={null}>
+          <CashflowFilterSheet
+            isOpen={isFilterSheetOpen}
+            onClose={() => setIsFilterSheetOpen(false)}
+            criteria={filterCriteria}
+            availableCategories={availableCategories}
+            availableSubcategories={availableSubcategories}
+            availableAccounts={availableAccounts}
+            availableBatches={availableBatches}
+            matchedCount={filteredTransactions.length}
+            onUpdate={(patch) => {
+              if (patch.typeFilter !== undefined) setTypeFilter(patch.typeFilter);
+              if (patch.sourceFilter !== undefined) setSourceFilter(patch.sourceFilter);
+              if (patch.categoryFilter !== undefined) setCategoryFilter(patch.categoryFilter);
+              if (patch.subcategoryFilter !== undefined) setSubcategoryFilter(patch.subcategoryFilter);
+              if (patch.accountFilter !== undefined) setAccountFilter(patch.accountFilter);
+              if (patch.batchFilter !== undefined) setBatchFilter(patch.batchFilter);
+              if (patch.minAmount !== undefined) setMinAmount(patch.minAmount);
+              if (patch.maxAmount !== undefined) setMaxAmount(patch.maxAmount);
+            }}
+            onReset={handleResetFilters}
+          />
+        </Suspense>
+      )}
 
       {/* Safe Tracking-Only Delete Confirmation */}
-      <CashflowConfirmModal
-        isOpen={Boolean(deletingTx)}
-        title="Delete Tracking-Only Transaction"
-        subtitle={deletingTx?.merchant || deletingTx?.description || deletingTx?.categoryName}
-        description="Removes this Tracking-Only entry from your Cashflow ledger. Because it is not linked to live account accounting, zero bank, cash, wallet, or card balances will change."
-        detailLines={
-          deletingTx
-            ? [
-                `Date: ${deletingTx.date}`,
-                `Amount: ${formatRupee(deletingTx.amount)}`,
-                'Live balance impact: ₹0.00',
-              ]
-            : undefined
-        }
-        confirmLabel="Delete Transaction"
-        tone="danger"
-        isBusy={isDeletingTx}
-        confirmId="confirm-delete-tracking-tx-btn"
-        onConfirm={handleConfirmDeleteTrackingOnly}
-        onCancel={() => setDeletingTx(null)}
-      />
+      {Boolean(deletingTx) && (
+        <Suspense fallback={null}>
+          <CashflowConfirmModal
+            isOpen={Boolean(deletingTx)}
+            title="Delete Tracking-Only Transaction"
+            subtitle={deletingTx?.merchant || deletingTx?.description || deletingTx?.categoryName}
+            description="Removes this Tracking-Only entry from your Cashflow ledger. Because it is not linked to live account accounting, zero bank, cash, wallet, or card balances will change."
+            detailLines={
+              deletingTx
+                ? [
+                    `Date: ${deletingTx.date}`,
+                    `Amount: ${formatRupee(deletingTx.amount)}`,
+                    'Live balance impact: ₹0.00',
+                  ]
+                : undefined
+            }
+            confirmLabel="Delete Transaction"
+            tone="danger"
+            isBusy={isDeletingTx}
+            confirmId="confirm-delete-tracking-tx-btn"
+            onConfirm={handleConfirmDeleteTrackingOnly}
+            onCancel={() => setDeletingTx(null)}
+          />
+        </Suspense>
+      )}
 
-      {/* Preserved Transaction & Workflow Modals */}
-      <AddExpenseModal
-        isOpen={isAddExpenseModalOpen}
-        onClose={() => {
-          setIsAddExpenseModalOpen(false);
-          setExpenseInitialValues(null);
-        }}
-        initialValues={expenseInitialValues}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {/* Preserved Transaction & Workflow Modals — Lazy + Mounted ONLY When Open */}
+      {isAddExpenseModalOpen && (
+        <Suspense fallback={null}>
+          <AddExpenseModal
+            isOpen={isAddExpenseModalOpen}
+            onClose={() => {
+              setIsAddExpenseModalOpen(false);
+              setExpenseInitialValues(null);
+            }}
+            initialValues={expenseInitialValues}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <AddIncomeModal
-        isOpen={isAddIncomeModalOpen}
-        onClose={() => {
-          setIsAddIncomeModalOpen(false);
-          setIncomeInitialValues(null);
-        }}
-        initialValues={incomeInitialValues}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {isAddIncomeModalOpen && (
+        <Suspense fallback={null}>
+          <AddIncomeModal
+            isOpen={isAddIncomeModalOpen}
+            onClose={() => {
+              setIsAddIncomeModalOpen(false);
+              setIncomeInitialValues(null);
+            }}
+            initialValues={incomeInitialValues}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <KhatabookSettlementModal
-        isOpen={!!settleEntry}
-        entry={settleEntry}
-        onClose={() => setSettleEntry(null)}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {Boolean(settleEntry) && (
+        <Suspense fallback={null}>
+          <KhatabookSettlementModal
+            isOpen={!!settleEntry}
+            entry={settleEntry}
+            onClose={() => setSettleEntry(null)}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <RefundExpenseModal
-        isOpen={Boolean(refundingTransaction)}
-        transaction={refundingTransaction}
-        onClose={() => setRefundingTransaction(null)}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {Boolean(refundingTransaction) && (
+        <Suspense fallback={null}>
+          <RefundExpenseModal
+            isOpen={Boolean(refundingTransaction)}
+            transaction={refundingTransaction}
+            onClose={() => setRefundingTransaction(null)}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <EditTrackingOnlyTransactionModal
-        isOpen={Boolean(editingTrackingTx)}
-        transaction={editingTrackingTx}
-        onClose={() => setEditingTrackingTx(null)}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {Boolean(editingTrackingTx) && (
+        <Suspense fallback={null}>
+          <EditTrackingOnlyTransactionModal
+            isOpen={Boolean(editingTrackingTx)}
+            transaction={editingTrackingTx}
+            onClose={() => setEditingTrackingTx(null)}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <MoneyManagerImportModal
-        isOpen={isMmImportModalOpen}
-        onClose={() => setIsMmImportModalOpen(false)}
-        onImportComplete={(res, parsed) => {
-          setMmReconParseResult(parsed);
-          setMmReconBalanceCmp(res.balanceComparison);
-          onToast?.(
-            `Imported ${res.batch.recordCount.toLocaleString('en-IN')} Money Manager records in Tracking-Only mode (₹0 balance impact).`
-          );
-        }}
-        onOpenReconciliation={(parsed, res) => {
-          setMmReconParseResult(parsed);
-          setMmReconBalanceCmp(res?.balanceComparison);
-          setIsMmReconModalOpen(true);
-        }}
-      />
+      {isMmImportModalOpen && (
+        <Suspense fallback={null}>
+          <MoneyManagerImportModal
+            isOpen={isMmImportModalOpen}
+            onClose={() => setIsMmImportModalOpen(false)}
+            onImportComplete={(res, parsed) => {
+              setMmReconParseResult(parsed);
+              setMmReconBalanceCmp(res.balanceComparison);
+              onToast?.(
+                `Imported ${res.batch.recordCount.toLocaleString('en-IN')} Money Manager records in Tracking-Only mode (₹0 balance impact).`
+              );
+            }}
+            onOpenReconciliation={(parsed, res) => {
+              setMmReconParseResult(parsed);
+              setMmReconBalanceCmp(res?.balanceComparison);
+              setIsMmReconModalOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <MoneyManagerReconciliationModal
-        isOpen={isMmReconModalOpen}
-        onClose={() => setIsMmReconModalOpen(false)}
-        initialParseResult={mmReconParseResult}
-        initialBalanceComparison={mmReconBalanceCmp}
-      />
+      {isMmReconModalOpen && (
+        <Suspense fallback={null}>
+          <MoneyManagerReconciliationModal
+            isOpen={isMmReconModalOpen}
+            onClose={() => setIsMmReconModalOpen(false)}
+            initialParseResult={mmReconParseResult}
+            initialBalanceComparison={mmReconBalanceCmp}
+          />
+        </Suspense>
+      )}
 
-      <TransferMoneyModal
-        isOpen={isTransferModalOpen}
-        onClose={() => {
-          setIsTransferModalOpen(false);
-          setTransferInitialValues(null);
-        }}
-        initialValues={transferInitialValues}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {isTransferModalOpen && (
+        <Suspense fallback={null}>
+          <TransferMoneyModal
+            isOpen={isTransferModalOpen}
+            onClose={() => {
+              setIsTransferModalOpen(false);
+              setTransferInitialValues(null);
+            }}
+            initialValues={transferInitialValues}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <RecordCardPaymentModal
-        isOpen={isPayCardModalOpen}
-        card={selectedCardForPayment}
-        initialValues={cardPaymentInitialValues}
-        onClose={() => {
-          setIsPayCardModalOpen(false);
-          setCardPaymentInitialValues(null);
-          setSelectedCardForPayment(null);
-        }}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {isPayCardModalOpen && (
+        <Suspense fallback={null}>
+          <RecordCardPaymentModal
+            isOpen={isPayCardModalOpen}
+            card={selectedCardForPayment}
+            initialValues={cardPaymentInitialValues}
+            onClose={() => {
+              setIsPayCardModalOpen(false);
+              setCardPaymentInitialValues(null);
+              setSelectedCardForPayment(null);
+            }}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <ManageRecurringCommitmentsModal
-        isOpen={isManageCommitmentsOpen}
-        onClose={() => setIsManageCommitmentsOpen(false)}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {isManageCommitmentsOpen && (
+        <Suspense fallback={null}>
+          <ManageRecurringCommitmentsModal
+            isOpen={isManageCommitmentsOpen}
+            onClose={() => setIsManageCommitmentsOpen(false)}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <TransactionAuditInspectorModal
-        isOpen={Boolean(inspectingTransaction)}
-        onClose={() => setInspectingTransaction(null)}
-        transaction={inspectingTransaction}
-        auditEvents={auditEvents}
-        balanceHistory={balanceHistory}
-        khatabookEntries={khatabookEntries}
-        onCopyTransaction={handleCopyTransaction}
-        onRefundTransaction={(tx) => setRefundingTransaction(tx)}
-        onEditTrackingOnly={(tx) => setEditingTrackingTx(tx)}
-        onDeleteTrackingOnly={(tx) => setDeletingTx(tx)}
-      />
+      {Boolean(inspectingTransaction) && (
+        <Suspense fallback={null}>
+          <TransactionAuditInspectorModal
+            isOpen={Boolean(inspectingTransaction)}
+            onClose={() => setInspectingTransaction(null)}
+            transaction={inspectingTransaction}
+            auditEvents={auditEvents}
+            balanceHistory={balanceHistory}
+            khatabookEntries={khatabookEntries}
+            onCopyTransaction={handleCopyTransaction}
+            onRefundTransaction={(tx) => setRefundingTransaction(tx)}
+            onEditTrackingOnly={(tx) => setEditingTrackingTx(tx)}
+            onDeleteTrackingOnly={(tx) => setDeletingTx(tx)}
+          />
+        </Suspense>
+      )}
 
-      <BudgetCommandCenterModal
-        isOpen={isBudgetCommandCenterOpen}
-        onClose={() => setIsBudgetCommandCenterOpen(false)}
-        onToast={(msg) => onToast?.(msg)}
-      />
+      {isBudgetCommandCenterOpen && (
+        <Suspense fallback={null}>
+          <BudgetCommandCenterModal
+            isOpen={isBudgetCommandCenterOpen}
+            onClose={() => setIsBudgetCommandCenterOpen(false)}
+            onToast={(msg) => onToast?.(msg)}
+            onViewTransactions={({ categoryName, subcategoryName, startDate, endDate }) => {
+              setTypeFilter('EXPENSE');
+              setCategoryFilter(categoryName);
+              setSubcategoryFilter(subcategoryName || 'ALL');
+              setPeriodPreset('custom');
+              setCustomStartDate(startDate);
+              setCustomEndDate(endDate);
+              setActiveTab('transactions');
+              setTransactionFilter('actual');
+            }}
+          />
+        </Suspense>
+      )}
 
-      <CategoryBudgetFormModal
-        isOpen={isAddBudgetModalOpen}
-        onClose={() => {
-          setIsAddBudgetModalOpen(false);
-          setBudgetToEdit(null);
-        }}
-        budget={budgetToEdit}
-        onSave={async (bgt) => {
-          await saveCategoryBudget(bgt);
-        }}
-        onToast={(msg) => onToast?.(msg)}
-      />
+      {isAddBudgetModalOpen && (
+        <Suspense fallback={null}>
+          <CategoryBudgetFormModal
+            isOpen={isAddBudgetModalOpen}
+            onClose={() => {
+              setIsAddBudgetModalOpen(false);
+              setBudgetToEdit(null);
+            }}
+            budget={budgetToEdit}
+            onSave={async (bgt) => {
+              await saveCategoryBudget(bgt);
+            }}
+            onToast={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <FinancialGoalsHubModal
-        isOpen={isFinancialGoalsHubOpen}
-        onClose={() => setIsFinancialGoalsHubOpen(false)}
-        onOpenAddGoal={() => {
-          setGoalToEdit(null);
-          setIsAddGoalModalOpen(true);
-        }}
-        onEditGoal={(g) => {
-          setGoalToEdit(g);
-          setIsAddGoalModalOpen(true);
-        }}
-        onInspectTransaction={(tx) => setInspectingTransaction(tx)}
-        onToast={onToast}
-      />
+      {isFinancialGoalsHubOpen && (
+        <Suspense fallback={null}>
+          <FinancialGoalsHubModal
+            isOpen={isFinancialGoalsHubOpen}
+            onClose={() => setIsFinancialGoalsHubOpen(false)}
+            onOpenAddGoal={() => {
+              setGoalToEdit(null);
+              setIsAddGoalModalOpen(true);
+            }}
+            onEditGoal={(g) => {
+              setGoalToEdit(g);
+              setIsAddGoalModalOpen(true);
+            }}
+            onInspectTransaction={(tx) => setInspectingTransaction(tx)}
+            onToast={onToast}
+          />
+        </Suspense>
+      )}
 
-      <FinancialGoalFormModal
-        isOpen={isAddGoalModalOpen}
-        onClose={() => {
-          setIsAddGoalModalOpen(false);
-          setGoalToEdit(null);
-        }}
-        goalToEdit={goalToEdit}
-        onSuccess={(msg) => onToast?.(msg)}
-      />
+      {isAddGoalModalOpen && (
+        <Suspense fallback={null}>
+          <FinancialGoalFormModal
+            isOpen={isAddGoalModalOpen}
+            onClose={() => {
+              setIsAddGoalModalOpen(false);
+              setGoalToEdit(null);
+            }}
+            goalToEdit={goalToEdit}
+            onSuccess={(msg) => onToast?.(msg)}
+          />
+        </Suspense>
+      )}
 
-      <RecordInvestmentModal
-        isOpen={isRecordInvestmentModalOpen}
-        onClose={() => {
-          setIsRecordInvestmentModalOpen(false);
-          setInitialInvestmentValues(null);
-        }}
-        initialValues={initialInvestmentValues}
-        onSuccess={({ investmentName, amount, sourceName }) => {
-          onToast?.(
-            `Recorded ${formatRupee(amount)} investment into ${investmentName} from ${sourceName}`
-          );
-        }}
-      />
+      {isRecordInvestmentModalOpen && (
+        <Suspense fallback={null}>
+          <RecordInvestmentModal
+            isOpen={isRecordInvestmentModalOpen}
+            onClose={() => {
+              setIsRecordInvestmentModalOpen(false);
+              setInitialInvestmentValues(null);
+            }}
+            initialValues={initialInvestmentValues}
+            onSuccess={({ investmentName, amount, sourceName }) => {
+              onToast?.(
+                `Recorded ${formatRupee(amount)} investment into ${investmentName} from ${sourceName}`
+              );
+            }}
+          />
+        </Suspense>
+      )}
 
-      {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
+      {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && isResetTestModalOpen && (
         <Modal
           isOpen={isResetTestModalOpen}
           onClose={() => setIsResetTestModalOpen(false)}
@@ -1245,7 +1359,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                 className="flex-1 min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 style={{
                   backgroundColor: 'var(--color-accent-primary)',
-                  color: 'var(--color-accent-contrast)',
+                  color: 'var(--color-text-inverse)',
                 }}
               >
                 <RotateCcw className={cn('w-3.5 h-3.5', isResettingTest && 'animate-spin')} />

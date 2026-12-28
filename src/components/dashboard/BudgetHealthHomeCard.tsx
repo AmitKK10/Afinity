@@ -81,7 +81,7 @@ export const BudgetHealthHomeCard: React.FC<BudgetHealthHomeCardProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-[var(--color-divider)]">
         <div>
           <span className="af-editorial-eyebrow text-[var(--color-accent-primary)] block mb-1">
-            {periodLabel}
+            {periodLabel} · Planning Only
           </span>
           <h3 className="font-heading text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] tracking-tight">
             Budget Health
@@ -89,7 +89,7 @@ export const BudgetHealthHomeCard: React.FC<BudgetHealthHomeCardProps> = ({
         </div>
 
         <div className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--color-accent-primary)] mt-1">
-          <span>Command Center</span>
+          <span>Budget Center</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
         </div>
       </div>

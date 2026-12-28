@@ -239,6 +239,64 @@ export function resolvePeriodDateRange(
   };
 }
 
+export interface CashflowFacets {
+  availableCategories: string[];
+  availableSubcategories: string[];
+  availableAccounts: string[];
+  mmImportedCount: number;
+}
+
+/**
+ * Single-pass facet extractor for Cashflow Filter Sheet and hero badge.
+ * Avoids 4 separate iterations and temporary array allocations across large ledgers.
+ */
+export function extractCashflowFacets(
+  transactions: CashflowTransaction[],
+  categoryFilter: string = 'ALL',
+  includeDropdownFacets: boolean = true
+): CashflowFacets {
+  const catSet = includeDropdownFacets ? new Set<string>() : null;
+  const subSet = includeDropdownFacets ? new Set<string>() : null;
+  const accSet = includeDropdownFacets ? new Set<string>() : null;
+  let mmImportedCount = 0;
+
+  for (let i = 0; i < (transactions || []).length; i++) {
+    const tx = transactions[i];
+    if (tx.source === 'MONEY_MANAGER') mmImportedCount += 1;
+    if (!includeDropdownFacets) continue;
+    if (tx.categoryName && catSet) catSet.add(tx.categoryName);
+    if (
+      tx.subcategoryName &&
+      subSet &&
+      (categoryFilter === 'ALL' || (tx.categoryName || 'Uncategorized') === categoryFilter)
+    ) {
+      subSet.add(tx.subcategoryName);
+    }
+    if (accSet) {
+      const src = tx.sourceAccountName || tx.paymentSourceName;
+      if (src) accSet.add(src);
+      const dst = tx.sourceToAccountName || tx.destinationName;
+      if (dst) accSet.add(dst);
+    }
+  }
+
+  if (!includeDropdownFacets) {
+    return {
+      availableCategories: [],
+      availableSubcategories: [],
+      availableAccounts: [],
+      mmImportedCount,
+    };
+  }
+
+  return {
+    availableCategories: Array.from(catSet!).sort((a, b) => a.localeCompare(b)),
+    availableSubcategories: Array.from(subSet!).sort((a, b) => a.localeCompare(b)),
+    availableAccounts: Array.from(accSet!).sort((a, b) => a.localeCompare(b)),
+    mmImportedCount,
+  };
+}
+
 export interface CashflowFilterCriteria {
   startDate?: string;
   endDate?: string;

@@ -16,6 +16,7 @@ import {
   PrimaryNavItem,
   isRouteActive,
 } from '../../utils/navigationConfig';
+import { preloadRouteByPath } from '../../utils/routePreload';
 import { cn } from '../../utils/cn';
 
 interface BottomNavProps {
@@ -97,6 +98,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onQuickUpdateClick }) => {
                 aria-label={item.label}
                 title={item.label}
                 aria-current={isActive ? 'page' : undefined}
+                onPointerEnter={() => preloadRouteByPath(item.path)}
+                onFocus={() => preloadRouteByPath(item.path)}
                 onClick={() => {
                   closeSearch();
                   navigate(item.path);

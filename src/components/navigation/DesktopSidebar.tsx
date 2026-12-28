@@ -39,6 +39,7 @@ import {
 import { extractPortableAppearance } from '../../services/themeEngine';
 import { useMotionConfig } from '../ui/Effects';
 import { SIDEBAR_GROUPS, isRouteActive } from '../../utils/navigationConfig';
+import { preloadRouteByPath } from '../../utils/routePreload';
 import { formatLastSyncedTime } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
@@ -234,6 +235,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                     aria-current={isActive ? 'page' : undefined}
                     aria-label={item.label}
                     title={collapsed ? item.label : undefined}
+                    onPointerEnter={() => preloadRouteByPath(item.path)}
+                    onFocus={() => preloadRouteByPath(item.path)}
                     onClick={() => navigate(item.path)}
                     className={cn(
                       'relative w-full flex items-center rounded-xl text-[13.5px] transition-colors cursor-pointer whitespace-nowrap',

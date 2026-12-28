@@ -105,15 +105,16 @@ export function getBudgetPeriodDateRange(
   ];
 
   if (period === 'WEEKLY') {
-    // Current week: Monday to Sunday
+    // Current week: Monday to Sunday (non-mutating local calendar dates)
     const day = refDate.getDay();
     const diffToMonday = refDate.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(refDate.setDate(diffToMonday));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
+    const monday = new Date(y, m, diffToMonday);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-    const startStr = monday.toISOString().slice(0, 10);
-    const endStr = sunday.toISOString().slice(0, 10);
+    const startStr = fmt(monday);
+    const endStr = fmt(sunday);
     return {
       startDate: startStr,
       endDate: endStr,

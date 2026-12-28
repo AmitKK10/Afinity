@@ -26,6 +26,7 @@ import { useSystemThemeSync } from './hooks/useSystemThemeSync';
 import { isVaultMutationInProgress } from './services/backupRestoreService';
 import { hasUnsavedForms } from './utils/appSafety';
 import { getPageMeta } from './utils/navigationConfig';
+import { scheduleIdleRoutePreload } from './utils/routePreload';
 import {
   RefreshCw,
   WifiOff,
@@ -102,6 +103,12 @@ function LayoutWrapper() {
     return () => window.removeEventListener('afinity-sw-update-available', handleSwUpdate);
   }, []);
 
+  // Controlled idle preloading of core route chunks (code only; never when locked, offline, or Save-Data)
+  useEffect(() => {
+    if (showSplash || isLoading || isLocked) return;
+    return scheduleIdleRoutePreload({ isLocked, isOffline, initialDelayMs: 2500 });
+  }, [showSplash, isLoading, isLocked, isOffline]);
+
   // Wire PWA shortcut ?action=quick_update (supports both hash query and root search) safely when unlocked
   useEffect(() => {
     if (showSplash || isLocked) return;
@@ -173,7 +180,7 @@ function LayoutWrapper() {
       {/* Accessible skip link for keyboard users */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--color-accent-primary)] focus:text-[var(--color-accent-contrast)] focus:font-bold focus:text-xs"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[var(--color-accent-primary)] focus:text-[var(--color-text-inverse)] focus:font-bold focus:text-xs"
       >
         Skip to main content
       </a>

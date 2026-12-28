@@ -1,0 +1,109 @@
+{
+  "timestamp": "2026-12-28T10:39:52.346Z",
+  "pageErrors": [],
+  "nativeDialogs": [],
+  "workflows": {
+    "budget": {
+      "persistedBudgetMode": "focus",
+      "cancelDeletePreservedCount": true,
+      "deleteRemovedOnlyLimit": true,
+      "bankDeltaAfterDelete": 0,
+      "txDeltaAfterDelete": 0,
+      "heroText": "₹2,850"
+    },
+    "budgetPrivacyMasked": true,
+    "goals": {
+      "persistedGoalMode": "completed",
+      "emergencyShows28kNot33k": true,
+      "cancelDeletePreservedCount": true,
+      "deleteRemovedOnlyGoal": true,
+      "bankDeltaAfterDelete": 0,
+      "txDeltaAfterDelete": 0
+    }
+  },
+  "viewports": [
+    {
+      "width": 320,
+      "height": 640,
+      "overflowPx": 0
+    },
+    {
+      "width": 360,
+      "height": 740,
+      "overflowPx": 0
+    },
+    {
+      "width": 375,
+      "height": 812,
+      "overflowPx": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "overflowPx": 0
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "overflowPx": 0
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "overflowPx": 0
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "overflowPx": 0
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "overflowPx": 0
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "overflowPx": 0
+    }
+  ],
+  "themes": [
+    {
+      "themeId": "titanium_dark",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "midnight_amoled",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "royal_sapphire",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "emerald_wealth",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "luxury_gold",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "graphite_silver",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "aurora_violet",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "pearl_light",
+      "overflowPx": 0
+    },
+    {
+      "themeId": "high_contrast_light",
+      "overflowPx": 0
+    }
+  ]
+}

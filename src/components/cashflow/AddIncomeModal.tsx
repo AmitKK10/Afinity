@@ -299,8 +299,14 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
       amount: parsedAmount,
       destinationName: selectedDestinationAccount.name,
       currentBalance: selectedDestinationAccount.amount,
-      goalName: isGoalAllocationEnabled ? selectedGoal?.name : undefined,
-      goalContribution: isGoalAllocationEnabled ? parsedGoalContrib : 0,
+      goalName:
+        isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY'
+          ? selectedGoal?.name
+          : undefined,
+      goalContribution:
+        isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY'
+          ? parsedGoalContrib
+          : 0,
     });
   }, [
     selectedDestinationAccount,
@@ -337,7 +343,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
     }
 
     let goalContributionDetails: GoalContributionDetails | undefined;
-    if (isGoalAllocationEnabled) {
+    if (isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY') {
       if (!selectedGoal) {
         setErrorMessage('Please select an active financial goal.');
         return;
@@ -598,7 +604,9 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                     Allocate to Financial Goal
                   </label>
                   <p className="text-[11px] text-[var(--color-text-muted)] truncate">
-                    Attribute progress without double-counting income
+                    {balanceImpactMode === 'TRACKING_ONLY'
+                      ? 'Disabled for Tracking Only entries'
+                      : 'Attribute progress without double-counting income'}
                   </p>
                 </div>
               </div>
@@ -607,23 +615,28 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
                 type="button"
                 id="allocate-to-goal-toggle"
                 role="switch"
-                aria-checked={isGoalAllocationEnabled}
+                disabled={balanceImpactMode === 'TRACKING_ONLY'}
+                aria-checked={isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY'}
                 onClick={() => toggleGoalAllocation(!isGoalAllocationEnabled)}
                 className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
-                  isGoalAllocationEnabled ? 'bg-[var(--color-positive)]' : 'bg-[var(--color-border-strong)]'
+                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+                  isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY'
+                    ? 'bg-[var(--color-positive)]'
+                    : 'bg-[var(--color-border-strong)]'
                 )}
               >
                 <span
                   className={cn(
                     'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
-                    isGoalAllocationEnabled ? 'translate-x-5' : 'translate-x-0'
+                    isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY'
+                      ? 'translate-x-5'
+                      : 'translate-x-0'
                   )}
                 />
               </button>
             </div>
 
-            {isGoalAllocationEnabled && (
+            {isGoalAllocationEnabled && balanceImpactMode !== 'TRACKING_ONLY' && (
               <div className="pt-3 border-t border-[var(--color-divider)] space-y-3">
                 {activeGoals.length === 0 ? (
                   <p className="text-xs text-[var(--color-warning)]">
