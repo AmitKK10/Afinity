@@ -1,25 +1,19 @@
 import React from 'react';
 import {
+  AlertTriangle,
+  Archive,
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
-  Phone,
+  CheckCircle2,
+  Clock,
+  Coins,
   Edit2,
   History,
-  Archive,
   RotateCcw,
   Trash2,
-  CheckCircle,
-  AlertTriangle,
-  Clock,
-  ShieldCheck,
-  ShieldAlert,
-  Coins,
-  ChevronRight,
-  Users,
 } from 'lucide-react';
 import { FinancialCard } from '../ui/FinancialCard';
-import { Badge } from '../ui/Badge';
 import { KhatabookEntry } from '../../types';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
 import {
@@ -28,11 +22,16 @@ import {
   getKhatabookPaidAmount,
   getKhatabookRemainingAmount,
   getKhatabookStatus,
-  getKhatabookDueInfo,
 } from '../../services/calculations';
+import {
+  getEntryRelationshipKind,
+  getKhatabookStatusMeta,
+  getPersonMonogram,
+} from '../../utils/khatabookStudio';
 
 interface KhatabookEntryCardProps {
   entry: KhatabookEntry;
+  compact?: boolean;
   onSettle: (entry: KhatabookEntry) => void;
   onEdit: (entry: KhatabookEntry) => void;
   onViewHistory: (entry: KhatabookEntry) => void;
@@ -43,6 +42,7 @@ interface KhatabookEntryCardProps {
 
 export const KhatabookEntryCard: React.FC<KhatabookEntryCardProps> = ({
   entry,
+  compact = false,
   onSettle,
   onEdit,
   onViewHistory,
@@ -56,280 +56,329 @@ export const KhatabookEntryCard: React.FC<KhatabookEntryCardProps> = ({
   const paid = getKhatabookPaidAmount(entry);
   const remaining = getKhatabookRemainingAmount(entry);
   const status = getKhatabookStatus(entry);
-  const dueInfo = getKhatabookDueInfo(entry);
+  const statusMeta = getKhatabookStatusMeta(entry);
+  const kindLabel = getEntryRelationshipKind(entry);
   const isArchived = (entry.status || '').toString().toUpperCase() === 'ARCHIVED';
   const isPaid = status === 'PAID';
-
-  const phone = entry.phone || entry.contactNumber;
   const notes = entry.notes || entry.reason;
-
-  // Calculate percentage paid for progress bar
   const pctPaid = original > 0 ? Math.min(100, Math.round((paid / original) * 100)) : 0;
 
-  return (
-    <FinancialCard
-      variant="default"
-      padding="p-4"
-      className={`relative overflow-hidden transition-colors ${
-        isPaid
-          ? 'opacity-75'
-          : isArchived
-          ? 'opacity-60'
-          : isReceivable
-          ? 'hover:border-[var(--color-info-border)]'
-          : 'hover:border-[var(--color-negative-border)]'
-      }`}
-    >
-      <div className="space-y-3">
-        {/* Top Header: Person + Type Badge + Status + Quick Action */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                isReceivable
-                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
-                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-              }`}
-            >
-              {isReceivable ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+  if (compact) {
+    return (
+      <div
+        className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--color-bg-subtle)] transition-colors"
+        data-ui-v2="true"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: isReceivable ? 'var(--color-positive-soft)' : 'var(--color-negative-soft)',
+              borderColor: isReceivable ? 'var(--color-positive-border)' : 'var(--color-negative-border)',
+              color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+            }}
+          >
+            {isReceivable ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span className="font-semibold text-sm text-[var(--color-text-primary)] truncate">
+                {entry.personName}
+              </span>
+              <span className="text-[11px] text-[var(--color-text-dim)]" aria-hidden="true">·</span>
+              <span className="text-[11px] font-medium" style={{ color: statusMeta.colorVar }}>
+                {statusMeta.label}
+              </span>
             </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3
-                  className={`text-sm font-bold truncate font-heading ${
-                    isPaid ? 'line-through text-slate-400' : 'text-white'
-                  }`}
-                >
-                  {entry.personName}
-                </h3>
-                <Badge variant={isReceivable ? 'cyan' : 'rose'} size="sm">
-                  {isReceivable ? 'You Will Receive' : 'You Owe'}
-                </Badge>
-                {status === 'OVERDUE' && (
-                  <Badge variant="rose" size="sm" className="animate-pulse flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>{dueInfo.displayText}</span>
-                  </Badge>
-                )}
-                {dueInfo.isDueSoon && status !== 'OVERDUE' && (
-                  <Badge variant="amber" size="sm" className="flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    <span>{dueInfo.displayText}</span>
-                  </Badge>
-                )}
-                {isPaid && (
-                  <Badge variant="emerald" size="sm" className="flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3" />
-                    <span>Paid in Full</span>
-                  </Badge>
-                )}
-                {status === 'PARTIALLY_PAID' && (
-                  <Badge variant="blue" size="sm">
-                    Partial ({pctPaid}%)
-                  </Badge>
-                )}
-                {entry.includeInNetWorth === false && (
-                  <Badge variant="slate" size="sm" className="text-[10px]">
-                    Excluded from Net Worth
-                  </Badge>
-                )}
-                {(entry.isSmartSplit || entry.cashflowTransactionId) && (
-                  <Badge variant="amber" size="sm" className="text-[10px] flex items-center gap-1">
-                    <Users className="w-2.5 h-2.5" />
-                    <span>Smart Split</span>
-                  </Badge>
-                )}
-              </div>
-
-              {phone && (
-                <div className="flex items-center gap-1 text-[11px] text-slate-400 mt-0.5">
-                  <Phone className="w-3 h-3 text-slate-500" />
-                  <span>{phone}</span>
-                </div>
-              )}
+            <div className="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
+              {kindLabel}
+              {notes ? ` · ${notes}` : ''}
+              {entry.dueDate ? ` · Due ${formatFinancialDate(entry.dueDate)}` : entry.date ? ` · ${formatFinancialDate(entry.date)}` : ''}
             </div>
           </div>
+        </div>
 
-          {/* Amount Display */}
-          <div className="text-right flex-shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-12 sm:pl-0">
+          <div className="text-left sm:text-right af-tabular-num">
             <div
-              className={`text-base sm:text-lg font-black font-mono tracking-tight ${
-                isPaid
-                  ? 'text-slate-500 line-through'
+              className="font-heading text-sm font-semibold"
+              style={{
+                color: isPaid
+                  ? 'var(--color-text-muted)'
                   : isReceivable
-                  ? 'text-cyan-400'
-                  : 'text-rose-400'
-              }`}
+                  ? 'var(--color-positive)'
+                  : 'var(--color-negative)',
+              }}
             >
-              {isReceivable ? '+' : '-'}
+              {isReceivable ? '+' : '−'}
               {formatRupee(remaining)}
             </div>
-            <span className="text-[10px] text-slate-400 block font-medium">
-              {isPaid ? 'Settled' : 'Remaining'}
-            </span>
-          </div>
-        </div>
-
-        {/* Amount Progress Bar & Subtotals */}
-        <div className="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1.5 text-xs">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-400">
-              Original: <strong className="text-slate-200">{formatRupee(original)}</strong>
-            </span>
-            <span className="text-slate-400">
-              Paid: <strong className="text-emerald-400">{formatRupee(paid)}</strong>
-            </span>
-            <span className="text-slate-400">
-              Remaining:{' '}
-              <strong className={isReceivable ? 'text-cyan-300' : 'text-rose-300'}>
-                {formatRupee(remaining)}
-              </strong>
-            </span>
-          </div>
-
-          {/* Mini progress bar if partially paid */}
-          <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                isPaid
-                  ? 'bg-emerald-500 w-full'
-                  : isReceivable
-                  ? 'bg-gradient-to-r from-cyan-500 to-emerald-400'
-                  : 'bg-gradient-to-r from-rose-500 to-amber-400'
-              }`}
-              style={{ width: `${pctPaid}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Details & Notes */}
-        {(notes || entry.dueDate || entry.date) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-0.5">
-            {notes ? (
-              <span className="text-slate-300 font-medium truncate max-w-xs sm:max-w-md">
-                "{notes}"
-              </span>
-            ) : (
-              <span className="text-slate-500 italic">No notes provided</span>
-            )}
-
-            <div className="flex items-center gap-3 ml-auto text-[11px]">
-              {entry.date && (
-                <span className="flex items-center gap-1 text-slate-400">
-                  <Calendar className="w-3 h-3 text-slate-500" />
-                  Date: {formatFinancialDate(entry.date)}
-                </span>
-              )}
-              {entry.dueDate && (
-                <span
-                  className={`flex items-center gap-1 font-semibold ${
-                    status === 'OVERDUE'
-                      ? 'text-rose-400'
-                      : dueInfo.isDueSoon
-                      ? 'text-amber-400'
-                      : 'text-slate-400'
-                  }`}
-                >
-                  <Clock className="w-3 h-3" />
-                  Due: {formatFinancialDate(entry.dueDate)}
-                </span>
-              )}
+            <div className="text-[10.5px] text-[var(--color-text-dim)]">
+              of {formatRupee(original)}
             </div>
           </div>
-        )}
 
-        {/* Action Buttons Toolbar */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              id={`edit-khatabook-${entry.id}`}
-              onClick={() => onEdit(entry)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
-              title="Edit Entry"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Edit</span>
-            </button>
-
+            {!isPaid && !isArchived && (
+              <button
+                type="button"
+                id={`settle-khatabook-${entry.id}`}
+                onClick={() => onSettle(entry)}
+                className="min-h-[38px] px-3 rounded-lg text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90 whitespace-nowrap"
+                style={{
+                  backgroundColor: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+                  color: 'var(--color-text-inverse)',
+                }}
+              >
+                {isReceivable ? 'Receive' : 'Pay'}
+              </button>
+            )}
             <button
               type="button"
               id={`history-khatabook-${entry.id}`}
               onClick={() => onViewHistory(entry)}
-              className="p-2 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-950/30 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
-              title="View Settlement History"
+              aria-label="View settlement history"
+              className="min-w-[38px] min-h-[38px] rounded-lg flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
             >
-              <History className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">History</span>
+              <History className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-            {isArchived ? (
-              onRestore && (
+  return (
+    <FinancialCard
+      variant="default"
+      padding="p-5"
+      className="relative flex flex-col justify-between gap-4 transition-colors hover:border-[var(--color-border-strong)]"
+    >
+      {/* Top Row: Monogram + Identity + Amount */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div
+            className="w-10 h-10 rounded-xl border flex items-center justify-center font-heading font-semibold text-xs shrink-0 mt-0.5"
+            style={{
+              backgroundColor: isReceivable ? 'var(--color-positive-soft)' : 'var(--color-negative-soft)',
+              borderColor: isReceivable ? 'var(--color-positive-border)' : 'var(--color-negative-border)',
+              color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+            }}
+          >
+            {getPersonMonogram(entry.personName)}
+          </div>
+
+          <div className="min-w-0 space-y-0.5">
+            <h3
+              className={`font-heading text-base font-semibold truncate ${
+                isPaid ? 'line-through text-[var(--color-text-muted)]' : 'text-[var(--color-text-primary)]'
+              }`}
+            >
+              {entry.personName}
+            </h3>
+
+            {/* Unboxed Metadata Line (Zero Pill Sandwich) */}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+              <span>{kindLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span
+                className="font-semibold inline-flex items-center gap-1"
+                style={{ color: statusMeta.colorVar }}
+              >
+                {statusMeta.key === 'OVERDUE' && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                {statusMeta.key === 'PAID' && <CheckCircle2 className="w-3 h-3 shrink-0" />}
+                {statusMeta.key === 'DUE_SOON' && <Clock className="w-3 h-3 shrink-0" />}
+                <span>{statusMeta.label}</span>
+              </span>
+              {entry.includeInNetWorth === false && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>Excluded from net worth</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="text-right shrink-0 af-tabular-num">
+          <div
+            className="font-display text-2xl font-medium leading-none"
+            style={{
+              color: isPaid
+                ? 'var(--color-text-muted)'
+                : isReceivable
+                ? 'var(--color-positive)'
+                : 'var(--color-negative)',
+            }}
+          >
+            {isReceivable ? '+' : '−'}
+            {formatRupee(remaining)}
+          </div>
+          <span className="text-[11px] text-[var(--color-text-dim)] block mt-1">
+            {isPaid ? 'Settled in full' : 'Remaining'}
+          </span>
+        </div>
+      </div>
+
+      {/* Exact Principal / Settled / Remaining Readout + Progress Rail */}
+      <div className="space-y-2 pt-3 border-t border-[var(--color-divider)]">
+        <div className="grid grid-cols-3 gap-2 text-[11px] af-tabular-num">
+          <div>
+            <span className="text-[var(--color-text-dim)] block">Original</span>
+            <span className="font-semibold text-[var(--color-text-primary)]">{formatRupee(original)}</span>
+          </div>
+          <div className="text-center">
+            <span className="text-[var(--color-text-dim)] block">
+              {isReceivable ? 'Recovered' : 'Repaid'}
+            </span>
+            <span className="font-semibold" style={{ color: 'var(--color-positive)' }}>
+              {formatRupee(paid)}
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-[var(--color-text-dim)] block">Progress</span>
+            <span className="font-semibold text-[var(--color-text-secondary)]">{pctPaid}%</span>
+          </div>
+        </div>
+
+        <div className="h-1.5 w-full rounded-full overflow-hidden bg-[var(--color-bg-subtle)]">
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${isPaid ? 100 : pctPaid}%`,
+              backgroundColor: isPaid
+                ? 'var(--color-positive)'
+                : isReceivable
+                ? 'var(--color-positive)'
+                : 'var(--color-warning)',
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Notes & Real Dates */}
+      {(notes || entry.date || entry.dueDate) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+          <span className="truncate max-w-full sm:max-w-[60%]">
+            {notes || 'No memo attached'}
+          </span>
+          <div className="flex items-center gap-3 shrink-0 af-tabular-num">
+            {entry.date && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3 h-3 text-[var(--color-text-dim)]" />
+                <span>{formatFinancialDate(entry.date)}</span>
+              </span>
+            )}
+            {entry.dueDate && (
+              <span
+                className="inline-flex items-center gap-1 font-semibold"
+                style={{
+                  color:
+                    statusMeta.key === 'OVERDUE'
+                      ? 'var(--color-negative)'
+                      : statusMeta.key === 'DUE_SOON'
+                      ? 'var(--color-warning)'
+                      : 'var(--color-text-secondary)',
+                }}
+              >
+                <Clock className="w-3 h-3" />
+                <span>Due {formatFinancialDate(entry.dueDate)}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--color-divider)]">
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            id={`edit-khatabook-${entry.id}`}
+            onClick={() => onEdit(entry)}
+            className="min-h-[40px] px-2.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            title="Edit Entry"
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Edit</span>
+          </button>
+
+          <button
+            type="button"
+            id={`history-khatabook-${entry.id}`}
+            onClick={() => onViewHistory(entry)}
+            className="min-h-[40px] px-2.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            title="View Settlement History"
+          >
+            <History className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">History</span>
+          </button>
+
+          {isArchived
+            ? onRestore && (
                 <button
                   type="button"
                   id={`restore-khatabook-${entry.id}`}
                   onClick={() => onRestore(entry)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-emerald-950/30 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
+                  className="min-h-[40px] px-2.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-positive)] hover:bg-[var(--color-positive-soft)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   title="Restore Entry"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Restore</span>
                 </button>
               )
-            ) : (
-              onArchive && (
+            : onArchive && (
                 <button
                   type="button"
                   id={`archive-khatabook-${entry.id}`}
                   onClick={() => onArchive(entry)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-950/30 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
+                  className="min-h-[40px] px-2.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
                   title="Archive Entry"
                 >
                   <Archive className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Archive</span>
                 </button>
-              )
-            )}
+              )}
 
-            {onDelete && (
-              <button
-                type="button"
-                id={`delete-khatabook-${entry.id}`}
-                onClick={() => onDelete(entry)}
-                className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/40 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
-                title="Delete Entry"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Delete</span>
-              </button>
-            )}
-          </div>
-
-          {/* Settle Action Button */}
-          {!isPaid && !isArchived && (
+          {onDelete && (
             <button
               type="button"
-              id={`settle-khatabook-${entry.id}`}
-              onClick={() => onSettle(entry)}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-md transition-all active:scale-98 cursor-pointer ${
-                isReceivable
-                  ? 'bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white shadow-cyan-900/30'
-                  : 'bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white shadow-rose-900/30'
-              }`}
+              id={`delete-khatabook-${entry.id}`}
+              onClick={() => onDelete(entry)}
+              className="min-h-[40px] px-2.5 rounded-lg text-[var(--color-text-muted)] hover:text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+              title="Delete Entry"
             >
-              <Coins className="w-3.5 h-3.5" />
-              <span>{isReceivable ? 'Receive Payment' : 'Pay Money'}</span>
+              <Trash2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Delete</span>
             </button>
           )}
-
-          {isPaid && (
-            <div className="flex items-center gap-1 text-xs font-bold text-emerald-400 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-              <CheckCircle className="w-3.5 h-3.5" />
-              <span>Fully Settled</span>
-            </div>
-          )}
         </div>
+
+        {!isPaid && !isArchived && (
+          <button
+            type="button"
+            id={`settle-khatabook-${entry.id}`}
+            onClick={() => onSettle(entry)}
+            className="min-h-[42px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90 whitespace-nowrap"
+            style={{
+              backgroundColor: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+              color: 'var(--color-text-inverse)',
+            }}
+          >
+            <Coins className="w-3.5 h-3.5" />
+            <span>{isReceivable ? 'Receive Payment' : 'Pay Money'}</span>
+          </button>
+        )}
+
+        {isPaid && (
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2"
+            style={{ color: 'var(--color-positive)' }}
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Settled</span>
+          </span>
+        )}
       </div>
     </FinancialCard>
   );

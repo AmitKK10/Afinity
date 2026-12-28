@@ -1,22 +1,19 @@
 import React from 'react';
 import {
-  User,
-  Phone,
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  TrendingUp,
-  AlertTriangle,
-  Clock,
-  CheckCircle,
+  CheckCircle2,
   ChevronRight,
+  Clock,
+  Phone,
   Plus,
-  BookOpen,
 } from 'lucide-react';
 import { FinancialCard } from '../ui/FinancialCard';
-import { Badge } from '../ui/Badge';
-import { PersonKhatabookBalance, KhatabookEntry } from '../../types';
-import { formatRupee, formatFinancialDate } from '../../utils/formatters';
+import { PersonKhatabookBalance } from '../../types';
+import { formatRupee } from '../../utils/formatters';
 import { getKhatabookDueInfo, getKhatabookStatus } from '../../services/calculations';
+import { getPersonMonogram } from '../../utils/khatabookStudio';
 
 interface KhatabookPersonCardProps {
   person: PersonKhatabookBalance;
@@ -31,176 +28,215 @@ export const KhatabookPersonCard: React.FC<KhatabookPersonCardProps> = ({
 }) => {
   const isNetPositive = person.netBalance >= 0;
   const isFullySettled = person.totalReceivable === 0 && person.totalPayable === 0;
+  const totalSettled = person.totalSettledReceivable + person.totalSettledPayable;
+  const totalActive = person.totalReceivable + person.totalPayable;
+  const recPct = totalActive > 0 ? (person.totalReceivable / totalActive) * 100 : 0;
 
-  // Find nearest due date among active entries
+  // Nearest real due date among open non-archived entries
   const activeEntries = person.entries.filter(
     (e) => (e.status || '').toString().toUpperCase() !== 'ARCHIVED' && getKhatabookStatus(e) !== 'PAID'
   );
-
-  let nearestDueText: string | null = null;
-  let nearestDueIsOverdue = false;
-
   const entriesWithDue = activeEntries
     .filter((e) => e.dueDate)
     .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
 
+  let nearestDueText: string | null = null;
+  let nearestDueIsOverdue = false;
   if (entriesWithDue.length > 0) {
     const dueInfo = getKhatabookDueInfo(entriesWithDue[0]);
     nearestDueText = dueInfo.displayText;
     nearestDueIsOverdue = dueInfo.isOverdue;
   }
 
+  const monogram = getPersonMonogram(person.personName);
+  const accentColor = isFullySettled
+    ? 'var(--color-positive)'
+    : isNetPositive
+    ? 'var(--color-positive)'
+    : 'var(--color-negative)';
+  const accentSoft = isFullySettled
+    ? 'var(--color-positive-soft)'
+    : isNetPositive
+    ? 'var(--color-positive-soft)'
+    : 'var(--color-negative-soft)';
+  const accentBorder = isFullySettled
+    ? 'var(--color-positive-border)'
+    : isNetPositive
+    ? 'var(--color-positive-border)'
+    : 'var(--color-negative-border)';
+
   return (
     <FinancialCard
       variant="default"
-      padding="p-4"
-      className={`relative overflow-hidden transition-colors cursor-pointer ${
-        isFullySettled
-          ? 'opacity-75'
-          : isNetPositive
-          ? 'hover:border-[var(--color-info-border)]'
-          : 'hover:border-[var(--color-negative-border)]'
-      }`}
+      padding="p-5"
+      className="relative transition-colors cursor-pointer hover:border-[var(--color-border-strong)] flex flex-col justify-between gap-4"
       onClick={() => onClick(person)}
     >
-      <div className="space-y-3">
-        {/* Person Header + Net Badge */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-sm flex-shrink-0 ${
-                isFullySettled
-                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                  : isNetPositive
-                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
-                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
-              }`}
-            >
-              {person.personName.charAt(0).toUpperCase()}
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-white truncate font-heading">
-                  {person.personName}
-                </h3>
-                {person.hasOverdue && (
-                  <Badge variant="rose" size="sm" className="flex items-center gap-1 animate-pulse">
-                    <AlertTriangle className="w-3 h-3" />
-                    <span>Overdue</span>
-                  </Badge>
-                )}
-                {isFullySettled && (
-                  <Badge variant="emerald" size="sm" className="flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3" />
-                    <span>Settled</span>
-                  </Badge>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                {person.phone ? (
-                  <span className="flex items-center gap-1">
-                    <Phone className="w-3 h-3 text-slate-500" />
-                    {person.phone}
-                  </span>
-                ) : (
-                  <span>
-                    {person.activeEntriesCount} active {person.activeEntriesCount === 1 ? 'entry' : 'entries'}
-                  </span>
-                )}
-                {person.settledEntriesCount > 0 && (
-                  <span className="text-slate-500">• {person.settledEntriesCount} settled</span>
-                )}
-              </div>
-            </div>
+      {/* Person Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-11 h-11 rounded-2xl border flex items-center justify-center font-heading font-semibold text-sm shrink-0 tracking-tight"
+            style={{
+              backgroundColor: accentSoft,
+              borderColor: accentBorder,
+              color: accentColor,
+            }}
+          >
+            {monogram}
           </div>
 
-          {/* Net Balance Pill */}
-          <div className="text-right flex-shrink-0">
-            <div
-              className={`text-base sm:text-lg font-black font-mono tracking-tight ${
-                isFullySettled
-                  ? 'text-emerald-400'
-                  : isNetPositive
-                  ? 'text-cyan-400'
-                  : 'text-rose-400'
-              }`}
-            >
-              {isFullySettled
-                ? '₹0'
-                : `${isNetPositive ? '+' : ''}${formatRupee(person.netBalance)}`}
+          <div className="min-w-0">
+            <h3 className="font-heading text-base font-semibold text-[var(--color-text-primary)] truncate">
+              {person.personName}
+            </h3>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[var(--color-text-muted)] mt-0.5">
+              {person.phone && (
+                <>
+                  <span className="inline-flex items-center gap-1">
+                    <Phone className="w-3 h-3 shrink-0" />
+                    <span>{person.phone}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span className="af-tabular-num">
+                {person.activeEntriesCount} open
+              </span>
+              {person.settledEntriesCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="af-tabular-num">{person.settledEntriesCount} settled</span>
+                </>
+              )}
             </div>
-            <span className="text-[10px] text-slate-400 block font-medium">
-              {isFullySettled
-                ? 'All Settled'
-                : isNetPositive
-                ? 'Net Receivable'
-                : 'Net Payable'}
-            </span>
           </div>
         </div>
 
-        {/* Breakdown of Receivable vs Payable for this person */}
-        <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1 text-[11px] text-cyan-300 font-semibold">
-              <ArrowDownLeft className="w-3.5 h-3.5 text-cyan-400" />
+        {/* Status Note (unboxed, non-hue-only) */}
+        {person.hasOverdue ? (
+          <span
+            className="inline-flex items-center gap-1 text-[11px] font-semibold shrink-0"
+            style={{ color: 'var(--color-negative)' }}
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>Overdue</span>
+          </span>
+        ) : isFullySettled ? (
+          <span
+            className="inline-flex items-center gap-1 text-[11px] font-semibold shrink-0"
+            style={{ color: 'var(--color-positive)' }}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Settled</span>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Expressive Net Balance */}
+      <div className="space-y-2.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
+            {isFullySettled
+              ? 'All Obligations Settled'
+              : isNetPositive
+              ? 'Net Receivable'
+              : 'Net Payable'}
+          </span>
+          <span
+            className="font-display text-2xl font-medium af-tabular-num tracking-tight"
+            style={{ color: isFullySettled ? 'var(--color-text-primary)' : accentColor }}
+          >
+            {isFullySettled
+              ? '₹0'
+              : `${isNetPositive ? '+' : ''}${formatRupee(person.netBalance)}`}
+          </span>
+        </div>
+
+        {/* Separate Receivable vs Payable Columns (Never silently offset) */}
+        <div className="grid grid-cols-2 gap-3 pt-2.5 border-t border-[var(--color-divider)] text-xs af-tabular-num">
+          <div className="space-y-0.5 min-w-0">
+            <span className="text-[11px] text-[var(--color-text-muted)] inline-flex items-center gap-1">
+              <ArrowDownLeft className="w-3 h-3 shrink-0" style={{ color: 'var(--color-positive)' }} />
               <span>Owes You</span>
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-200 font-mono">
-              +{formatRupee(person.totalReceivable)}
+            </span>
+            <div className="font-semibold text-[var(--color-text-primary)]">
+              {formatRupee(person.totalReceivable)}
             </div>
           </div>
 
-          <div className="space-y-0.5 text-right">
-            <div className="flex items-center justify-end gap-1 text-[11px] text-rose-300 font-semibold">
-              <ArrowUpRight className="w-3.5 h-3.5 text-rose-400" />
+          <div className="space-y-0.5 text-right min-w-0">
+            <span className="text-[11px] text-[var(--color-text-muted)] inline-flex items-center justify-end gap-1">
+              <ArrowUpRight className="w-3 h-3 shrink-0" style={{ color: 'var(--color-negative)' }} />
               <span>You Owe</span>
-            </div>
-            <div className="text-xs sm:text-sm font-bold text-slate-200 font-mono">
-              -{formatRupee(person.totalPayable)}
+            </span>
+            <div className="font-semibold text-[var(--color-text-primary)]">
+              {formatRupee(person.totalPayable)}
             </div>
           </div>
         </div>
 
-        {/* Footer info: Nearest Due date & Drilldown prompt */}
-        <div className="flex items-center justify-between text-xs text-slate-400 pt-1">
+        {totalActive > 0 && (
+          <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--color-bg-subtle)]">
+            {person.totalReceivable > 0 && (
+              <div
+                className="h-full"
+                style={{ width: `${recPct}%`, backgroundColor: 'var(--color-positive)' }}
+              />
+            )}
+            {person.totalPayable > 0 && (
+              <div
+                className="h-full"
+                style={{ width: `${100 - recPct}%`, backgroundColor: 'var(--color-negative)' }}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Footer: Due date / Settled info + Contextual Actions */}
+      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--color-divider)] text-xs">
+        <div className="min-w-0 truncate">
           {nearestDueText ? (
             <span
-              className={`text-[11px] font-medium flex items-center gap-1 ${
-                nearestDueIsOverdue ? 'text-rose-400 font-semibold' : 'text-amber-400'
-              }`}
+              className="text-[11px] font-medium inline-flex items-center gap-1"
+              style={{
+                color: nearestDueIsOverdue ? 'var(--color-negative)' : 'var(--color-warning)',
+              }}
             >
-              <Clock className="w-3 h-3" />
-              {nearestDueText}
+              <Clock className="w-3 h-3 shrink-0" />
+              <span className="truncate">{nearestDueText}</span>
+            </span>
+          ) : totalSettled > 0 ? (
+            <span className="text-[11px] text-[var(--color-text-dim)] af-tabular-num">
+              {formatRupee(totalSettled)} settled to date
             </span>
           ) : (
-            <span className="text-[11px] text-slate-500">
-              {person.entries.length} total recorded {person.entries.length === 1 ? 'transaction' : 'transactions'}
+            <span className="text-[11px] text-[var(--color-text-dim)]">
+              {person.entries.length} {person.entries.length === 1 ? 'record' : 'records'}
             </span>
           )}
+        </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              id={`add-entry-for-${person.personName.replace(/\s+/g, '-').toLowerCase()}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onAddEntryForPerson(person.personName);
-              }}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-cyan-950/30 transition-all text-xs flex items-center gap-1 font-medium cursor-pointer"
-              title={`Add new transaction with ${person.personName}`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span className="text-[11px]">Add</span>
-            </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            id={`add-entry-for-${person.personName.replace(/\s+/g, '-').toLowerCase()}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddEntryForPerson(person.personName);
+            }}
+            className="min-h-[36px] px-2.5 rounded-lg bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+            title={`Add record for ${person.personName}`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add</span>
+          </button>
 
-            <span className="text-xs font-semibold text-cyan-400 flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-              <span>View Ledger</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </span>
-          </div>
+          <span className="min-h-[36px] px-2 inline-flex items-center gap-0.5 text-[11px] font-semibold text-[var(--color-accent-primary)]">
+            <span>Dossier</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </span>
         </div>
       </div>
     </FinancialCard>

@@ -1,16 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Divide,
   Gift,
   Minus,
   Plus,
-  Trash2,
-  User,
-  Users,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -32,6 +27,7 @@ import {
   roundPaise,
 } from '../../utils/transactionStudio';
 import {
+  SmartSplitStudio,
   StudioAccountOption,
   StudioAccountSelector,
   StudioAccountingModeBar,
@@ -44,6 +40,7 @@ import {
   StudioSuccessState,
   useStudioUnsavedGuard,
 } from './studio';
+import { computeEqualSplitPaise } from '../../utils/khatabookStudio';
 import { cn } from '../../utils/cn';
 
 export interface InitialExpenseParticipant {
@@ -224,6 +221,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
   // Smart Split V2 State
   const [isSplit, setIsSplit] = useState<boolean>(false);
+  const [splitMode, setSplitMode] = useState<'equal' | 'custom'>('equal');
   const [myShare, setMyShare] = useState<string>('');
   const [participants, setParticipants] = useState<FormParticipant[]>([
     { id: 'p-1', personName: '', share: '' },
@@ -286,6 +284,9 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
 
     if (initialValues?.isSplit) {
       setIsSplit(true);
+      setSplitMode(
+        initialValues.participants && initialValues.participants.length > 0 ? 'custom' : 'equal'
+      );
       setMyShare(initialValues.myShare !== undefined ? String(initialValues.myShare) : '');
       if (initialValues.participants && initialValues.participants.length > 0) {
         setParticipants(
@@ -300,6 +301,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       }
     } else {
       setIsSplit(false);
+      setSplitMode('equal');
       setMyShare('');
       setParticipants([{ id: 'p-1', personName: '', share: '' }]);
     }
@@ -448,25 +450,28 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       isSplitBalanced);
 
   const distributeEqually = (total: number, participantCount: number) => {
-    const totalPeople = 1 + participantCount;
-    const eachShare = Math.floor((total / totalPeople) * 100) / 100;
-    const remainder = roundPaise(total - eachShare * totalPeople);
-    setMyShare(String(roundPaise(eachShare + remainder)));
-    setParticipants((prev) => prev.map((p) => ({ ...p, share: String(eachShare) })));
+    const res = computeEqualSplitPaise(total, participantCount);
+    setMyShare(String(res.myShare));
+    setParticipants((prev) =>
+      prev.map((p, idx) => ({ ...p, share: String(res.shares[idx] ?? res.baseShare) }))
+    );
   };
 
   const handleAmountChange = (nextVal: string) => {
     setAmount(nextVal);
     const val = roundPaise(parseFloat(nextVal) || 0);
-    if (isSplit && val > 0 && participants.length > 0) {
+    if (isSplit && splitMode === 'equal' && val > 0 && participants.length > 0) {
       distributeEqually(val, participants.length);
     }
   };
 
   const handleToggleSplit = (checked: boolean) => {
     setIsSplit(checked);
-    if (checked && parsedAmount > 0) {
-      distributeEqually(parsedAmount, Math.max(1, participants.length));
+    if (checked) {
+      setSplitMode('equal');
+      if (parsedAmount > 0) {
+        distributeEqually(parsedAmount, Math.max(1, participants.length));
+      }
     }
   };
 
@@ -834,249 +839,33 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             )}
           </div>
 
-          {/* 7. Smart Split V2 Section */}
-          <div className="p-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="w-9 h-9 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] flex items-center justify-center shrink-0"
-                  style={{ color: 'var(--color-warning)' }}
-                >
-                  <Users className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <label htmlFor="split-expense-toggle" className="text-xs font-semibold text-[var(--color-text-primary)] cursor-pointer block">
-                    Split this expense
-                  </label>
-                  <p className="text-[11px] text-[var(--color-text-muted)] truncate">
-                    Track shared bills &amp; receivables automatically
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                id="split-expense-toggle"
-                role="switch"
-                aria-checked={isSplit}
-                onClick={() => handleToggleSplit(!isSplit)}
-                className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
-                  isSplit ? 'bg-[var(--color-accent-primary)]' : 'bg-[var(--color-border-strong)]'
-                )}
-              >
-                <span
-                  className={cn(
-                    'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
-                    isSplit ? 'translate-x-5' : 'translate-x-0'
-                  )}
-                />
-              </button>
-            </div>
-
-            {isSplit && (
-              <div className="pt-3 border-t border-[var(--color-divider)] space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    id="split-equally-btn"
-                    onClick={() => parsedAmount > 0 && distributeEqually(parsedAmount, participants.length)}
-                    disabled={parsedAmount <= 0}
-                    className="af-btn-secondary min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-                  >
-                    <Divide className="w-3.5 h-3.5" />
-                    <span>Split Equally</span>
-                  </button>
-                  <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
-                    {1 + participants.length} people
-                  </span>
-                </div>
-
-                {/* Me Row */}
-                <div className="p-2.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <User className="w-4 h-4 shrink-0" style={{ color: 'var(--color-negative)' }} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--color-text-primary)]">Me (You)</div>
-                      <div className="text-[10.5px] text-[var(--color-text-muted)]">Personal share</div>
-                    </div>
-                  </div>
-                  <div className="relative w-32 shrink-0">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs font-semibold">₹</span>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="any"
-                      min="0"
-                      id="split-my-share-input"
-                      value={myShare}
-                      onChange={(e) => handleMyShareChange(e.target.value)}
-                      placeholder="0.00"
-                      className="w-full min-h-[40px] pl-6 pr-2.5 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-base sm:text-xs font-semibold af-tabular-num text-right text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-primary)]"
-                    />
-                  </div>
-                </div>
-
-                {/* Participants */}
-                <div className="space-y-2">
-                  {participants.map((p, index) => {
-                    const trimmedName = p.personName.trim();
-                    const isDup = Boolean(trimmedName) && duplicateParticipantNames.includes(trimmedName.toLowerCase());
-                    const isSelf = ['me', 'you', 'self'].includes(trimmedName.toLowerCase());
-                    return (
-                      <div
-                        key={p.id}
-                        className="p-2.5 rounded-xl bg-[var(--color-bg-card)] border space-y-2"
-                        style={{
-                          borderColor: isDup || isSelf ? 'var(--color-negative-border)' : 'var(--color-border-subtle)',
-                        }}
-                      >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            id={`split-person-input-${index}`}
-                            value={p.personName}
-                            onChange={(e) => handleParticipantNameChange(p.id, e.target.value)}
-                            placeholder={`Person ${index + 1}`}
-                            list="khatabook-people-datalist"
-                            maxLength={60}
-                            className="flex-1 min-w-0 min-h-[40px] px-2.5 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-base sm:text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-accent-primary)]"
-                          />
-                          <div className="relative w-28 shrink-0">
-                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] text-xs font-semibold">₹</span>
-                            <input
-                              type="number"
-                              inputMode="decimal"
-                              step="any"
-                              min="0.01"
-                              id={`split-person-share-${index}`}
-                              value={p.share}
-                              onChange={(e) => handleParticipantShareChange(p.id, e.target.value)}
-                              placeholder="0.00"
-                              className="w-full min-h-[40px] pl-6 pr-2 rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-base sm:text-xs font-semibold af-tabular-num text-right text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-primary)]"
-                            />
-                          </div>
-                          {participants.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveParticipant(p.id)}
-                              aria-label="Remove participant"
-                              className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-negative)] cursor-pointer shrink-0"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        {!trimmedName && existingPeople.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {existingPeople
-                              .filter(
-                                (person) =>
-                                  !parsedParticipants.some(
-                                    (other) => other.id !== p.id && other.trimmedName.toLowerCase() === person.toLowerCase()
-                                  )
-                              )
-                              .slice(0, 5)
-                              .map((person) => (
-                                <button
-                                  key={person}
-                                  type="button"
-                                  onClick={() => handleParticipantNameChange(p.id, person)}
-                                  className="min-h-[26px] px-2 rounded-md bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] text-[10.5px] text-[var(--color-text-secondary)] cursor-pointer"
-                                >
-                                  {person}
-                                </button>
-                              ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <datalist id="khatabook-people-datalist">
-                  {existingPeople.map((person) => (
-                    <option key={person} value={person} />
-                  ))}
-                </datalist>
-
-                <button
-                  type="button"
-                  id="split-add-person-btn"
-                  onClick={handleAddParticipant}
-                  className="w-full min-h-[40px] px-3 rounded-xl border border-dashed border-[var(--color-border-strong)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Person</span>
-                </button>
-
-                {/* Live split balance strip */}
-                <div
-                  id="split-live-summary-card"
-                  className="p-3 rounded-xl border text-xs space-y-2 af-tabular-num"
-                  style={{
-                    backgroundColor: isSplitValid ? 'var(--color-positive-soft)' : 'var(--color-bg-card)',
-                    borderColor: isSplitValid ? 'var(--color-positive-border)' : 'var(--color-border-subtle)',
-                  }}
-                >
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div>
-                      <div className="text-[10.5px] text-[var(--color-text-muted)]">Bill</div>
-                      <div className="font-semibold text-[var(--color-text-primary)]">{formatRupee(parsedAmount)}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10.5px] text-[var(--color-text-muted)]">Allocated</div>
-                      <div className="font-semibold text-[var(--color-text-primary)]">{formatRupee(totalAllocated)}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10.5px] text-[var(--color-text-muted)]">
-                        {remainingBalance < 0 ? 'Excess' : 'Remaining'}
-                      </div>
-                      <div
-                        className="font-semibold"
-                        style={{
-                          color: isSplitBalanced
-                            ? 'var(--color-positive)'
-                            : remainingBalance < 0
-                            ? 'var(--color-negative)'
-                            : 'var(--color-warning)',
-                        }}
-                      >
-                        {formatRupee(Math.abs(remainingBalance))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-[11px] font-medium flex items-center gap-1.5 pt-1 border-t border-[var(--color-divider)]">
-                    {isSplitValid ? (
-                      <span style={{ color: 'var(--color-positive)' }} className="inline-flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Split balances total bill</span>
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--color-negative)' }} className="inline-flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        <span>
-                          {parsedAmount <= 0
-                            ? 'Enter total bill amount first'
-                            : hasEmptyParticipantName
-                            ? 'Enter a name for every participant'
-                            : duplicateParticipantNames.length > 0
-                            ? `Duplicate participant "${duplicateParticipantNames[0]}"`
-                            : hasSelfAsParticipant
-                            ? 'External participant cannot be "Me" or "You"'
-                            : hasInvalidParticipantShare
-                            ? 'Participant share must exceed ₹0'
-                            : remainingBalance > 0
-                            ? `Under-allocated by ${formatRupee(remainingBalance)}`
-                            : `Over-allocated by ${formatRupee(Math.abs(remainingBalance))}`}
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* 7. Smart Split Studio (UI 11) */}
+          <SmartSplitStudio
+            isSplit={isSplit}
+            onToggleSplit={handleToggleSplit}
+            totalAmount={parsedAmount}
+            myShare={myShare}
+            myNumericShare={parsedMyShare}
+            onMyShareChange={handleMyShareChange}
+            participants={participants}
+            onAddParticipant={handleAddParticipant}
+            onRemoveParticipant={handleRemoveParticipant}
+            onParticipantNameChange={handleParticipantNameChange}
+            onParticipantShareChange={handleParticipantShareChange}
+            onDistributeEqually={() => {
+              if (parsedAmount > 0) distributeEqually(parsedAmount, participants.length);
+            }}
+            existingPeople={existingPeople}
+            duplicateParticipantNames={duplicateParticipantNames}
+            hasSelfAsParticipant={hasSelfAsParticipant}
+            hasEmptyParticipantName={hasEmptyParticipantName}
+            hasInvalidParticipantShare={hasInvalidParticipantShare}
+            isSplitBalanced={isSplitBalanced}
+            isSplitValid={isSplitValid}
+            remainingBalance={remainingBalance}
+            splitMode={splitMode}
+            onSplitModeChange={setSplitMode}
+          />
 
           {/* 8. Cashback / Reward Section */}
           <div className="p-3.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-3">

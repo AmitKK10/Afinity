@@ -315,7 +315,7 @@ async function main() {
     await page.goto(`${url}/#/cashflow`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
     await seedSyntheticVault(page);
-    await setAppearance(page, 'obsidian_emerald', false);
+    await setAppearance(page, 'emerald_wealth', false);
     await openCashflow(page, url);
 
     const bankBefore = await readBankBalance(page, 'ui10-bank-1');
@@ -466,7 +466,7 @@ async function main() {
     await page.waitForTimeout(200);
 
     // 14. Privacy Mode Expense Studio
-    await setAppearance(page, 'obsidian_emerald', true);
+    await setAppearance(page, 'emerald_wealth', true);
     await openCashflow(page, url);
     await page.locator('button:has-text("Add Expense"), button:has-text("Expense")').first().click();
     await page.waitForSelector('#cashflow-add-expense-modal');
@@ -480,7 +480,7 @@ async function main() {
     }
 
     // 15. Responsive overflow sweep across 9 viewports (320-1440px)
-    await setAppearance(page, 'obsidian_emerald', false);
+    await setAppearance(page, 'emerald_wealth', false);
     await openCashflow(page, url);
     for (const vp of VIEWPORTS) {
       await page.setViewportSize(vp);

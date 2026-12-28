@@ -23,6 +23,7 @@ import type {
 } from '../../types';
 import { formatExactRupee, formatRupee } from '../../utils/formatters';
 import { getTransactionVisualMeta } from '../../utils/cashflowDisplayPrefs';
+import { computeProportionalAllocation, getPersonMonogram } from '../../utils/khatabookStudio';
 
 interface TransactionAuditInspectorModalProps {
   isOpen: boolean;
@@ -110,7 +111,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
           label: '₹0 Change',
           desc: 'Internal money movement between own accounts (Asset to Asset).',
           color: 'var(--color-accent-primary)',
-          soft: 'var(--color-accent-soft)',
+          soft: 'var(--color-accent-primary-soft)',
           border: 'var(--color-border-strong)',
         };
       case 'CARD_PAYMENT':
@@ -118,7 +119,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
           label: '₹0 Change',
           desc: 'Credit card liability reduction offset by liquid asset reduction.',
           color: 'var(--color-accent-primary)',
-          soft: 'var(--color-accent-soft)',
+          soft: 'var(--color-accent-primary-soft)',
           border: 'var(--color-border-strong)',
         };
       case 'INVESTMENT':
@@ -126,7 +127,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
           label: '₹0 Change (Neutral)',
           desc: 'Asset-to-Asset capital conversion into portfolio holdings. Excluded from living expenses.',
           color: 'var(--color-accent-primary)',
-          soft: 'var(--color-accent-soft)',
+          soft: 'var(--color-accent-primary-soft)',
           border: 'var(--color-border-strong)',
         };
       case 'INCOME':
@@ -394,28 +395,115 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
           </div>
         )}
 
-        {/* Smart Split Section */}
-        {transaction.isSplit && transaction.splitDetails && (
-          <div className="p-4 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] space-y-2 text-xs">
-            <h5 className="af-editorial-eyebrow text-[var(--color-text-muted)]">Smart Split Breakdown</h5>
-            <div className="flex flex-wrap gap-4 af-tabular-num text-[var(--color-text-secondary)]">
-              <span>Total Bill: <strong className="text-[var(--color-text-primary)]">{formatRupee(transaction.splitDetails.totalAmount)}</strong></span>
-              <span>Your Share: <strong style={{ color: 'var(--color-negative)' }}>{formatRupee(transaction.splitDetails.myShare)}</strong></span>
-            </div>
-            {linkedSplitEntries.length > 0 && (
-              <div className="divide-y divide-[var(--color-divider)] pt-1">
-                {linkedSplitEntries.map((kb) => (
-                  <div key={kb.id} className="py-1.5 flex items-center justify-between gap-2 af-tabular-num">
-                    <span className="text-[var(--color-text-primary)] font-medium">{kb.personName}</span>
-                    <span style={{ color: kb.isSettled ? 'var(--color-positive)' : 'var(--color-warning)' }}>
-                      {formatRupee(kb.originalAmount)} · {kb.isSettled ? 'Settled' : `${formatRupee(kb.remainingAmount)} remaining`}
-                    </span>
-                  </div>
-                ))}
+        {/* Smart Split Visual Receipt (UI 11) */}
+        {transaction.isSplit && transaction.splitDetails && (() => {
+          const totalBill = transaction.splitDetails.totalAmount || 0;
+          const myShare = transaction.splitDetails.myShare || 0;
+          const allocation = computeProportionalAllocation({
+            totalAmount: totalBill,
+            myShare,
+            participants: linkedSplitEntries.map((kb) => ({
+              id: kb.id,
+              name: kb.personName,
+              share: kb.originalAmount || 0,
+            })),
+          });
+          const totalRecovered = linkedSplitEntries.reduce(
+            (sum, kb) => sum + Math.max(0, (kb.paidAmount ?? (kb.originalAmount - kb.remainingAmount)) || 0),
+            0
+          );
+          const totalRemaining = linkedSplitEntries.reduce(
+            (sum, kb) => sum + Math.max(0, kb.remainingAmount || 0),
+            0
+          );
+          return (
+            <div className="p-4 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="af-editorial-eyebrow text-[var(--color-text-muted)]">
+                  Smart Split Breakdown
+                </h5>
+                <span className="text-[11px] af-tabular-num text-[var(--color-text-secondary)]">
+                  Bill: <strong className="text-[var(--color-text-primary)]">{formatRupee(totalBill)}</strong>
+                </span>
               </div>
-            )}
-          </div>
-        )}
+
+              {allocation.hasValidTotal && allocation.segments.length > 0 && (
+                <div className="space-y-1.5">
+                  <div
+                    className="w-full h-2.5 rounded-full overflow-hidden flex bg-[var(--color-bg-subtle)]"
+                    role="img"
+                    aria-label="Shared expense allocation bar"
+                  >
+                    {allocation.segments.map((seg) => (
+                      <div
+                        key={seg.id}
+                        className="h-full first:rounded-l-full last:rounded-r-full"
+                        style={{
+                          width: `${Math.max(2, Math.min(100, seg.percentage))}%`,
+                          backgroundColor: seg.toneVar,
+                        }}
+                        title={`${seg.label}: ${formatRupee(seg.amount)} (${seg.percentage.toFixed(1)}%)`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2 text-[10.5px] af-tabular-num text-[var(--color-text-muted)]">
+                    <span>
+                      Your Share: <strong style={{ color: 'var(--color-positive)' }}>{formatRupee(myShare)}</strong>
+                    </span>
+                    {linkedSplitEntries.length > 0 && (
+                      <span>
+                        Recovered: <strong style={{ color: 'var(--color-positive)' }}>{formatRupee(totalRecovered)}</strong> · Due: <strong style={{ color: totalRemaining > 0 ? 'var(--color-warning)' : 'var(--color-positive)' }}>{formatRupee(totalRemaining)}</strong>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {linkedSplitEntries.length > 0 && (
+                <div className="divide-y divide-[var(--color-divider)] pt-1">
+                  {linkedSplitEntries.map((kb) => {
+                    const orig = kb.originalAmount || 0;
+                    const paid = Math.max(0, kb.paidAmount ?? (orig - (kb.remainingAmount || 0)));
+                    const rem = Math.max(0, kb.remainingAmount || 0);
+                    const pct = orig > 0 ? Math.min(100, Math.round((paid / orig) * 100)) : 0;
+                    return (
+                      <div key={kb.id} className="py-2 space-y-1.5 af-tabular-num">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-6 h-6 rounded-full bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[10px] font-bold text-[var(--color-accent-primary)] shrink-0"
+                              aria-hidden="true"
+                            >
+                              {getPersonMonogram(kb.personName)}
+                            </span>
+                            <span className="text-[var(--color-text-primary)] font-medium truncate">
+                              {kb.personName}
+                            </span>
+                          </div>
+                          <span
+                            className="shrink-0 font-medium"
+                            style={{ color: kb.isSettled || rem === 0 ? 'var(--color-positive)' : 'var(--color-warning)' }}
+                          >
+                            {formatRupee(orig)} · {kb.isSettled || rem === 0 ? 'Settled' : `${formatRupee(rem)} due`}
+                          </span>
+                        </div>
+                        <div className="h-1 w-full rounded-full bg-[var(--color-bg-subtle)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: pct >= 100 ? 'var(--color-positive)' : 'var(--color-info)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Cashback Section */}
         {transaction.cashbackDetails?.enabled && transaction.cashbackDetails.amount > 0 && (

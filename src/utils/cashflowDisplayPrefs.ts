@@ -791,7 +791,7 @@ export function getTransactionVisualMeta(tx: CashflowTransaction): TransactionVi
       return {
         label: 'Transfer',
         colorVar: 'var(--color-info, var(--color-accent-primary))',
-        softBgVar: 'var(--color-info-soft, var(--color-accent-soft))',
+        softBgVar: 'var(--color-info-soft, var(--color-accent-primary-soft))',
         borderVar: 'var(--color-border-subtle)',
         signPrefix: '',
       };
@@ -799,7 +799,7 @@ export function getTransactionVisualMeta(tx: CashflowTransaction): TransactionVi
       return {
         label: 'Card Payment',
         colorVar: 'var(--color-accent-primary)',
-        softBgVar: 'var(--color-accent-soft)',
+        softBgVar: 'var(--color-accent-primary-soft)',
         borderVar: 'var(--color-accent-border, var(--color-border-subtle))',
         signPrefix: '',
       };

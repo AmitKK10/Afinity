@@ -956,7 +956,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             onClick={() => handleRecordAnyOccurrence(occ)}
                             className="min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold cursor-pointer"
                             style={{
-                              backgroundColor: 'var(--color-accent-soft)',
+                              backgroundColor: 'var(--color-accent-primary-soft)',
                               color: 'var(--color-accent-primary)',
                             }}
                           >

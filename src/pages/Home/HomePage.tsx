@@ -56,12 +56,18 @@ import { BudgetHealthHomeCard } from '../../components/dashboard/BudgetHealthHom
 import { FinancialGoalsHomeCard } from '../../components/dashboard/FinancialGoalsHomeCard';
 import { RecentActivityHomeCard } from '../../components/dashboard/RecentActivityHomeCard';
 
-import { AddExpenseModal, InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
-import { AddIncomeModal, InitialIncomeValues } from '../../components/cashflow/AddIncomeModal';
-import { TransferMoneyModal, InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
-import { RecordInvestmentModal, InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
-import { RecordCardPaymentModal, InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
+import type { InitialExpenseValues } from '../../components/cashflow/AddExpenseModal';
+import type { InitialIncomeValues } from '../../components/cashflow/AddIncomeModal';
+import type { InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
+import type { InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
+import type { InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
 import { TransactionAuditInspectorModal } from '../../components/cashflow/TransactionAuditInspectorModal';
+
+const AddExpenseModal = React.lazy(() => import('../../components/cashflow/AddExpenseModal').then((m) => ({ default: m.AddExpenseModal })));
+const AddIncomeModal = React.lazy(() => import('../../components/cashflow/AddIncomeModal').then((m) => ({ default: m.AddIncomeModal })));
+const TransferMoneyModal = React.lazy(() => import('../../components/cashflow/TransferMoneyModal').then((m) => ({ default: m.TransferMoneyModal })));
+const RecordInvestmentModal = React.lazy(() => import('../../components/cashflow/RecordInvestmentModal').then((m) => ({ default: m.RecordInvestmentModal })));
+const RecordCardPaymentModal = React.lazy(() => import('../../components/forms/RecordCardPaymentModal').then((m) => ({ default: m.RecordCardPaymentModal })));
 
 import { creditSafetyService } from '../../services/creditSafetyService';
 import { calculateBudgetVsActual, getBudgetPeriodDateRange } from '../../services/budgetService';
@@ -1530,64 +1536,72 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
         onClose={() => setIsWidgetModalOpen(false)}
       />
 
-      {/* Add Expense Modal */}
-      <AddExpenseModal
-        isOpen={isAddExpenseOpen}
-        onClose={() => {
-          setIsAddExpenseOpen(false);
-          setExpenseInitialValues(null);
-        }}
-        initialValues={expenseInitialValues}
-        onSuccess={(msg) => showToast(msg)}
-      />
+      {/* Lazy-loaded Transaction Studio Modals */}
+      <React.Suspense fallback={null}>
+        {isAddExpenseOpen && (
+          <AddExpenseModal
+            isOpen={isAddExpenseOpen}
+            onClose={() => {
+              setIsAddExpenseOpen(false);
+              setExpenseInitialValues(null);
+            }}
+            initialValues={expenseInitialValues}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
 
-      {/* Add Income Modal */}
-      <AddIncomeModal
-        isOpen={isAddIncomeOpen}
-        onClose={() => {
-          setIsAddIncomeOpen(false);
-          setIncomeInitialValues(null);
-        }}
-        initialValues={incomeInitialValues}
-        onSuccess={(msg) => showToast(msg)}
-      />
+        {isAddIncomeOpen && (
+          <AddIncomeModal
+            isOpen={isAddIncomeOpen}
+            onClose={() => {
+              setIsAddIncomeOpen(false);
+              setIncomeInitialValues(null);
+            }}
+            initialValues={incomeInitialValues}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
 
-      {/* Transfer Money Modal */}
-      <TransferMoneyModal
-        isOpen={isTransferModalOpen}
-        onClose={() => {
-          setIsTransferModalOpen(false);
-          setTransferInitialValues(null);
-        }}
-        initialValues={transferInitialValues}
-        onSuccess={(msg) => showToast(msg)}
-      />
+        {isTransferModalOpen && (
+          <TransferMoneyModal
+            isOpen={isTransferModalOpen}
+            onClose={() => {
+              setIsTransferModalOpen(false);
+              setTransferInitialValues(null);
+            }}
+            initialValues={transferInitialValues}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
 
-      {/* Record Card Payment Modal */}
-      <RecordCardPaymentModal
-        isOpen={isRecordCardPaymentOpen}
-        onClose={() => {
-          setIsRecordCardPaymentOpen(false);
-          setCardPaymentInitialValues(null);
-          setSelectedCardForPayment(null);
-        }}
-        card={selectedCardForPayment}
-        initialValues={cardPaymentInitialValues}
-        onSuccess={(msg) => showToast(msg)}
-      />
+        {isRecordCardPaymentOpen && (
+          <RecordCardPaymentModal
+            isOpen={isRecordCardPaymentOpen}
+            onClose={() => {
+              setIsRecordCardPaymentOpen(false);
+              setCardPaymentInitialValues(null);
+              setSelectedCardForPayment(null);
+            }}
+            card={selectedCardForPayment}
+            initialValues={cardPaymentInitialValues}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
 
-      {/* Record Investment Contribution Modal */}
-      <RecordInvestmentModal
-        isOpen={isRecordInvestmentOpen}
-        onClose={() => {
-          setIsRecordInvestmentOpen(false);
-          setInitialInvestmentValues(null);
-        }}
-        initialValues={initialInvestmentValues}
-        onSuccess={({ investmentName, amount }) => {
-          showToast(`✓ Recorded ${investmentName} contribution: ${formatRupee(amount)}`);
-        }}
-      />
+        {isRecordInvestmentOpen && (
+          <RecordInvestmentModal
+            isOpen={isRecordInvestmentOpen}
+            onClose={() => {
+              setIsRecordInvestmentOpen(false);
+              setInitialInvestmentValues(null);
+            }}
+            initialValues={initialInvestmentValues}
+            onSuccess={({ investmentName, amount }) => {
+              showToast(`✓ Recorded ${investmentName} contribution: ${formatRupee(amount)}`);
+            }}
+          />
+        )}
+      </React.Suspense>
 
       {/* Transaction Audit Inspector Modal */}
       <TransactionAuditInspectorModal

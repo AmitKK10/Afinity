@@ -1,7 +1,13 @@
 import React from 'react';
-import { History, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Calendar, ShieldCheck, FileText } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  FileText,
+  ShieldCheck,
+} from 'lucide-react';
 import { Modal } from '../ui/Modal';
-import { Badge } from '../ui/Badge';
 import { KhatabookEntry } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
@@ -10,8 +16,11 @@ import {
   getKhatabookOriginalAmount,
   getKhatabookPaidAmount,
   getKhatabookRemainingAmount,
-  getKhatabookStatus,
 } from '../../services/calculations';
+import {
+  getEntryRelationshipKind,
+  getKhatabookStatusMeta,
+} from '../../utils/khatabookStudio';
 
 interface KhatabookHistoryModalProps {
   isOpen: boolean;
@@ -28,74 +37,82 @@ export const KhatabookHistoryModal: React.FC<KhatabookHistoryModalProps> = ({
 
   if (!entry) return null;
 
-  const type = normalizeKhatabookType(entry.entryType || entry.type);
-  const isReceivable = type === 'RECEIVABLE';
+  const isReceivable = normalizeKhatabookType(entry.entryType || entry.type) === 'RECEIVABLE';
   const original = getKhatabookOriginalAmount(entry);
   const paid = getKhatabookPaidAmount(entry);
   const remaining = getKhatabookRemainingAmount(entry);
-  const status = getKhatabookStatus(entry);
+  const statusMeta = getKhatabookStatusMeta(entry);
 
-  // Filter balance histories for this entry
   const entryHistories = balanceHistory
     .filter((h) => h.entityType === 'khatabook' && h.entityId === entry.id)
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  // Filter audit events for this entry
   const entryAudits = auditEvents
     .filter((a) => a.entityId === entry.id || a.metadata?.khatabookEntryId === entry.id)
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  // Filter related transfers
   const relatedTransfers = (transfers || [])
-    .filter((t) => t.notes?.includes(entry.id) || t.notes?.includes(entry.personName))
-    .sort((a, b) => new Date(b.timestamp || (b as any).date || 0).getTime() - new Date(a.timestamp || (a as any).date || 0).getTime());
+    .filter((t) => t.notes?.includes(entry.id) || (entry.personName && t.notes?.includes(entry.personName)))
+    .sort(
+      (a, b) =>
+        new Date(b.timestamp || (b as unknown as { date?: string }).date || 0).getTime() -
+        new Date(a.timestamp || (a as unknown as { date?: string }).date || 0).getTime()
+    );
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      id="khatabook-history-modal"
       title="Settlement & Audit Ledger"
-      subtitle={`Full traceable history for ${entry.personName}`}
+      subtitle={`Traceable history for ${entry.personName}`}
     >
-      <div className="space-y-4 text-xs">
-        {/* Entry Summary Card */}
-        <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+      <div className="space-y-5 text-xs" data-ui-v2="true">
+        {/* Entry Summary */}
+        <div className="p-4 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                  isReceivable ? 'bg-cyan-500/10 text-cyan-400' : 'bg-rose-500/10 text-rose-400'
-                }`}
+                className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: isReceivable ? 'var(--color-positive-soft)' : 'var(--color-negative-soft)',
+                  borderColor: isReceivable ? 'var(--color-positive-border)' : 'var(--color-negative-border)',
+                  color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)',
+                }}
               >
                 {isReceivable ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
               </div>
-              <div>
-                <span className="font-bold text-white text-sm block">{entry.personName}</span>
-                <span className="text-[10px] text-slate-400">
-                  Created {entry.date ? formatFinancialDate(entry.date) : 'Recently'}
-                </span>
+              <div className="min-w-0">
+                <div className="font-heading text-sm font-semibold text-[var(--color-text-primary)] truncate">
+                  {entry.personName}
+                </div>
+                <div className="text-[11px] text-[var(--color-text-muted)]">
+                  {getEntryRelationshipKind(entry)}
+                  {entry.date ? ` · ${formatFinancialDate(entry.date)}` : ''}
+                </div>
               </div>
             </div>
-            <Badge variant={status === 'PAID' ? 'emerald' : isReceivable ? 'cyan' : 'rose'} size="sm">
-              {status}
-            </Badge>
+            <span className="text-[11px] font-semibold shrink-0" style={{ color: statusMeta.colorVar }}>
+              {statusMeta.label}
+            </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-center">
+          <div className="grid grid-cols-3 divide-x divide-[var(--color-divider)] pt-2.5 border-t border-[var(--color-divider)] text-center af-tabular-num">
             <div>
-              <span className="text-[10px] text-slate-400 block">Original</span>
-              <span className="font-bold text-slate-200 font-mono">{formatRupee(original)}</span>
+              <span className="text-[10.5px] text-[var(--color-text-dim)] block">Original</span>
+              <span className="font-semibold text-[var(--color-text-primary)]">{formatRupee(original)}</span>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 block">Total Settled</span>
-              <span className="font-bold text-emerald-400 font-mono">{formatRupee(paid)}</span>
+              <span className="text-[10.5px] text-[var(--color-text-dim)] block">Total Settled</span>
+              <span className="font-semibold" style={{ color: 'var(--color-positive)' }}>
+                {formatRupee(paid)}
+              </span>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 block">Remaining</span>
+              <span className="text-[10.5px] text-[var(--color-text-dim)] block">Remaining</span>
               <span
-                className={`font-black font-mono ${
-                  isReceivable ? 'text-cyan-400' : 'text-rose-400'
-                }`}
+                className="font-semibold"
+                style={{ color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)' }}
               >
                 {formatRupee(remaining)}
               </span>
@@ -103,71 +120,61 @@ export const KhatabookHistoryModal: React.FC<KhatabookHistoryModalProps> = ({
           </div>
         </div>
 
-        {/* Audit Events Timeline */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 font-bold text-slate-300">
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
-            <span>Immutable Audit Trail & Balance Transitions</span>
+        {/* Settlement & Audit Timeline */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-[var(--color-text-secondary)] font-semibold">
+            <ShieldCheck className="w-4 h-4 text-[var(--color-accent-primary)]" />
+            <span>Balance Transitions &amp; Audit Events</span>
           </div>
 
           {entryHistories.length === 0 && entryAudits.length === 0 ? (
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 text-center text-slate-400">
-              <Clock className="w-6 h-6 mx-auto mb-1 text-slate-600" />
-              <p className="text-xs">No settlements recorded yet for this entry.</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">
-                When settlements occur, all balance adjustments and account transfers will appear here.
+            <div className="p-6 rounded-2xl bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-subtle)] text-center space-y-1.5">
+              <Clock className="w-6 h-6 mx-auto text-[var(--color-text-dim)]" />
+              <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                No settlements recorded yet for this entry.
+              </p>
+              <p className="text-[11px] text-[var(--color-text-dim)]">
+                Recorded partial and full settlements will appear here with exact balance transitions.
               </p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] overflow-hidden">
               {entryHistories.map((hist, idx) => (
-                <div
-                  key={hist.id || idx}
-                  className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1"
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                      Settlement Recorded
+                <div key={hist.id || idx} className="p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--color-positive)' }} />
+                      {isReceivable ? 'Received Settlement' : 'Paid Settlement'}
                     </span>
-                    <span className="text-slate-400 font-mono text-[10px]">
-                      {new Date(hist.timestamp).toLocaleString('en-IN', {
+                    <span className="text-[var(--color-text-dim)] af-tabular-num">
+                      {new Date(hist.timestamp).toLocaleDateString('en-IN', {
                         day: '2-digit',
                         month: 'short',
                         year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
                       })}
                     </span>
                   </div>
-
-                  <div className="flex items-center justify-between text-xs font-mono pt-1">
-                    <span className="text-slate-400">
-                      Balance: {formatRupee(hist.previousBalance)} → {formatRupee(hist.newBalance)}
+                  <div className="flex items-center justify-between gap-2 text-xs af-tabular-num">
+                    <span className="text-[var(--color-text-muted)]">
+                      {formatRupee(hist.previousBalance)} → {formatRupee(hist.newBalance)}
                     </span>
-                    <span className="font-bold text-emerald-400">
-                      {formatRupee(Math.abs(hist.changeAmount))} Settled
+                    <span className="font-semibold" style={{ color: 'var(--color-positive)' }}>
+                      {formatRupee(Math.abs(hist.changeAmount))}
                     </span>
                   </div>
-
                   {hist.notes && (
-                    <p className="text-[10px] text-slate-400 italic pt-0.5">
-                      "{hist.notes}"
-                    </p>
+                    <p className="text-[11px] text-[var(--color-text-dim)]">{hist.notes}</p>
                   )}
                 </div>
               ))}
 
               {entryAudits.map((aud, idx) => (
-                <div
-                  key={aud.id || idx}
-                  className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800/60 flex items-center justify-between text-[11px]"
-                >
-                  <div className="flex items-center gap-1.5 text-slate-300">
-                    <FileText className="w-3 h-3 text-cyan-400" />
+                <div key={aud.id || idx} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+                    <FileText className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                     <span>{aud.type.replace(/_/g, ' ')}</span>
-                  </div>
-                  <span className="text-slate-500 font-mono text-[10px]">
+                  </span>
+                  <span className="text-[var(--color-text-dim)] af-tabular-num">
                     {new Date(aud.timestamp).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',
@@ -176,38 +183,41 @@ export const KhatabookHistoryModal: React.FC<KhatabookHistoryModalProps> = ({
                   </span>
                 </div>
               ))}
-              {relatedTransfers.length > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-slate-800">
-                  <span className="text-[11px] font-bold text-slate-400 block font-heading">
-                    Linked Account Transfers
-                  </span>
-                  {relatedTransfers.map((trf) => (
-                    <div
-                      key={trf.id}
-                      className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between text-[11px]"
-                    >
-                      <div className="space-y-0.5 min-w-0 pr-2">
-                        <div className="font-semibold text-slate-200 truncate">
-                          {isReceivable ? `Deposited into ${trf.toEntityName}` : `Paid from ${trf.fromEntityName}`}
-                        </div>
-                        {trf.notes && (
-                          <p className="text-[10px] text-slate-400 truncate">{trf.notes}</p>
-                        )}
+            </div>
+          )}
+
+          {relatedTransfers.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <h4 className="af-editorial-eyebrow text-[var(--color-text-dim)]">
+                Linked Account Transfers
+              </h4>
+              <div className="divide-y divide-[var(--color-divider)] rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] overflow-hidden">
+                {relatedTransfers.map((trf) => (
+                  <div key={trf.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[var(--color-text-primary)] truncate">
+                        {isReceivable ? `Deposited into ${trf.toEntityName}` : `Paid from ${trf.fromEntityName}`}
                       </div>
-                      <div className="text-right font-mono shrink-0">
-                        <span className="font-bold text-emerald-400">+{formatRupee(trf.amount)}</span>
-                        <span className="block text-[9.5px] text-slate-500">
-                          {new Date(trf.timestamp).toLocaleDateString('en-IN', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </span>
+                      {trf.notes && (
+                        <div className="text-[var(--color-text-dim)] truncate">{trf.notes}</div>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0 af-tabular-num">
+                      <div className="font-semibold" style={{ color: isReceivable ? 'var(--color-positive)' : 'var(--color-negative)' }}>
+                        {isReceivable ? '+' : '−'}
+                        {formatRupee(trf.amount)}
+                      </div>
+                      <div className="text-[10px] text-[var(--color-text-dim)]">
+                        {new Date(trf.timestamp).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

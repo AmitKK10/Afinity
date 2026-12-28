@@ -561,7 +561,7 @@ export const CashflowTransactionLedger: React.FC<CashflowTransactionLedgerProps>
                         style={
                           active
                             ? {
-                                backgroundColor: 'var(--color-accent-soft)',
+                                backgroundColor: 'var(--color-accent-primary-soft)',
                                 color: 'var(--color-accent-primary)',
                               }
                             : undefined

@@ -1,0 +1,107 @@
+{
+  "pageErrors": [],
+  "nativeDialogs": [],
+  "assertions": {
+    "displayModePersisted": true,
+    "overSettlementRejected": true,
+    "receivablePartialSettlement": {
+      "bankDelta": 1500,
+      "receivableDelta": -1500,
+      "netWorthDelta": 0
+    },
+    "deleteCancelPreserved": true,
+    "smartSplitRoundingNoteVisible": true,
+    "smartSplitEqual3Way": {
+      "bankDelta": -1000,
+      "receivableDelta": 666.66,
+      "netWorthDelta": -333.34,
+      "newKhatabookCount": 2
+    }
+  },
+  "viewports": [
+    {
+      "width": 320,
+      "height": 640,
+      "overflowPx": 0
+    },
+    {
+      "width": 360,
+      "height": 740,
+      "overflowPx": 0
+    },
+    {
+      "width": 375,
+      "height": 812,
+      "overflowPx": 0
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "overflowPx": 0
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "overflowPx": 0
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "overflowPx": 0
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "overflowPx": 0
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "overflowPx": 0
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "overflowPx": 0
+    }
+  ],
+  "themes": [
+    {
+      "themeId": "titanium_dark",
+      "bodyBg": "rgb(17, 15, 13)"
+    },
+    {
+      "themeId": "midnight_amoled",
+      "bodyBg": "rgb(0, 0, 0)"
+    },
+    {
+      "themeId": "royal_sapphire",
+      "bodyBg": "rgb(9, 14, 26)"
+    },
+    {
+      "themeId": "emerald_wealth",
+      "bodyBg": "rgb(8, 17, 14)"
+    },
+    {
+      "themeId": "luxury_gold",
+      "bodyBg": "rgb(20, 15, 10)"
+    },
+    {
+      "themeId": "graphite_silver",
+      "bodyBg": "rgb(18, 19, 22)"
+    },
+    {
+      "themeId": "aurora_violet",
+      "bodyBg": "rgb(17, 12, 22)"
+    },
+    {
+      "themeId": "pearl_light",
+      "bodyBg": "rgb(246, 243, 237)"
+    },
+    {
+      "themeId": "high_contrast_light",
+      "bodyBg": "rgb(243, 244, 242)"
+    }
+  ],
+  "maxOverflowPx": 0
+}
