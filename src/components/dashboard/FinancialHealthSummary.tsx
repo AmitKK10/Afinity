@@ -119,8 +119,8 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
     {
       id: 'overall_pnl',
       label: 'Overall P/L',
-      formatted: `${isPnlPositive ? '+' : ''}${formatRupee(totalPnl)}`,
-      subtext: `${isPnlPositive ? '+' : ''}${formatPercentage(totalRetPct)} all-time`,
+      formatted: formatRupee(totalPnl, { showSign: true }),
+      subtext: `${formatPercentage(totalRetPct, true)} all-time`,
       tag: isPnlPositive ? 'Gain' : 'Drawdown',
       icon: isPnlPositive ? TrendingUp : TrendingDown,
       tone: isPnlPositive ? 'var(--color-positive)' : 'var(--color-negative)',

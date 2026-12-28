@@ -902,8 +902,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                             : 'var(--color-negative)',
                         }}
                       >
-                        {investmentValuation.isPositive ? '+' : ''}
-                        {formatPercentage(investmentValuation.totalRetPct, true)}
+                        {investmentValuation.totalInvested > 0 && Number.isFinite(investmentValuation.totalRetPct)
+                          ? formatPercentage(investmentValuation.totalRetPct, true)
+                          : 'Unavailable'}
                       </span>
                     </div>
                     <div className="font-heading text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1">
@@ -935,8 +936,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
                           : 'var(--color-negative)',
                       }}
                     >
-                      {investmentValuation.isPositive ? '+' : ''}
-                      {formatRupee(investmentValuation.totalPnl)}
+                      {formatRupee(investmentValuation.totalPnl, { showSign: true })}
                     </div>
                   </div>
 

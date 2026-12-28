@@ -16,8 +16,9 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
+import { CashflowConfirmModal } from './CashflowConfirmModal';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { formatRupee } from '../../utils/formatters';
+import { formatExactRupee } from '../../utils/formatters';
 import {
   parseMoneyManagerWorkbook,
   parseMoneyManagerSheet,
@@ -102,8 +103,9 @@ export const MoneyManagerImportModal: React.FC<MoneyManagerImportModalProps> = (
   const [importResult, setImportResult] = useState<MoneyManagerImportResult | null>(null);
   const [lastParseResult, setLastParseResult] = useState<MoneyManagerParseResult | null>(null);
   const [undoBusyBatchId, setUndoBusyBatchId] = useState<string | null>(null);
+  const [confirmUndoBatch, setConfirmUndoBatch] = useState<{ batchId: string; fileName: string; recordCount: number } | null>(null);
 
-  const fmt = (amount: number) => formatRupee(amount);
+  const fmt = (amount: number) => formatExactRupee(amount);
 
   const mappableAccounts = useMemo(() => {
     const list: Array<{ key: string; type: CashflowPaymentSourceType; id: string; label: string }> = [];
@@ -290,12 +292,15 @@ export const MoneyManagerImportModal: React.FC<MoneyManagerImportModalProps> = (
     }
   };
 
-  const handleUndoBatch = async (batchId: string) => {
+  const executeConfirmedUndo = async () => {
+    if (!confirmUndoBatch) return;
+    const batchId = confirmUndoBatch.batchId;
     setUndoBusyBatchId(batchId);
     setError(null);
     try {
       await undoMoneyManagerImportBatch(batchId);
       await refreshAllData?.();
+      setConfirmUndoBatch(null);
     } catch (err: any) {
       setError(err?.message || 'Failed to undo import batch.');
     } finally {
@@ -431,7 +436,13 @@ export const MoneyManagerImportModal: React.FC<MoneyManagerImportModalProps> = (
                       <button
                         type="button"
                         disabled={undoBusyBatchId === b.batchId}
-                        onClick={() => handleUndoBatch(b.batchId)}
+                        onClick={() =>
+                          setConfirmUndoBatch({
+                            batchId: b.batchId,
+                            fileName: b.fileName,
+                            recordCount: b.recordCount,
+                          })
+                        }
                         className="min-h-[40px] px-3 rounded-lg bg-rose-500/12 border border-rose-500/30 text-rose-400 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-rose-500/20 cursor-pointer shrink-0"
                       >
                         {undoBusyBatchId === b.batchId ? (
@@ -868,6 +879,26 @@ export const MoneyManagerImportModal: React.FC<MoneyManagerImportModalProps> = (
           </div>
         )}
       </div>
+      <CashflowConfirmModal
+        isOpen={Boolean(confirmUndoBatch)}
+        title="Undo Money Manager Import Batch"
+        subtitle={confirmUndoBatch?.fileName}
+        description="Removes only the Tracking-Only records imported in this batch. Native Afinity records, other import batches, and live account balances remain untouched."
+        detailLines={
+          confirmUndoBatch
+            ? [
+                `${confirmUndoBatch.recordCount.toLocaleString('en-IN')} record(s) will be deleted`,
+                'Expected live balance impact: ₹0.00',
+              ]
+            : undefined
+        }
+        confirmLabel="Undo Import Batch"
+        tone="danger"
+        isBusy={Boolean(undoBusyBatchId)}
+        confirmId="confirm-mm-import-undo-btn"
+        onConfirm={executeConfirmedUndo}
+        onCancel={() => setConfirmUndoBatch(null)}
+      />
     </Modal>
   );
 };

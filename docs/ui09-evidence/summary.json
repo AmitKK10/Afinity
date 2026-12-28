@@ -1,0 +1,58 @@
+{
+  "screenshotsCaptured": 15,
+  "persistedMode": "journal",
+  "homeBadgeText": {
+    "hasSinglePlus": true,
+    "hasDoublePlus": false
+  },
+  "maxOverflowPx": 0,
+  "overflowReport": [
+    {
+      "viewport": "vp_320",
+      "width": 320,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_360",
+      "width": 360,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_375",
+      "width": 375,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_390",
+      "width": 390,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_412",
+      "width": 412,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_430",
+      "width": 430,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_768",
+      "width": 768,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_1280",
+      "width": 1280,
+      "overflowPx": 0
+    },
+    {
+      "viewport": "vp_1440",
+      "width": 1440,
+      "overflowPx": 0
+    }
+  ],
+  "pageErrors": [],
+  "nativeDialogs": []
+}
