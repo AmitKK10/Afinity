@@ -532,7 +532,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
 
   // Quick Copy / Duplicate Transaction (Task 18)
   const handleCopyTransaction = (tx: CashflowTransaction) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     switch (tx.type) {
       case 'EXPENSE': {
@@ -570,6 +571,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             ? (tx.splitDetails?.myShare !== undefined ? tx.splitDetails.myShare : tx.amount)
             : undefined,
           participants: cleanParticipants,
+          copiedFromTransactionId: tx.id,
           balanceImpactMode: tx.balanceImpactMode === 'TRACKING_ONLY' ? 'TRACKING_ONLY' : undefined,
         });
         setIsAddExpenseOpen(true);
@@ -586,6 +588,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
           paymentSourceId: tx.destinationId || tx.paymentSourceId,
           description: tx.description || tx.merchant || '',
           notes: tx.notes || '',
+          balanceImpactMode: tx.balanceImpactMode === 'TRACKING_ONLY' ? 'TRACKING_ONLY' : undefined,
         });
         setIsAddIncomeOpen(true);
         break;

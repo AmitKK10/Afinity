@@ -8,6 +8,7 @@ import {
   Coins,
   Copy,
   Gift,
+  Pencil,
   RotateCcw,
   ShieldCheck,
   Target,
@@ -32,6 +33,7 @@ interface TransactionAuditInspectorModalProps {
   khatabookEntries?: KhatabookEntry[];
   onCopyTransaction?: (tx: CashflowTransaction) => void;
   onRefundTransaction?: (tx: CashflowTransaction) => void;
+  onEditTrackingOnly?: (tx: CashflowTransaction) => void;
   onDeleteTrackingOnly?: (tx: CashflowTransaction) => void;
 }
 
@@ -44,6 +46,7 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
   khatabookEntries = [],
   onCopyTransaction,
   onRefundTransaction,
+  onEditTrackingOnly,
   onDeleteTrackingOnly,
 }) => {
   const [copiedJson, setCopiedJson] = useState(false);
@@ -309,6 +312,20 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
             >
               <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--color-positive)' }} />
               <span>Record Refund</span>
+            </button>
+          )}
+          {isTrackingOnly && onEditTrackingOnly && (
+            <button
+              type="button"
+              id="inspector-edit-tracking-btn"
+              onClick={() => {
+                onClose();
+                onEditTrackingOnly(transaction);
+              }}
+              className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Edit Tracking-Only</span>
             </button>
           )}
           {isTrackingOnly && onDeleteTrackingOnly && (

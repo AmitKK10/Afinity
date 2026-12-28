@@ -58,6 +58,7 @@ import { TransferMoneyModal, InitialTransferValues } from '../../components/cash
 import { RecordCardPaymentModal, InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
 import { KhatabookSettlementModal } from '../../components/khatabook/KhatabookSettlementModal';
 import { RefundExpenseModal } from '../../components/cashflow/RefundExpenseModal';
+import { EditTrackingOnlyTransactionModal } from '../../components/cashflow/EditTrackingOnlyTransactionModal';
 import { CashflowAnalyticsView } from '../../components/cashflow/CashflowAnalyticsView';
 import { CashflowUpcomingView } from '../../components/cashflow/CashflowUpcomingView';
 import { ManageRecurringCommitmentsModal } from '../../components/cashflow/ManageRecurringCommitmentsModal';
@@ -183,6 +184,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
 
   const [settleEntry, setSettleEntry] = useState<KhatabookEntry | null>(null);
   const [refundingTransaction, setRefundingTransaction] = useState<CashflowTransaction | null>(null);
+  const [editingTrackingTx, setEditingTrackingTx] = useState<CashflowTransaction | null>(null);
   const [inspectingTransaction, setInspectingTransaction] = useState<CashflowTransaction | null>(null);
 
   // MM-01 Historical Import & Reconciliation
@@ -603,6 +605,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
               : tx.amount
             : undefined,
           participants: cleanParticipants,
+          copiedFromTransactionId: tx.id,
           balanceImpactMode: preservedMode,
         });
         setIsAddExpenseModalOpen(true);
@@ -1073,6 +1076,13 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         onSuccess={(msg) => onToast?.(msg)}
       />
 
+      <EditTrackingOnlyTransactionModal
+        isOpen={Boolean(editingTrackingTx)}
+        transaction={editingTrackingTx}
+        onClose={() => setEditingTrackingTx(null)}
+        onSuccess={(msg) => onToast?.(msg)}
+      />
+
       <MoneyManagerImportModal
         isOpen={isMmImportModalOpen}
         onClose={() => setIsMmImportModalOpen(false)}
@@ -1134,6 +1144,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         khatabookEntries={khatabookEntries}
         onCopyTransaction={handleCopyTransaction}
         onRefundTransaction={(tx) => setRefundingTransaction(tx)}
+        onEditTrackingOnly={(tx) => setEditingTrackingTx(tx)}
         onDeleteTrackingOnly={(tx) => setDeletingTx(tx)}
       />
 

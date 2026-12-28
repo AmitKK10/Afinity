@@ -47,7 +47,7 @@ export const CashflowConfirmModal: React.FC<CashflowConfirmModalProps> = ({
       ? 'var(--color-negative-soft)'
       : tone === 'warning'
       ? 'var(--color-warning-soft)'
-      : 'var(--color-accent-soft)';
+      : 'var(--color-accent-primary-soft)';
 
   const toneBorder =
     tone === 'danger'
@@ -97,7 +97,7 @@ export const CashflowConfirmModal: React.FC<CashflowConfirmModalProps> = ({
             className="flex-1 min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
             style={{
               backgroundColor: toneColor,
-              color: tone === 'danger' || tone === 'warning' ? '#ffffff' : 'var(--color-accent-contrast)',
+              color: tone === 'danger' || tone === 'warning' ? 'var(--color-text-inverse)' : 'var(--color-accent-contrast)',
             }}
           >
             {isBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
