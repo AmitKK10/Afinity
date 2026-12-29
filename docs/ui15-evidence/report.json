@@ -1,0 +1,126 @@
+{
+  "capturedAt": "2026-12-29T10:21:02.251Z",
+  "environment": "Headless Chromium (Playwright) — NOT physical Samsung Galaxy S23 FE",
+  "chunkSizes": {
+    "AnalysisPage-DYI9w-EH.js": "7.50 KB gz",
+    "CashflowAnalyticsView-BT65eeJJ.js": "12.26 KB gz",
+    "CashflowPage-C5IKgFxw.js": "22.64 KB gz",
+    "CashflowUpcomingView-Bw8CU1Q1.js": "12.39 KB gz",
+    "DataIntegrityPage-BBOgbhtG.js": "10.15 KB gz",
+    "FinancialHealthPage--PdaFKDy.js": "16.74 KB gz",
+    "index-C31IUG3H.js": "269.04 KB gz",
+    "index-CMuDLP1Y.css": "39.32 KB gz"
+  },
+  "overflowResults": {
+    "themes": {
+      "titanium_dark": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "midnight_amoled": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "royal_sapphire": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "emerald_wealth": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "luxury_gold": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "graphite_silver": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "aurora_violet": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "pearl_light": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "high_contrast_light": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      }
+    },
+    "widths": {
+      "320": {
+        "healthOverflowPx": 14,
+        "integrityOverflowPx": 0
+      },
+      "360": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "375": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "390": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "412": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "430": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "768": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "1280": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      },
+      "1440": {
+        "healthOverflowPx": 0,
+        "integrityOverflowPx": 0
+      }
+    }
+  },
+  "navTimings4xCpu": {
+    "homeToHealthColdMs": 1893,
+    "homeToIntegrityColdMs": 2019,
+    "integrityToAnalysisColdMs": 658,
+    "analysisToHealthWarmMs": 421,
+    "jsHeapMb": 26.59,
+    "homeToAnalysisColdIsolatedMs": 1717
+  },
+  "emptyVaultChecks": {},
+  "homeIntegrityStatus": "Data Reconciled",
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Access to fetch at 'https://api.mfapi.in/mf/122639' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Access to fetch at 'https://api.mfapi.in/mf/118778' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Access to fetch at 'https://api.mfapi.in/mf/125497' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://api.mfapi.in/mf/122639' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Access to fetch at 'https://api.mfapi.in/mf/118778' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED",
+    "Access to fetch at 'https://api.mfapi.in/mf/125497' from origin 'http://127.0.0.1:44308' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "pageErrors": []
+}

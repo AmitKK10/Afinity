@@ -7,165 +7,213 @@ import {
   RefreshCw,
   Download,
   Layers,
+  Clock,
 } from 'lucide-react';
 import { IntegrityReportSummary } from '../../types';
+import { countDistinctAffectedRecords } from '../../utils/integrityMetadata';
 import { cn } from '../../utils/cn';
+
+export type AuditExecutionState = 'IDLE' | 'RUNNING' | 'COMPLETED' | 'INVALIDATED' | 'FAILED';
 
 interface IntegrityHeroProps {
   report: IntegrityReportSummary;
-  isScanning: boolean;
+  auditState: AuditExecutionState;
+  lastCompletedAt: string | null;
+  auditError: string | null;
   onRunReconciliation: () => void;
-  onExportReport: () => void;
+  onOpenDiagnosticExport: () => void;
   className?: string;
 }
 
 export const IntegrityHero: React.FC<IntegrityHeroProps> = ({
   report,
-  isScanning,
+  auditState,
+  lastCompletedAt,
+  auditError,
   onRunReconciliation,
-  onExportReport,
+  onOpenDiagnosticExport,
   className,
 }) => {
   const isClean = report.overallStatus === 'CLEAN';
   const hasWarnings = report.overallStatus === 'WARNINGS';
+  const isRunning = auditState === 'RUNNING';
+  const discrepancyTotal = report.warningCount + report.errorCount;
+  const distinctAffected = countDistinctAffectedRecords(report.checks);
+
+  const stateBadge = {
+    IDLE: { label: 'Ready', tone: 'text-[var(--color-text-secondary)]', dot: 'bg-[var(--color-text-muted)]' },
+    RUNNING: { label: 'Audit running…', tone: 'text-[var(--color-info)]', dot: 'bg-[var(--color-info)]' },
+    COMPLETED: { label: 'Completed', tone: 'text-[var(--color-positive)]', dot: 'bg-[var(--color-positive)]' },
+    INVALIDATED: { label: 'Vault changed — re-audit recommended', tone: 'text-[var(--color-warning)]', dot: 'bg-[var(--color-warning)]' },
+    FAILED: { label: 'Audit failed', tone: 'text-[var(--color-negative)]', dot: 'bg-[var(--color-negative)]' },
+  }[auditState];
+
+  const completedLabel = lastCompletedAt
+    ? new Date(lastCompletedAt).toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : 'Just now';
 
   return (
-    <div
+    <section
       id="afinity-integrity-hero"
+      aria-label="Vault Integrity Overview"
       className={cn(
-        'af-hero relative rounded-2xl p-5 sm:p-6 lg:p-7 overflow-hidden',
+        'af-hero relative rounded-2xl p-5 sm:p-6 lg:p-8 overflow-hidden border border-[var(--color-border-default)]',
         className
       )}
     >
-      {/* Top Header Row */}
-      <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[var(--color-border-subtle)]">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-accent-primary)] mb-1">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Reconciliation Center</span>
+      {/* Top Header */}
+      <div className="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-6 border-b border-[var(--color-border-subtle)]">
+        <div className="space-y-1.5 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[var(--color-info)]">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span className="tracking-wide uppercase text-[11px] font-semibold">Vault Integrity Center</span>
             <span aria-hidden="true" className="text-[var(--color-text-dim)]">·</span>
-            <span className="text-[var(--color-text-muted)]">Read-only diagnostic</span>
+            <span className="text-[var(--color-text-muted)]">Strictly read-only diagnostic</span>
           </div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-text-primary)] font-heading tracking-tight">
-            Financial Data Integrity
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-[var(--color-text-primary)] font-heading tracking-tight leading-tight">
+            Ledger Audit &amp; Reconciliation
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--color-text-muted)] mt-0.5">
-            Parity, source references, and reconciliation checks across all 13 subsystems
+          <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] leading-relaxed">
+            Verifies 19 structural integrity rules and 9 cross-module parity checks across AfinityDB v11 without modifying any financial record.
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        {/* Actions */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onRunReconciliation}
-            disabled={isScanning}
-            className="af-btn-primary inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap disabled:opacity-50"
+            disabled={isRunning}
+            className="inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] disabled:opacity-60 transition-opacity"
           >
-            <RefreshCw className={cn('w-3.5 h-3.5', isScanning && 'animate-spin')} />
-            <span>{isScanning ? 'Auditing...' : 'Run Full Reconciliation'}</span>
+            <RefreshCw className={cn('w-3.5 h-3.5', isRunning && 'animate-spin')} />
+            <span>{isRunning ? 'Auditing…' : 'Run Full Audit'}</span>
           </button>
 
           <button
             type="button"
-            onClick={onExportReport}
-            className="af-btn-secondary inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer font-heading whitespace-nowrap"
+            onClick={onOpenDiagnosticExport}
+            className="inline-flex items-center gap-1.5 px-3.5 min-h-[42px] rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap bg-[var(--color-bg-subtle)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-strong)] transition-colors"
           >
-            <Download className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-            <span>Export Report</span>
+            <Download className="w-3.5 h-3.5 text-[var(--color-info)]" />
+            <span>Diagnostic Export</span>
           </button>
         </div>
       </div>
 
-      {/* 4 Status Counters Grid */}
-      <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 my-5">
-        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
-          <div className="text-[11px] font-medium text-[var(--color-positive)] flex items-center justify-between">
+      {/* Audit Error Banner */}
+      {auditState === 'FAILED' && auditError && (
+        <div className="relative z-10 mt-4 p-3.5 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-xs text-[var(--color-negative)] flex items-start gap-2">
+          <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{auditError}</span>
+        </div>
+      )}
+
+      {/* 4 Counters: Clearly distinguish Passed Checks, Discrepancies, Errors, Distinct Affected Records */}
+      <div className="relative z-10 grid grid-cols-1 min-[390px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 my-6">
+        <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] font-medium text-[var(--color-positive)] flex items-center justify-between gap-2">
             <span>Passed Checks</span>
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-positive)] font-heading tabular-nums mt-1">
+          <div className="text-2xl sm:text-3xl font-semibold text-[var(--color-positive)] font-heading tabular-nums mt-1">
             {report.passedCount}
           </div>
-          <div className="text-[11px] text-[var(--color-text-dim)] mt-1 tabular-nums">
-            {Math.round((report.passedCount / Math.max(1, report.totalChecks)) * 100)}% verified consistent
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
+            of {report.totalChecks} evaluated checks
           </div>
         </div>
 
-        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
-          <div className="text-[11px] font-medium text-[var(--color-warning)] flex items-center justify-between">
-            <span>Warnings</span>
-            <AlertTriangle className="w-3.5 h-3.5" />
+        <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] font-medium text-[var(--color-warning)] flex items-center justify-between gap-2">
+            <span>Discrepancies Found</span>
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-warning)] font-heading tabular-nums mt-1">
-            {report.warningCount}
+          <div className="text-2xl sm:text-3xl font-semibold text-[var(--color-warning)] font-heading tabular-nums mt-1">
+            {discrepancyTotal}
           </div>
-          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
-            Minor deviations / orphan keys
-          </div>
-        </div>
-
-        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
-          <div className="text-[11px] font-medium text-[var(--color-negative)] flex items-center justify-between">
-            <span>Errors</span>
-            <XCircle className="w-3.5 h-3.5" />
-          </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-negative)] font-heading tabular-nums mt-1">
-            {report.errorCount}
-          </div>
-          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
-            Math / reference mismatches
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
+            {report.warningCount} warning{report.warningCount === 1 ? '' : 's'} · {report.errorCount} error{report.errorCount === 1 ? '' : 's'}
           </div>
         </div>
 
-        <div className="af-card-subtle p-3.5 sm:p-4 rounded-xl">
-          <div className="text-[11px] font-medium text-[var(--color-text-secondary)] flex items-center justify-between">
-            <span>Critical</span>
-            <Layers className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+        <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] font-medium text-[var(--color-negative)] flex items-center justify-between gap-2">
+            <span>Critical Severity</span>
+            <XCircle className="w-3.5 h-3.5 shrink-0" />
           </div>
-          <div className="text-xl sm:text-2xl lg:text-3xl font-bold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
+          <div className="text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {report.criticalCount}
           </div>
-          <div className="text-[11px] text-[var(--color-text-dim)] mt-1">
-            {report.criticalCount === 0 ? 'Zero critical issues' : 'High priority audit items'}
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">
+            {report.criticalCount === 0 ? 'Zero critical issues' : 'Review in Issues tab'}
+          </div>
+        </div>
+
+        <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] font-medium text-[var(--color-text-secondary)] flex items-center justify-between gap-2">
+            <span>Affected Records</span>
+            <Layers className="w-3.5 h-3.5 text-[var(--color-info)] shrink-0" />
+          </div>
+          <div className="text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
+            {distinctAffected}
+          </div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
+            Distinct of {report.recordsChecked} audited
           </div>
         </div>
       </div>
 
-      {/* Execution Diagnostics Strip */}
-      <div className="relative z-10 pt-4 border-t border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs text-[var(--color-text-muted)]">
+      {/* Audit Execution Diagnostics Strip */}
+      <div className="relative z-10 pt-4 border-t border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-y-2 gap-x-5 text-xs text-[var(--color-text-secondary)]">
         <div className="flex items-center gap-2">
-          <span>Overall status:</span>
+          <span className="text-[var(--color-text-muted)]">Verdict:</span>
           <span
             className={cn(
-              'font-semibold flex items-center gap-1.5',
-              isClean ? 'text-[var(--color-positive)]' : hasWarnings ? 'text-[var(--color-warning)]' : 'text-[var(--color-negative)]'
+              'font-semibold inline-flex items-center gap-1.5',
+              isClean
+                ? 'text-[var(--color-positive)]'
+                : hasWarnings
+                ? 'text-[var(--color-warning)]'
+                : 'text-[var(--color-negative)]'
             )}
           >
             <span
               className={cn(
                 'w-1.5 h-1.5 rounded-full',
-                isClean ? 'bg-[var(--color-positive)]' : hasWarnings ? 'bg-[var(--color-warning)]' : 'bg-[var(--color-negative)]'
+                isClean
+                  ? 'bg-[var(--color-positive)]'
+                  : hasWarnings
+                  ? 'bg-[var(--color-warning)]'
+                  : 'bg-[var(--color-negative)]'
               )}
             />
             {isClean
-              ? 'All 13 subsystems consistent'
+              ? 'All checks consistent'
               : hasWarnings
-              ? 'Warnings detected'
-              : 'Reconciliation errors detected'}
+              ? 'Warnings / notices detected'
+              : 'Accounting errors detected'}
           </span>
         </div>
-        <span aria-hidden="true" className="hidden sm:inline text-[var(--color-border-strong)]">·</span>
+
         <div className="flex items-center gap-1.5">
-          <span>Records audited:</span>
-          <span className="font-semibold text-[var(--color-text-primary)] tabular-nums">{report.recordsChecked} items</span>
+          <Clock className="w-3.5 h-3.5 text-[var(--color-info)] shrink-0" />
+          <span className={cn('font-semibold inline-flex items-center gap-1.5', stateBadge.tone)}>
+            <span className={cn('w-1.5 h-1.5 rounded-full', stateBadge.dot)} />
+            {stateBadge.label}
+          </span>
+          <span className="text-[var(--color-text-muted)] tabular-nums">({completedLabel})</span>
         </div>
-        <span aria-hidden="true" className="hidden sm:inline text-[var(--color-border-strong)]">·</span>
-        <div className="flex items-center gap-1.5">
-          <span>Duration:</span>
-          <span className="font-semibold text-[var(--color-accent-primary)] tabular-nums">{report.durationMs} ms</span>
+
+        <div className="flex items-center gap-1.5 tabular-nums">
+          <span className="text-[var(--color-text-muted)]">Runtime:</span>
+          <span className="font-semibold text-[var(--color-info)]">{report.durationMs} ms</span>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

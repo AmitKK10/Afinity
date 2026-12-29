@@ -1,13 +1,5 @@
 import React from 'react';
-import {
-  TrendingUp,
-  TrendingDown,
-  ArrowUpRight,
-  ArrowDownRight,
-  Calendar,
-  Layers,
-  Sparkles,
-} from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { CashflowTrendSummary } from '../../types';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
@@ -23,59 +15,54 @@ export const CashflowTrendCard: React.FC<CashflowTrendCardProps> = ({ trend, cla
     previousMonth,
     incomeChangePct,
     expenseChangePct,
-    netCashflowChangePct,
     threeMonthAverage,
     historyMonths,
     hasEnoughHistoricalData,
   } = trend;
 
   return (
-    <div
+    <section
       id="cashflow-trend-card"
       className={cn(
-        'rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#0e1628] via-[#091222] to-[#070d1a] border border-cyan-500/20 shadow-xl space-y-5',
+        'af-card rounded-2xl p-5 sm:p-6 border border-[var(--color-border-default)] space-y-5',
         className
       )}
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--color-border-subtle)]">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-0.5">
-            <TrendingUp className="w-4 h-4 text-cyan-400" />
-            <span>CASHFLOW TREND ANALYSIS</span>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span className="text-slate-400">Historical Comparison</span>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-info)] mb-0.5">
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Cashflow Trend Analysis</span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-white font-heading">
+          <h2 className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading">
             Current vs Previous Period Movement
           </h2>
         </div>
 
         {hasEnoughHistoricalData && previousMonth && (
-          <div className="text-xs font-mono text-slate-400 self-start sm:self-auto">
-            Comparing <span className="text-white font-bold">{currentMonth.monthName}</span> with{' '}
-            <span className="text-slate-300">{previousMonth.monthName}</span>
+          <div className="text-xs text-[var(--color-text-muted)] self-start sm:self-auto">
+            Comparing <strong className="text-[var(--color-text-primary)]">{currentMonth.monthName}</strong> vs{' '}
+            <span className="text-[var(--color-text-secondary)]">{previousMonth.monthName}</span>
           </div>
         )}
       </div>
 
-      {/* Month-over-Month Comparison Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Metric 1: Income */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Operating Inflow</div>
-          <div className="text-base sm:text-lg font-bold text-white font-heading mt-1">
+      {/* 4-Metric Comparison Grid */}
+      <div className="grid grid-cols-1 min-[390px]:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Operating Inflow</div>
+          <div className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {formatRupee(currentMonth.income)}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
             {previousMonth ? (
-              <span className="flex items-center gap-1">
-                <span>vs {formatRupee(previousMonth.income)}</span>
+              <span>
+                vs {formatRupee(previousMonth.income)}
                 {incomeChangePct !== null && (
                   <span
                     className={cn(
-                      'font-semibold',
-                      incomeChangePct >= 0 ? 'text-emerald-400' : 'text-slate-400'
+                      'ml-1 font-semibold',
+                      incomeChangePct >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-text-secondary)]'
                     )}
                   >
                     ({incomeChangePct >= 0 ? '+' : ''}{incomeChangePct}%)
@@ -83,26 +70,25 @@ export const CashflowTrendCard: React.FC<CashflowTrendCardProps> = ({ trend, cla
                 )}
               </span>
             ) : (
-              <span>First recorded period</span>
+              'First recorded period'
             )}
           </div>
         </div>
 
-        {/* Metric 2: Expenses */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Operating Outflow</div>
-          <div className="text-base sm:text-lg font-bold text-white font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Operating Outflow</div>
+          <div className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {formatRupee(currentMonth.expenses)}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
             {previousMonth ? (
-              <span className="flex items-center gap-1">
-                <span>vs {formatRupee(previousMonth.expenses)}</span>
+              <span>
+                vs {formatRupee(previousMonth.expenses)}
                 {expenseChangePct !== null && (
                   <span
                     className={cn(
-                      'font-semibold',
-                      expenseChangePct > 0 ? 'text-amber-400' : 'text-emerald-400'
+                      'ml-1 font-semibold',
+                      expenseChangePct > 0 ? 'text-[var(--color-warning)]' : 'text-[var(--color-positive)]'
                     )}
                   >
                     ({expenseChangePct >= 0 ? '+' : ''}{expenseChangePct}%)
@@ -110,139 +96,87 @@ export const CashflowTrendCard: React.FC<CashflowTrendCardProps> = ({ trend, cla
                 )}
               </span>
             ) : (
-              <span>First recorded period</span>
+              'First recorded period'
             )}
           </div>
         </div>
 
-        {/* Metric 3: Net Cashflow */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Net Cashflow</div>
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Net Cashflow</div>
           <div
             className={cn(
-              'text-base sm:text-lg font-bold font-heading mt-1',
-              currentMonth.netCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'
+              'text-base sm:text-lg font-semibold font-heading tabular-nums mt-1',
+              currentMonth.netCashflow >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
             )}
           >
-            {currentMonth.netCashflow >= 0 ? '+' : ''}
-            {formatRupee(currentMonth.netCashflow)}
+            {formatRupee(currentMonth.netCashflow, { showSign: true })}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
-            {previousMonth ? (
-              <span>vs {formatRupee(previousMonth.netCashflow)}</span>
-            ) : (
-              <span>Income − Expenses</span>
-            )}
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
+            {previousMonth ? `vs ${formatRupee(previousMonth.netCashflow)}` : 'Income − Expenses'}
           </div>
         </div>
 
-        {/* Metric 4: Investment Contributions */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Investment Contributions</div>
-          <div className="text-base sm:text-lg font-bold text-cyan-300 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Investment Outflow</div>
+          <div className="text-base sm:text-lg font-semibold text-[var(--color-info)] font-heading tabular-nums mt-1">
             {formatRupee(currentMonth.investments)}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
-            {previousMonth ? (
-              <span>vs {formatRupee(previousMonth.investments)}</span>
-            ) : (
-              <span>Excluded from cashflow</span>
-            )}
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
+            {previousMonth ? `vs ${formatRupee(previousMonth.investments)}` : 'Excluded from expenses'}
           </div>
         </div>
       </div>
 
-      {/* Factual Statement Block */}
-      <div className="p-3.5 rounded-2xl bg-slate-900/40 border border-slate-800/80 text-xs text-slate-300 space-y-1">
-        <div className="font-mono text-[11px] text-cyan-400 uppercase tracking-wider font-semibold">
-          Factual Observations
-        </div>
-        <p>
-          {currentMonth.monthName} income was recorded at{' '}
-          <span className="text-white font-semibold">{formatRupee(currentMonth.income)}</span>
-          {previousMonth && (
-            <>
-              {' '}compared with{' '}
-              <span className="text-slate-200 font-semibold">{formatRupee(previousMonth.income)}</span> in{' '}
-              {previousMonth.monthName}
-            </>
-          )}
-          .
-        </p>
-        <p>
-          {currentMonth.monthName} operating expenses were{' '}
-          <span className="text-white font-semibold">{formatRupee(currentMonth.expenses)}</span>
-          {previousMonth && (
-            <>
-              {' '}compared with{' '}
-              <span className="text-slate-200 font-semibold">{formatRupee(previousMonth.expenses)}</span> in{' '}
-              {previousMonth.monthName}
-            </>
-          )}
-          .
-        </p>
-        {currentMonth.investments > 0 && (
-          <p>
-            Investment contributions were{' '}
-            <span className="text-cyan-300 font-semibold">{formatRupee(currentMonth.investments)}</span> this month
-            (tracked independently from operational expenses).
-          </p>
-        )}
-      </div>
-
-      {/* 3-Month Average & 6-Month History Table */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-          <span>6-MONTH CASHFLOW TIMELINE</span>
+      {/* 6-Month Timeline Table */}
+      <div className="space-y-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
+          <span className="uppercase tracking-wider font-semibold text-[11px]">6-Month Cashflow Ledger</span>
           {threeMonthAverage && (
-            <span>
+            <span className="tabular-nums">
               3-Mo Avg Net:{' '}
-              <strong className="text-white font-semibold">
-                {threeMonthAverage.netCashflow >= 0 ? '+' : ''}
-                {formatRupee(threeMonthAverage.netCashflow)}
+              <strong className="text-[var(--color-text-primary)] font-semibold">
+                {formatRupee(threeMonthAverage.netCashflow, { showSign: true })}
               </strong>
             </span>
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-slate-800">
-          <table className="w-full text-left text-xs font-mono">
-            <thead className="bg-slate-900/80 text-slate-400 border-b border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-[var(--color-border-subtle)]">
+          <table className="w-full text-left text-xs tabular-nums min-w-[460px]">
+            <thead className="bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-b border-[var(--color-border-subtle)]">
               <tr>
-                <th className="py-2.5 px-3">Month</th>
-                <th className="py-2.5 px-3">Inflow</th>
-                <th className="py-2.5 px-3">Outflow</th>
-                <th className="py-2.5 px-3">Net Cashflow</th>
-                <th className="py-2.5 px-3">Investments</th>
+                <th className="py-2.5 px-3 font-semibold">Month</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Inflow</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Outflow</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Net</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Investments</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 bg-slate-900/30">
+            <tbody className="divide-y divide-[var(--color-border-subtle)]">
               {historyMonths.map((m) => {
                 const isCur = m.yearMonth === currentMonth.yearMonth;
                 return (
                   <tr
                     key={m.yearMonth}
-                    className={cn(
-                      'hover:bg-slate-800/40 transition-colors',
-                      isCur && 'bg-cyan-950/20 font-semibold text-white'
-                    )}
+                    className={cn(isCur && 'bg-[var(--color-bg-subtle)] font-semibold')}
                   >
-                    <td className="py-2.5 px-3 flex items-center gap-1.5">
-                      {isCur && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />}
-                      <span>{m.monthName}</span>
+                    <td className="py-2.5 px-3 text-[var(--color-text-primary)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        {isCur && <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-info)]" />}
+                        {m.monthName}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 text-slate-200">{formatRupee(m.income)}</td>
-                    <td className="py-2.5 px-3 text-slate-300">{formatRupee(m.expenses)}</td>
+                    <td className="py-2.5 px-3 text-right text-[var(--color-text-primary)]">{formatRupee(m.income)}</td>
+                    <td className="py-2.5 px-3 text-right text-[var(--color-text-secondary)]">{formatRupee(m.expenses)}</td>
                     <td
                       className={cn(
-                        'py-2.5 px-3 font-semibold',
-                        m.netCashflow >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        'py-2.5 px-3 text-right font-semibold',
+                        m.netCashflow >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
                       )}
                     >
-                      {m.netCashflow >= 0 ? '+' : ''}
-                      {formatRupee(m.netCashflow)}
+                      {formatRupee(m.netCashflow, { showSign: true })}
                     </td>
-                    <td className="py-2.5 px-3 text-cyan-300">{formatRupee(m.investments)}</td>
+                    <td className="py-2.5 px-3 text-right text-[var(--color-info)]">{formatRupee(m.investments)}</td>
                   </tr>
                 );
               })}
@@ -250,6 +184,6 @@ export const CashflowTrendCard: React.FC<CashflowTrendCardProps> = ({ trend, cla
           </table>
         </div>
       </div>
-    </div>
+    </section>
   );
 };

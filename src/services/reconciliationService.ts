@@ -20,6 +20,7 @@ import {
   CreditCard,
   CreditLimitGroup,
   InvestmentHolding,
+  IPOApplication,
   SIPRecord,
   KhatabookEntry,
   PortfolioSummary,
@@ -28,6 +29,7 @@ import {
   calculateTotalInvestmentValue,
   calculateTotalInvestedAmount,
   calculateTotalInvestmentProfitLoss,
+  calculateTotalIPOBlockedFunds,
   getHoldingCategoryCounts,
   categorizeHolding,
   calculateCardBillingCycle,
@@ -92,6 +94,7 @@ export interface ReconciliationInput {
   creditCards: CreditCard[];
   creditLimitGroups?: CreditLimitGroup[];
   investments: InvestmentHolding[];
+  ipoApplications?: IPOApplication[];
   sips: SIPRecord[];
   khatabookEntries: KhatabookEntry[];
   totalAssets: number;
@@ -204,27 +207,33 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
   }
 
   // -------------------------------------------------------------
-  // CHECK 3: Home Bank Balance = Accounts Total
+  // CHECK 3: Home Bank Balance = Accounts Total (+ FD Principal when PortfolioSummary combines them)
   // -------------------------------------------------------------
-  const accountsBankTotal = activeBanks.reduce((s, b) => s + Math.max(0, Number(b.balance || 0)), 0);
+  const accountsBankNetTotal = Math.round(
+    activeBanks.reduce((s, b) => s + Number(b.balance || 0), 0) * 100
+  ) / 100;
+  const accountsFdPrincipalTotal = Math.round(
+    activeFds.reduce((s, f) => s + Number(f.principal || f.balance || 0), 0) * 100
+  ) / 100;
+  const expectedCombinedBankAndFd = Math.round((accountsBankNetTotal + accountsFdPrincipalTotal) * 100) / 100;
   const homeBankTotal = input.portfolioSummary
     ? Math.round(Number(input.portfolioSummary.bankTotal || 0) * 100) / 100
-    : accountsBankTotal;
+    : expectedCombinedBankAndFd;
 
-  const bankDiff = Math.abs(accountsBankTotal - homeBankTotal);
+  const bankDiff = Math.abs(expectedCombinedBankAndFd - homeBankTotal);
   if (bankDiff > 0.05) {
     checks.push({
       id: 'bank-balance-parity',
       category: 'ACCOUNTS',
       title: 'Home Bank Balance vs Accounts Total',
       status: 'discrepancy',
-      expectedValue: accountsBankTotal,
+      expectedValue: expectedCombinedBankAndFd,
       actualValue: homeBankTotal,
-      expectedLabel: 'Accounts Total Bank Balance',
+      expectedLabel: 'Net Bank + FD Principal',
       actualLabel: 'Home Bank Balance Total',
       discrepancyAmount: bankDiff,
-      message: `Bank balance on Home (${formatRupee(homeBankTotal)}) differs by ${formatRupee(bankDiff)} from Accounts total (${formatRupee(accountsBankTotal)}).`,
-      guidance: 'Ensure all active bank accounts are counted consistently between the Home dashboard and the Accounts ledger.',
+      message: `Bank & FD total on Home (${formatRupee(homeBankTotal)}) differs by ${formatRupee(bankDiff)} from Accounts net bank + FD principal (${formatRupee(expectedCombinedBankAndFd)}).`,
+      guidance: 'Ensure all active bank accounts (including overdrafts) and fixed deposit principals match between Home and Accounts.',
       relatedRoute: '/accounts',
     });
   } else {
@@ -233,12 +242,12 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
       category: 'ACCOUNTS',
       title: 'Home Bank Balance vs Accounts Total',
       status: 'reconciled',
-      expectedValue: accountsBankTotal,
+      expectedValue: expectedCombinedBankAndFd,
       actualValue: homeBankTotal,
-      expectedLabel: 'Accounts Total Bank Balance',
+      expectedLabel: 'Net Bank + FD Principal',
       actualLabel: 'Home Bank Balance Total',
-      message: `Home dashboard bank balance perfectly reconciles with the active Accounts total (${formatRupee(accountsBankTotal)} across ${activeBanks.length} accounts).`,
-      guidance: 'No discrepancy detected between Home and Accounts balances.',
+      message: `Home banking total matches net bank balances (${formatRupee(accountsBankNetTotal)} across ${activeBanks.length} accounts) plus FD principal (${formatRupee(accountsFdPrincipalTotal)}).`,
+      guidance: 'No discrepancy detected between Home and Accounts balances (overdrafts and FD principals aligned).',
       relatedRoute: '/accounts',
     });
   }
@@ -312,10 +321,11 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
     return s + (out < 0 ? Math.abs(out) : 0);
   }, 0);
   const invAssets = underlyingInvestmentTotal;
+  const ipoBlockedAssets = calculateTotalIPOBlockedFunds(input.ipoApplications || []);
   const recvAssets = calculateOutstandingReceivables(input.khatabookEntries || []);
 
   const assetDistributionSum = Math.round(
-    (cashAssets + bankAssets + fdAssets + walletAssets + creditRefunds + invAssets + recvAssets) * 100
+    (cashAssets + bankAssets + fdAssets + walletAssets + creditRefunds + invAssets + ipoBlockedAssets + recvAssets) * 100
   ) / 100;
 
   const assetDistDiff = Math.abs(assetDistributionSum - input.totalAssets);
@@ -331,7 +341,7 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
       actualLabel: 'Asset Distribution Slices Sum',
       discrepancyAmount: assetDistDiff,
       message: `Asset distribution slices sum (${formatRupee(assetDistributionSum)}) diverges from Total Assets (${formatRupee(input.totalAssets)}).`,
-      guidance: 'Verify that cash, bank balances, wallets, investments, and receivables all originate from identical records.',
+      guidance: 'Verify that cash, bank balances, FDs, wallets, investments, ASBA blocked IPO funds, and receivables all originate from identical records.',
       relatedRoute: '/',
     });
   } else {
@@ -342,7 +352,7 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
       status: 'reconciled',
       expectedValue: input.totalAssets,
       actualValue: assetDistributionSum,
-      message: `All asset classes (Cash, Bank, FDs, Wallets, Investments, Receivables) sum cleanly to Total Assets (${formatRupee(input.totalAssets)}).`,
+      message: `All asset classes (Cash, Bank, FDs, Wallets, Investments${ipoBlockedAssets > 0 ? `, ASBA ${formatRupee(ipoBlockedAssets)}` : ''}, Receivables) sum cleanly to Total Assets (${formatRupee(input.totalAssets)}).`,
       guidance: 'Underlying asset allocations are balanced to the nearest paisa.',
       relatedRoute: '/',
     });
@@ -431,13 +441,13 @@ export function auditFinancialDataIntegrity(input: ReconciliationInput): Reconci
       status: 'warning',
       expectedValue: activeSipsMandateTotal,
       actualValue: activeSipsMandateTotal,
-      message: `Active SIPs total ₹${activeSipsMandateTotal.toLocaleString('en-IN')}/mo across ${activeSips.length} mandates, but ${zeroAmountSips.length} mandate(s) have zero or negative installment amounts.`,
+      message: `Active SIPs total ${formatRupee(activeSipsMandateTotal)}/mo across ${activeSips.length} mandates, but ${zeroAmountSips.length} mandate(s) have zero or negative installment amounts.`,
       guidance: 'Open SIP details and set a valid monthly commitment amount.',
       relatedRoute: '/investments?tab=sips',
       affectedRecords: zeroAmountSips.map((s) => ({
         id: s.id,
         name: s.fundName || s.name || 'SIP Mandate',
-        detail: `Installment amount is ₹${Number(s.amount || 0)}`,
+        detail: `Installment amount is ${formatRupee(Number(s.amount || 0))}`,
       })),
     });
   } else {

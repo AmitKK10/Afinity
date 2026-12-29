@@ -17,6 +17,7 @@ import {
   CreditCard,
   CreditLimitGroup,
   InvestmentHolding,
+  IPOApplication,
   KhatabookEntry,
   SIPRecord,
   InternalTransferRecord,
@@ -51,6 +52,7 @@ export interface DataIntegrityInputs {
   creditCards: CreditCard[];
   creditLimitGroups?: CreditLimitGroup[];
   investments: InvestmentHolding[];
+  ipoApplications?: IPOApplication[];
   khatabookEntries: KhatabookEntry[];
   sips: SIPRecord[];
   transfers?: InternalTransferRecord[];
@@ -217,7 +219,43 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
     } else if (tx.type === 'INCOME') {
       const destType = tx.destinationType;
       const destId = tx.destinationId;
-      if (!destId || !doesAccountExist(destType, destId)) {
+      if (!destId) {
+        const legacyValid = Boolean(tx.paymentSourceId && doesAccountExist(tx.paymentSourceType, tx.paymentSourceId));
+        if (legacyValid) {
+          check1Passed++;
+          checks.push({
+            id: `chk1_inc_legacy_dest_${txId}`,
+            category: 'CASHFLOW_INTEGRITY',
+            severity: 'NOTICE',
+            status: 'WARNING',
+            title: 'Legacy Income Account Field (Valid Reference)',
+            description: `Income "${tx.description || txId}" stores its receiving account in paymentSourceId (${tx.paymentSourceId}) rather than destinationId. The account exists, so balances are unaffected.`,
+            entityType: 'CashflowTransaction',
+            entityId: txId,
+            expected: `destinationId: ${tx.paymentSourceId}`,
+            actual: 'destinationId unset (paymentSourceId valid)',
+            relatedIds: [tx.paymentSourceId].filter(Boolean) as string[],
+            route: '/cashflow',
+          });
+        } else {
+          check1Failed++;
+          checks.push({
+            id: `chk1_inc_dest_${txId}`,
+            category: 'CASHFLOW_INTEGRITY',
+            severity: 'ATTENTION',
+            status: 'ERROR',
+            title: 'Missing Destination Account on Income',
+            description: `Cashflow income transaction "${tx.description || txId}" references destination "${destType}:${destId}", but this account is not found.`,
+            entityType: 'CashflowTransaction',
+            entityId: txId,
+            expected: `Active account with ID ${destId}`,
+            actual: 'Destination does not exist',
+            difference: formatRupee(tx.amount),
+            relatedIds: [destId].filter(Boolean) as string[],
+            route: '/cashflow',
+          });
+        }
+      } else if (!doesAccountExist(destType, destId)) {
         check1Failed++;
         checks.push({
           id: `chk1_inc_dest_${txId}`,
@@ -1154,18 +1192,37 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
     periodLabel: budgetDates.periodLabel,
   });
 
+  // Single-pass O(N) indexes for Check 13 (Budgets) & Check 14 (Goals)
+  const monthlyExpensePaiseByCat = new Map<string, number>();
+  const goalTxsByGoalId = new Map<string, CashflowTransaction[]>();
+  const allTxs = inputs.cashflowTransactions || [];
+  for (let i = 0; i < allTxs.length; i++) {
+    const tx = allTxs[i];
+    if (tx.type === 'EXPENSE' && tx.date && tx.date >= budgetDates.startDate && tx.date <= budgetDates.endDate && tx.categoryId) {
+      monthlyExpensePaiseByCat.set(
+        tx.categoryId,
+        (monthlyExpensePaiseByCat.get(tx.categoryId) || 0) + Math.round(Number(tx.amount || 0) * 100)
+      );
+    }
+    const gId = tx.goalContributionDetails?.goalId;
+    if (gId) {
+      let bucket = goalTxsByGoalId.get(gId);
+      if (!bucket) {
+        bucket = [];
+        goalTxsByGoalId.set(gId, bucket);
+      }
+      bucket.push(tx);
+    }
+  }
+
   let budgetReconcileErrors = 0;
 
   for (const bResult of budgetResults) {
-    // Recalculate directly from transactions strictly following Task 12 rules
-    const matchingTx = (inputs.cashflowTransactions || []).filter((tx) => {
-      if (tx.type !== 'EXPENSE' || !tx.date) return false;
-      if (tx.date < budgetDates.startDate || tx.date > budgetDates.endDate) return false;
-      return tx.categoryId === bResult.categoryId;
-    });
-
-    const expectedSpent = matchingTx.reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
-    const diff = Math.abs(Number(bResult.grossActual || 0) - expectedSpent);
+    // O(1) lookup from pre-indexed monthly expense map (exact integer paise)
+    const expectedPaise = monthlyExpensePaiseByCat.get(bResult.categoryId) || 0;
+    const expectedSpent = expectedPaise / 100;
+    const actualPaise = Math.round(Number(bResult.grossActual || 0) * 100);
+    const diff = Math.abs(actualPaise - expectedPaise) / 100;
 
     if (diff > 0.05) {
       budgetReconcileErrors++;
@@ -1209,12 +1266,13 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
   let goalReconcileErrors = 0;
 
   for (const goal of inputs.financialGoals || []) {
-    const progress = calculateGoalProgress(goal, inputs.cashflowTransactions || []);
+    const goalTxs = goalTxsByGoalId.get(goal.id) || [];
+    const progress = calculateGoalProgress(goal, goalTxs);
     const baseline = Number(goal.baselineAmount || 0);
     const contributionsSum = progress.contributions.reduce((sum, c) => sum + Number(c.amount || 0), 0);
     const expectedTotal = baseline + contributionsSum;
 
-    if (Math.abs(progress.totalProgress - expectedTotal) > 0.05) {
+    if (Math.abs(Math.round(progress.totalProgress * 100) - Math.round(expectedTotal * 100)) > 5) {
       goalReconcileErrors++;
       checks.push({
         id: `chk14_goal_reconcile_${goal.id}`,
@@ -1253,7 +1311,7 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
   }
 
   // =========================================================================
-  // CHECK 15 — NET WORTH RECONCILIATION
+  // CHECK 15 — NET WORTH RECONCILIATION (Includes ASBA & Shared Limits)
   // =========================================================================
   // Run authoritative calculations from calculations.ts
   const calcInput = {
@@ -1263,7 +1321,9 @@ export function runDataIntegrityReconciliation(inputs: DataIntegrityInputs): Int
     wallets: inputs.wallets || [],
     investments: inputs.investments || [],
     creditCards: inputs.creditCards || [],
+    creditLimitGroups: inputs.creditLimitGroups || [],
     khatabookEntries: inputs.khatabookEntries || [],
+    ipoApplications: inputs.ipoApplications || [],
   };
 
   const authAssets = calculateTotalAssets(calcInput as any);

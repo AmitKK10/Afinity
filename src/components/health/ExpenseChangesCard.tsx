@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   TrendingUp,
-  TrendingDown,
   PieChart,
   ArrowUpRight,
   ArrowDownRight,
@@ -25,38 +24,38 @@ export const ExpenseChangesCard: React.FC<ExpenseChangesCardProps> = ({
   className,
 }) => {
   return (
-    <div
+    <section
       id="expense-changes-card"
       className={cn(
-        'rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#0e1628] via-[#091222] to-[#070d1a] border border-cyan-500/20 shadow-xl space-y-6',
+        'af-card rounded-2xl p-5 sm:p-6 border border-[var(--color-border-default)] space-y-6',
         className
       )}
     >
-      {/* Section 1: Significant Category Changes */}
+      {/* Significant Category Changes */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-[var(--color-border-subtle)]">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-0.5">
-              <TrendingUp className="w-4 h-4 text-cyan-400" />
-              <span>CATEGORY CHANGE DETECTION</span>
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-info)] mb-0.5">
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Category Change Detection</span>
             </div>
-            <h2 className="text-base sm:text-lg font-bold text-white font-heading">
-              Shifts in Category Spending (≥20% & meaningful delta)
+            <h2 className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading">
+              Spending Shifts (≥20% &amp; meaningful delta)
             </h2>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {changes.length} significant changes flagged
+          <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
+            {changes.length} flagged
           </span>
         </div>
 
         {!hasEnoughData ? (
-          <div className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-slate-500 shrink-0" />
-            <span>Not enough historical data from previous month to perform change detection.</span>
+          <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-secondary)] flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-[var(--color-info)] shrink-0" />
+            <span>Not enough historical data from the previous month for change detection.</span>
           </div>
         ) : changes.length === 0 ? (
-          <div className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800 text-xs text-slate-400">
-            No category experienced a change greater than ±20% and ₹500 compared with the previous month.
+          <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-secondary)]">
+            No category shifted by more than ±20% and ₹500 compared with the previous month.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -65,36 +64,29 @@ export const ExpenseChangesCard: React.FC<ExpenseChangesCardProps> = ({
               return (
                 <div
                   key={item.categoryId}
-                  className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800/80 space-y-2"
+                  className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)] space-y-2"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white font-heading truncate">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--color-text-primary)] font-heading truncate">
                       {item.categoryName}
                     </span>
                     <span
                       className={cn(
-                        'text-xs font-mono font-bold flex items-center gap-0.5',
-                        isIncrease ? 'text-amber-400' : 'text-emerald-400'
+                        'text-xs font-semibold tabular-nums flex items-center gap-0.5 shrink-0',
+                        isIncrease ? 'text-[var(--color-warning)]' : 'text-[var(--color-positive)]'
                       )}
                     >
-                      {isIncrease ? (
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      ) : (
-                        <ArrowDownRight className="w-3.5 h-3.5" />
-                      )}
-                      <span>
-                        {isIncrease ? '+' : '−'}
-                        {item.pctChange}%
-                      </span>
+                      {isIncrease ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                      <span>{isIncrease ? '+' : '−'}{item.pctChange}%</span>
                     </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between text-xs font-mono">
-                    <span className="text-slate-400">
-                      {item.previousAmount > 0 ? formatRupee(item.previousAmount) : '₹0'} →{' '}
-                      <strong className="text-white">{formatRupee(item.currentAmount)}</strong>
+                  <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                    <span className="text-[var(--color-text-muted)]">
+                      {formatRupee(item.previousAmount)} →{' '}
+                      <strong className="text-[var(--color-text-primary)]">{formatRupee(item.currentAmount)}</strong>
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[var(--color-text-secondary)]">
                       Δ {formatRupee(item.diffAmount)}
                     </span>
                   </div>
@@ -105,40 +97,38 @@ export const ExpenseChangesCard: React.FC<ExpenseChangesCardProps> = ({
         )}
       </div>
 
-      {/* Section 2: Spending Concentration */}
-      <div className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-slate-800">
+      {/* Spending Concentration */}
+      <div className="space-y-4 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-[var(--color-border-subtle)]">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-0.5">
-              <PieChart className="w-4 h-4 text-cyan-400" />
-              <span>SPENDING CONCENTRATION</span>
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-info)] mb-0.5">
+              <PieChart className="w-3.5 h-3.5" />
+              <span>Spending Concentration</span>
             </div>
-            <h3 className="text-sm sm:text-base font-bold text-white font-heading">
-              Current Period Expense Distribution
+            <h3 className="text-base font-semibold text-[var(--color-text-primary)] font-heading">
+              Current Period Expense Share
             </h3>
           </div>
-          <span className="text-xs font-mono text-slate-400">Factual breakdown by share</span>
         </div>
 
         {concentration.length === 0 ? (
-          <div className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800 text-xs text-slate-400">
+          <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-secondary)]">
             No expenses recorded for the current month.
           </div>
         ) : (
           <div className="space-y-3">
             {concentration.slice(0, 6).map((item) => (
-              <div key={item.categoryId} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-200">{item.categoryName}</span>
-                  <div className="flex items-center gap-3 font-mono">
-                    <span className="text-white font-bold">{formatRupee(item.amount)}</span>
-                    <span className="text-cyan-400 w-12 text-right">{item.percentage}%</span>
+              <div key={item.categoryId} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--color-text-primary)] truncate">{item.categoryName}</span>
+                  <div className="flex items-center gap-3 tabular-nums shrink-0">
+                    <span className="text-[var(--color-text-primary)] font-semibold">{formatRupee(item.amount)}</span>
+                    <span className="text-[var(--color-info)] w-12 text-right font-semibold">{item.percentage}%</span>
                   </div>
                 </div>
-                {/* Horizontal Bar */}
-                <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-[var(--color-bg-subtle)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500"
+                    className="h-full rounded-full bg-[var(--color-info)]"
                     style={{ width: `${Math.min(100, Math.max(2, item.percentage))}%` }}
                   />
                 </div>
@@ -147,6 +137,6 @@ export const ExpenseChangesCard: React.FC<ExpenseChangesCardProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 };

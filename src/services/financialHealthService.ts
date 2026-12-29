@@ -16,7 +16,9 @@ import {
   CashHoldingAccount,
   DigitalWallet,
   CreditCard,
+  CreditLimitGroup,
   InvestmentHolding,
+  IPOApplication,
   KhatabookEntry,
   SIPRecord,
   RecurringCommitment,
@@ -32,7 +34,7 @@ import {
   SmartInsight,
   GoalWithProgress,
 } from '../types';
-import { calculateTotalInvestmentProfitLoss } from './calculations';
+import { calculateTotalInvestmentProfitLoss, calculateCreditPositionSummary } from './calculations';
 import { calculateBudgetVsActual, getBudgetPeriodDates } from './budgetService';
 import { calculateGoalProgress } from './goalService';
 import { CreditSafetyService } from './creditSafetyService';
@@ -56,7 +58,9 @@ export interface FinancialHealthInputs {
   cashHoldings: CashHoldingAccount[];
   wallets: DigitalWallet[];
   creditCards: CreditCard[];
+  creditLimitGroups?: CreditLimitGroup[];
   investments: InvestmentHolding[];
+  ipoApplications?: IPOApplication[];
   khatabookEntries: KhatabookEntry[];
   sips: SIPRecord[];
   recurringCommitments: RecurringCommitment[];
@@ -98,19 +102,42 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
     monthlyBuckets.set(key, { income: 0, expenses: 0, investments: 0 });
   }
 
-  // Populate from cashflowTransactions
-  for (const tx of inputs.cashflowTransactions || []) {
+  // Single-pass O(N) scan: monthly buckets + current/prev expense categories + goal index
+  const currentMonthExpensesByCategory = new Map<string, number>();
+  const prevMonthExpensesByCategory = new Map<string, number>();
+  const goalTxsByGoalId = new Map<string, CashflowTransaction[]>();
+  const allTxs = inputs.cashflowTransactions || [];
+
+  for (let i = 0; i < allTxs.length; i++) {
+    const tx = allTxs[i];
+    const gId = tx.goalContributionDetails?.goalId;
+    if (gId) {
+      let gList = goalTxsByGoalId.get(gId);
+      if (!gList) {
+        gList = [];
+        goalTxsByGoalId.set(gId, gList);
+      }
+      gList.push(tx);
+    }
     if (!tx.date) continue;
     const ym = tx.date.substring(0, 7);
     const amt = Number(tx.amount || 0);
-    if (!monthlyBuckets.has(ym)) {
-      monthlyBuckets.set(ym, { income: 0, expenses: 0, investments: 0 });
+    let b = monthlyBuckets.get(ym);
+    if (!b) {
+      b = { income: 0, expenses: 0, investments: 0 };
+      monthlyBuckets.set(ym, b);
     }
-    const b = monthlyBuckets.get(ym)!;
     if (tx.type === 'INCOME') {
       b.income += amt;
     } else if (tx.type === 'EXPENSE') {
       b.expenses += amt;
+      if (ym === currentYearMonth) {
+        const catId = tx.categoryId || 'uncategorized';
+        currentMonthExpensesByCategory.set(catId, (currentMonthExpensesByCategory.get(catId) || 0) + amt);
+      } else if (ym === prevYearMonth) {
+        const catId = tx.categoryId || 'uncategorized';
+        prevMonthExpensesByCategory.set(catId, (prevMonthExpensesByCategory.get(catId) || 0) + amt);
+      }
     } else if (tx.type === 'INVESTMENT') {
       b.investments += amt;
     }
@@ -197,23 +224,7 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
   };
 
   // ----------------------------------------------------
-  // 2. EXPENSE CHANGE DETECTION (>= 20% & meaningful abs diff >= ₹500)
-  // ----------------------------------------------------
-  const currentMonthExpensesByCategory = new Map<string, number>();
-  const prevMonthExpensesByCategory = new Map<string, number>();
-
-  for (const tx of inputs.cashflowTransactions || []) {
-    if (tx.type !== 'EXPENSE' || !tx.date) continue;
-    const ym = tx.date.substring(0, 7);
-    const catId = tx.categoryId || 'uncategorized';
-    const amt = Number(tx.amount || 0);
-
-    if (ym === currentYearMonth) {
-      currentMonthExpensesByCategory.set(catId, (currentMonthExpensesByCategory.get(catId) || 0) + amt);
-    } else if (ym === prevYearMonth) {
-      prevMonthExpensesByCategory.set(catId, (prevMonthExpensesByCategory.get(catId) || 0) + amt);
-    }
-  }
+  // Expense changes (>= 20% & >= ₹500) computed from single-pass maps above
 
   const categoryMap = new Map<string, TransactionCategory>();
   for (const c of inputs.transactionCategories || []) {
@@ -295,7 +306,7 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
     .reduce((sum, c) => sum + Number(c.balance || 0), 0);
 
   const walletBalance = (inputs.wallets || [])
-    .filter((w) => w.status !== 'archived')
+    .filter((w) => w.status !== 'archived' && w.includeInNetWorth !== false)
     .reduce((sum, w) => sum + Number(w.balance || 0), 0);
 
   const totalLiquid = bankBalance + cashBalance + walletBalance;
@@ -306,9 +317,10 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
     .reduce((sum, c) => sum + Math.max(0, Number(c.outstanding || c.outstandingBalance || 0)), 0);
 
   // ----------------------------------------------------
-  // 5. UPCOMING FINANCIAL PRESSURE (7-day & 30-day windows)
+  // 5. UPCOMING FINANCIAL PRESSURE (7-day & 30-day windows, local calendar)
   // ----------------------------------------------------
-  const formatYmd = (d: Date) => d.toISOString().split('T')[0];
+  const formatYmd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const todayStr = formatYmd(refDate);
 
   const d7 = new Date(refDate);
@@ -319,10 +331,8 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
   d30.setDate(d30.getDate() + 30);
   const end30DaysStr = formatYmd(d30);
 
-  // Generate scheduled occurrences
-  const effectiveCommitments = getEffectiveRecurringCommitments({
-    recurringCommitments: inputs.recurringCommitments,
-  } as any);
+  // Use strictly recorded recurring commitments (never substitute demo defaults on empty vaults)
+  const effectiveCommitments = inputs.recurringCommitments || [];
 
   const occurrences30Days = generateScheduledOccurrences({
     commitments: effectiveCommitments,
@@ -474,18 +484,21 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
   const activeCards = (inputs.creditCards || []).filter(
     (c) => c.status !== 'archived' && c.status !== 'closed'
   );
-  let totalCreditLimit = 0;
-  let totalOutstanding = 0;
+  // Deduplicate shared credit limit pools via authoritative calculations.ts
+  const creditSummary = calculateCreditPositionSummary(
+    inputs.creditCards || [],
+    inputs.creditLimitGroups || []
+  );
+  const totalCreditLimit = creditSummary.totalCreditLimit;
+  const totalOutstanding = creditSummary.totalOutstanding;
+  const creditUtilizationPct = Math.round(creditSummary.totalUtilization * 10) / 10;
+
   let nearestDueCardName: string | undefined;
   let nearestDueDate: string | undefined;
   let nearestDueAmount: number | undefined;
 
   for (const card of activeCards) {
-    const limit = Number(card.creditLimit || 0);
     const debt = Math.max(0, Number(card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0));
-    totalCreditLimit += limit;
-    totalOutstanding += debt;
-
     if (debt > 0 && card.dueDate) {
       if (!nearestDueDate || card.dueDate < nearestDueDate) {
         nearestDueDate = card.dueDate;
@@ -494,9 +507,6 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
       }
     }
   }
-
-  const creditUtilizationPct =
-    totalCreditLimit > 0 ? Math.round((totalOutstanding / totalCreditLimit) * 1000) / 10 : 0;
 
   const safetyReport = creditSafetyService.evaluateCreditCardSafety(
     inputs.creditCards || [],
@@ -595,7 +605,7 @@ export function generateFinancialHealthReport(inputs: FinancialHealthInputs): Fi
   // ----------------------------------------------------
   const activeGoalsRaw = (inputs.financialGoals || []).filter((g) => g.status === 'ACTIVE');
   const goalsWithProgress: GoalWithProgress[] = activeGoalsRaw.map((goal) =>
-    calculateGoalProgress(goal, inputs.cashflowTransactions || [])
+    calculateGoalProgress(goal, goalTxsByGoalId.get(goal.id) || [])
   );
 
   let totalTarget = 0;

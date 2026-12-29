@@ -1,12 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Target,
-  ArrowRight,
-  CheckCircle2,
-  Calendar,
-  Layers,
-} from 'lucide-react';
+import { Target, ArrowRight } from 'lucide-react';
 import { GoalWithProgress } from '../../types';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
@@ -30,124 +24,123 @@ export const GoalRunwayCard: React.FC<GoalRunwayCardProps> = ({
   const navigate = useNavigate();
 
   return (
-    <div
+    <section
       id="goal-runway-card"
       className={cn(
-        'rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#0e1628] via-[#091222] to-[#070d1a] border border-cyan-500/20 shadow-xl space-y-5',
+        'af-card rounded-2xl p-5 sm:p-6 border border-[var(--color-border-default)] space-y-5',
         className
       )}
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--color-border-subtle)]">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-0.5">
-            <Target className="w-4 h-4 text-cyan-400" />
-            <span>FINANCIAL GOALS & RUNWAY</span>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-info)] mb-0.5">
+            <Target className="w-3.5 h-3.5" />
+            <span>Financial Goals &amp; Runway</span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-white font-heading">
+          <h2 className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading">
             Goal Accumulation Pacing
           </h2>
         </div>
 
         <button
           type="button"
-          onClick={() => navigate('/cashflow')}
-          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
+          onClick={() => navigate('/goals')}
+          className="text-xs font-semibold text-[var(--color-info)] hover:underline flex items-center gap-1 self-start sm:self-auto cursor-pointer whitespace-nowrap"
         >
-          <span>Goals Hub</span>
+          <span>Open Goals</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
       {/* Aggregate Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Active Goals</div>
-          <div className="text-lg font-bold text-white font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Active</div>
+          <div className="text-lg font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {goalHealth.activeCount}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
-            {goalHealth.achievedCount} completed
-          </div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">{goalHealth.achievedCount} achieved</div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Total Target Corpus</div>
-          <div className="text-lg font-bold text-white font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Target Corpus</div>
+          <div className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1 truncate">
             {formatRupee(goalHealth.totalTarget)}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">Combined sum</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Combined sum</div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Total Accumulated</div>
-          <div className="text-lg font-bold text-emerald-400 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Accumulated</div>
+          <div className="text-base sm:text-lg font-semibold text-[var(--color-positive)] font-heading tabular-nums mt-1 truncate">
             {formatRupee(goalHealth.totalAccumulated)}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
-            Saved + Contributed
-          </div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Baseline + added</div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Overall Progress</div>
-          <div className="text-lg font-bold text-cyan-300 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Completion</div>
+          <div className="text-lg font-semibold text-[var(--color-info)] font-heading tabular-nums mt-1">
             {goalHealth.overallProgressPct}%
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">Combined completion</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">Weighted total</div>
         </div>
       </div>
 
       {/* Goals List */}
-      <div className="space-y-3 pt-1">
-        {goalHealth.goals.map((g) => (
-          <div
-            key={g.id}
-            className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-2.5"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: g.color || '#06b6d4' }}
-                />
-                <span className="text-xs sm:text-sm font-bold text-white font-heading">
-                  {g.name}
-                </span>
-                {g.isAchieved && (
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 font-bold">
-                    Achieved
+      {goalHealth.goals.length === 0 ? (
+        <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-secondary)]">
+          No financial goals configured yet.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {goalHealth.goals.map((g) => (
+            <div
+              key={g.id}
+              className="af-card-subtle p-3.5 sm:p-4 rounded-xl border border-[var(--color-border-subtle)] space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: g.color || 'var(--color-info)' }}
+                  />
+                  <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] font-heading truncate">
+                    {g.name}
                   </span>
-                )}
+                  {g.isAchieved && (
+                    <span className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] text-[var(--color-positive)] font-semibold shrink-0">
+                      Achieved
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs font-semibold text-[var(--color-info)] tabular-nums shrink-0">
+                  {g.percentage}%
+                </span>
               </div>
 
-              <div className="text-xs font-mono font-bold text-cyan-300">
-                {g.percentage}%
+              <div className="w-full h-2 rounded-full bg-[var(--color-bg-card)] overflow-hidden border border-[var(--color-border-subtle)]">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${Math.min(100, g.percentage)}%`,
+                    backgroundColor: g.color || 'var(--color-info)',
+                  }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)] tabular-nums">
+                <span>
+                  <strong className="text-[var(--color-text-primary)]">{formatRupee(g.totalProgress)}</strong> of {formatRupee(g.targetAmount)}
+                </span>
+                <span>
+                  {g.targetDate ? `Target: ${g.targetDate}` : `Remaining: ${formatRupee(g.remainingAmount)}`}
+                </span>
               </div>
             </div>
-
-            {/* Progress bar */}
-            <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${Math.min(100, g.percentage)}%`,
-                  backgroundColor: g.color || '#06b6d4',
-                }}
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-              <span>
-                Progress: <strong className="text-white">{formatRupee(g.totalProgress)}</strong> of {formatRupee(g.targetAmount)}
-              </span>
-              <span>
-                {g.targetDate ? `Target: ${g.targetDate}` : `Remaining: ${formatRupee(g.remainingAmount)}`}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 };

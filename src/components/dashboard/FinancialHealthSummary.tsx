@@ -152,7 +152,7 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
             >
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary)] shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-info)] shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <span className="text-xs font-semibold text-[var(--color-text-secondary)] truncate">
@@ -163,7 +163,7 @@ export const FinancialHealthSummary: React.FC<FinancialHealthSummaryProps> = ({
                   <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-text-dim)]">
                     {m.tag}
                   </span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] opacity-0 group-hover:opacity-100 group-hover:text-[var(--color-accent-primary)] transition-all" />
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[var(--color-text-dim)] opacity-0 group-hover:opacity-100 group-hover:text-[var(--color-info)] transition-all" />
                 </div>
               </div>
 

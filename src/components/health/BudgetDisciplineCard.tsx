@@ -1,12 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  PieChart,
-  AlertTriangle,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-} from 'lucide-react';
+import { PieChart, AlertTriangle, ArrowRight } from 'lucide-react';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
@@ -35,134 +29,120 @@ export const BudgetDisciplineCard: React.FC<BudgetDisciplineCardProps> = ({
   const monthElapsedPct = Math.round((currentDay / totalDaysInMonth) * 100);
 
   return (
-    <div
+    <section
       id="budget-discipline-card"
       className={cn(
-        'rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#0e1628] via-[#091222] to-[#070d1a] border border-cyan-500/20 shadow-xl space-y-5',
+        'af-card rounded-2xl p-5 sm:p-6 border border-[var(--color-border-default)] space-y-5',
         className
       )}
     >
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[var(--color-border-subtle)]">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-cyan-400 mb-0.5">
-            <PieChart className="w-4 h-4 text-cyan-400" />
-            <span>BUDGET STATUS & LIMIT DISCIPLINE</span>
+          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-info)] mb-0.5">
+            <PieChart className="w-3.5 h-3.5" />
+            <span>Budget Discipline</span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold text-white font-heading">
+          <h2 className="text-base sm:text-lg font-semibold text-[var(--color-text-primary)] font-heading">
             Category Budget Performance
           </h2>
         </div>
 
         <button
           type="button"
-          onClick={() => navigate('/cashflow')}
-          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
+          onClick={() => navigate('/budgets')}
+          className="text-xs font-semibold text-[var(--color-info)] hover:underline flex items-center gap-1 self-start sm:self-auto cursor-pointer whitespace-nowrap"
         >
-          <span>Budget Command Center</span>
+          <span>Open Budgets</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {/* 4 Health Counters */}
+      {/* 4 Status Counters */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-slate-400">Active Budgets</div>
-          <div className="text-lg font-bold text-white font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-text-muted)]">Active</div>
+          <div className="text-lg font-semibold text-[var(--color-text-primary)] font-heading tabular-nums mt-1">
             {budgetHealth.activeCount}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">
-            Limit: {formatRupee(budgetHealth.totalBudget)}
+          <div className="text-[11px] text-[var(--color-text-muted)] tabular-nums mt-1 truncate">
+            {formatRupee(budgetHealth.totalBudget)}
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-emerald-400 flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            <span>Under Budget</span>
-          </div>
-          <div className="text-lg font-bold text-emerald-400 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-positive)] font-medium">Under</div>
+          <div className="text-lg font-semibold text-[var(--color-positive)] font-heading tabular-nums mt-1">
             {budgetHealth.underCount}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">&lt;85% utilized</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">&lt;85% used</div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-amber-400 flex items-center gap-1">
-            <AlertCircle className="w-3 h-3" />
-            <span>Near Limit</span>
-          </div>
-          <div className="text-lg font-bold text-amber-400 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-warning)] font-medium">Near Limit</div>
+          <div className="text-lg font-semibold text-[var(--color-warning)] font-heading tabular-nums mt-1">
             {budgetHealth.nearLimitCount}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">85% to 100%</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">85–100%</div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800">
-          <div className="text-[11px] font-mono text-rose-400 flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3" />
-            <span>Over Budget</span>
-          </div>
-          <div className="text-lg font-bold text-rose-400 font-heading mt-1">
+        <div className="af-card-subtle p-3.5 rounded-xl border border-[var(--color-border-subtle)]">
+          <div className="text-[11px] text-[var(--color-negative)] font-medium">Over</div>
+          <div className="text-lg font-semibold text-[var(--color-negative)] font-heading tabular-nums mt-1">
             {budgetHealth.overCount}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-1">&gt;100% exceeded</div>
+          <div className="text-[11px] text-[var(--color-text-muted)] mt-1">&gt;100%</div>
         </div>
       </div>
 
-      {/* Progress Comparison: Month Elapsed vs Budget Spent */}
-      <div className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800/80 space-y-3">
-        <div className="flex items-center justify-between text-xs font-mono">
-          <span className="text-slate-400">
-            Month Elapsed: <strong>Day {currentDay} of {totalDaysInMonth} ({monthElapsedPct}%)</strong>
+      {/* Pace Bar */}
+      <div className="af-card-subtle p-4 rounded-xl border border-[var(--color-border-subtle)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+          <span className="text-[var(--color-text-secondary)]">
+            Month elapsed: <strong className="text-[var(--color-text-primary)]">Day {currentDay}/{totalDaysInMonth} ({monthElapsedPct}%)</strong>
           </span>
-          <span className="text-slate-200">
-            Overall Budget Spent: <strong>{formatRupee(budgetHealth.totalSpent)} of {formatRupee(budgetHealth.totalBudget)} ({budgetHealth.overallUtilization}%)</strong>
+          <span className="text-[var(--color-text-secondary)]">
+            Spent: <strong className="text-[var(--color-text-primary)]">{formatRupee(budgetHealth.totalSpent)}</strong> / {formatRupee(budgetHealth.totalBudget)} ({budgetHealth.overallUtilization}%)
           </span>
         </div>
 
-        {/* Dual Bar */}
-        <div className="space-y-1.5">
-          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-            <div
-              className={cn(
-                'h-full rounded-full transition-all',
-                budgetHealth.overallUtilization > 100
-                  ? 'bg-rose-500'
-                  : budgetHealth.overallUtilization > 85
-                  ? 'bg-amber-500'
-                  : 'bg-emerald-500'
-              )}
-              style={{ width: `${Math.min(100, budgetHealth.overallUtilization)}%` }}
-            />
-          </div>
+        <div className="w-full h-2 rounded-full bg-[var(--color-bg-card)] overflow-hidden border border-[var(--color-border-subtle)]">
+          <div
+            className={cn(
+              'h-full rounded-full transition-all',
+              budgetHealth.overallUtilization > 100
+                ? 'bg-[var(--color-negative)]'
+                : budgetHealth.overallUtilization > 85
+                ? 'bg-[var(--color-warning)]'
+                : 'bg-[var(--color-positive)]'
+            )}
+            style={{ width: `${Math.min(100, budgetHealth.overallUtilization)}%` }}
+          />
         </div>
       </div>
 
-      {/* Over-Budget Categories Callout */}
       {budgetHealth.overBudgetCategories.length > 0 && (
-        <div className="space-y-2 pt-1">
-          <div className="text-xs font-mono text-rose-400 font-semibold uppercase tracking-wider flex items-center gap-1.5">
+        <div className="space-y-2">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-negative)] flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Categories Exceeding Monthly Limit</span>
+            <span>Categories Exceeding Limit</span>
           </div>
 
           <div className="space-y-2">
             {budgetHealth.overBudgetCategories.map((cat) => (
               <div
                 key={cat.name}
-                className="p-3 rounded-xl bg-rose-950/20 border border-rose-900/40 flex items-center justify-between text-xs font-mono"
+                className="p-3 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-between gap-2 text-xs tabular-nums"
               >
-                <div>
-                  <span className="font-bold text-white">{cat.name}</span>
-                  <div className="text-slate-400 text-[11px]">
-                    Limit: {formatRupee(cat.limit)} · Spent: {formatRupee(cat.spent)}
+                <div className="min-w-0">
+                  <span className="font-semibold text-[var(--color-text-primary)] block truncate">{cat.name}</span>
+                  <div className="text-[var(--color-text-secondary)] text-[11px]">
+                    Limit {formatRupee(cat.limit)} · Spent {formatRupee(cat.spent)}
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-rose-400 font-bold">+{formatRupee(cat.overAmount)} over</span>
-                  <div className="text-[10px] text-slate-500">
-                    {Math.round((cat.spent / (cat.limit || 1)) * 100)}% of limit
+                <div className="text-right shrink-0">
+                  <span className="text-[var(--color-negative)] font-semibold">+{formatRupee(cat.overAmount)}</span>
+                  <div className="text-[10px] text-[var(--color-text-muted)]">
+                    {Math.round((cat.spent / (cat.limit || 1)) * 100)}%
                   </div>
                 </div>
               </div>
@@ -170,6 +150,6 @@ export const BudgetDisciplineCard: React.FC<BudgetDisciplineCardProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };
