@@ -3,7 +3,7 @@
  * Step 2: Financial Data Engine & Local Persistence
  */
 
-import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { HashRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { DesktopSidebar } from './components/navigation/DesktopSidebar';
@@ -33,29 +33,31 @@ import {
   X,
 } from 'lucide-react';
 
-// Route-level lazy loading to reduce initial startup bundle
-const AccountsPage = lazy(() => import('./pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })));
-const InvestmentsPage = lazy(() => import('./pages/Investments/InvestmentsPage').then((m) => ({ default: m.InvestmentsPage })));
-const CreditPage = lazy(() => import('./pages/Credit/CreditPage').then((m) => ({ default: m.CreditPage })));
-const AnalysisPage = lazy(() => import('./pages/Analysis/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
-const WidgetsPage = lazy(() => import('./pages/Widgets/WidgetsPage').then((m) => ({ default: m.WidgetsPage })));
-const CategoriesPage = lazy(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
-const CashflowPage = lazy(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
-const FinancialHealthPage = lazy(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
-const DataIntegrityPage = lazy(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+// Route-level lazy loading with transient-failure retry to prevent stuck views
+const AccountsPage = lazyWithRetry(() => import('./pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })));
+const InvestmentsPage = lazyWithRetry(() => import('./pages/Investments/InvestmentsPage').then((m) => ({ default: m.InvestmentsPage })));
+const CreditPage = lazyWithRetry(() => import('./pages/Credit/CreditPage').then((m) => ({ default: m.CreditPage })));
+const AnalysisPage = lazyWithRetry(() => import('./pages/Analysis/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
+const WidgetsPage = lazyWithRetry(() => import('./pages/Widgets/WidgetsPage').then((m) => ({ default: m.WidgetsPage })));
+const CategoriesPage = lazyWithRetry(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
+const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
+const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
+const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
 const DesignShowcasePage = import.meta.env.DEV
-  ? lazy(() => import('./pages/DesignShowcase/DesignShowcasePage').then((m) => ({ default: m.DesignShowcasePage })))
+  ? lazyWithRetry(() => import('./pages/DesignShowcase/DesignShowcasePage').then((m) => ({ default: m.DesignShowcasePage })))
   : null;
 
-// Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import, settings) on demand
-const SettingsModal = lazy(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
-const DataBackupModal = lazy(() => import('./components/settings/DataBackupModal').then((m) => ({ default: m.DataBackupModal })));
-const CsvExportModal = lazy(() => import('./components/settings/CsvExportModal').then((m) => ({ default: m.CsvExportModal })));
-const ImportDataModal = lazy(() => import('./components/settings/ImportDataModal').then((m) => ({ default: m.ImportDataModal })));
-const PdfExportModal = lazy(() => import('./components/settings/PdfExportModal').then((m) => ({ default: m.PdfExportModal })));
-const OnboardingModal = lazy(() => import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal })));
-const AndroidWidgetModal = lazy(() => import('./components/widgets/AndroidWidgetModal').then((m) => ({ default: m.AndroidWidgetModal })));
-const CategoryManagementModal = lazy(() => import('./components/categories/CategoryManagementModal').then((m) => ({ default: m.CategoryManagementModal })));
+// Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import, settings) on demand with retry
+const SettingsModal = lazyWithRetry(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+const DataBackupModal = lazyWithRetry(() => import('./components/settings/DataBackupModal').then((m) => ({ default: m.DataBackupModal })));
+const CsvExportModal = lazyWithRetry(() => import('./components/settings/CsvExportModal').then((m) => ({ default: m.CsvExportModal })));
+const ImportDataModal = lazyWithRetry(() => import('./components/settings/ImportDataModal').then((m) => ({ default: m.ImportDataModal })));
+const PdfExportModal = lazyWithRetry(() => import('./components/settings/PdfExportModal').then((m) => ({ default: m.PdfExportModal })));
+const OnboardingModal = lazyWithRetry(() => import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal })));
+const AndroidWidgetModal = lazyWithRetry(() => import('./components/widgets/AndroidWidgetModal').then((m) => ({ default: m.AndroidWidgetModal })));
+const CategoryManagementModal = lazyWithRetry(() => import('./components/categories/CategoryManagementModal').then((m) => ({ default: m.CategoryManagementModal })));
 
 function LayoutWrapper() {
   const { appearance } = useSystemThemeSync();
@@ -423,7 +425,16 @@ function LayoutWrapper() {
           }}
         />
 
-        {/* Lazy-mounted heavy modals so PDF/backup/import libraries load strictly on demand */}
+        {/* Lazy-mounted heavy modals wrapped in ErrorBoundary so chunk load failures never go uncaught */}
+        {activeModalKey !== null && (
+        <ErrorBoundary
+          key={activeModalKey}
+          modalOverlay
+          showHomeButton={false}
+          fallbackTitle="Unable to open this dialog"
+          fallbackMessage="This module could not be loaded right now. Reload the page to refresh your connection, or close and try again."
+          onReset={() => setActiveModalKey(null)}
+        >
         <Suspense fallback={null}>
           {activeModalKey === 'settings' && (
             <SettingsModal
@@ -508,6 +519,8 @@ function LayoutWrapper() {
             />
           )}
         </Suspense>
+        </ErrorBoundary>
+        )}
 
         {/* Non-intrusive Service Worker Update Banner */}
         {waitingSwWorker && (

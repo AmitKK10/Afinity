@@ -3,7 +3,20 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
 import App from './App.tsx';
+import { isVaultMutationInProgress } from './services/backupRestoreService';
+import { hasUnsavedForms } from './utils/appSafety';
+import { tryGuardedReload } from './utils/lazyWithRetry';
 import './index.css';
+
+// Recover cleanly from stale Vite/chunk manifests after restarts or deployments
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    if (!isVaultMutationInProgress() && !hasUnsavedForms()) {
+      event.preventDefault();
+      tryGuardedReload();
+    }
+  });
+}
 
 // Register PWA Service Worker only in production; in dev clean up any stale SW/caches
 // so Vite pre-bundled dependencies never mix mismatched React chunk hashes.
