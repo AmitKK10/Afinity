@@ -17,6 +17,7 @@ import {
   isRouteActive,
 } from '../../utils/navigationConfig';
 import { preloadRouteByPath } from '../../utils/routePreload';
+import { sanitizePrimaryNavDestinations } from '../../services/themeEngine';
 import { cn } from '../../utils/cn';
 
 interface BottomNavProps {
@@ -34,7 +35,7 @@ const NAV_ICONS: Record<PrimaryNavItem['key'], React.FC<{ className?: string }>>
 
 /**
  * V3 Asymmetric Luxury Mobile Dock
- * Groups the 5 primary ledger destinations in a refined translucent rail
+ * Groups the primary ledger destinations in a refined translucent rail
  * paired with a separate sculpted Quick Update trigger anchored on the
  * ergonomic thumb-right edge. Preserves all 6 MOBILE_PRIMARY_NAV keys and IDs.
  */
@@ -53,7 +54,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onQuickUpdateClick }) => {
     window.dispatchEvent(new CustomEvent('afinity-close-search'));
   };
 
-  const navDestinations = MOBILE_PRIMARY_NAV.filter((item) => !item.isAction);
+  const allowedKeys = sanitizePrimaryNavDestinations(appearance.primaryNavDestinations);
+  const allNavDestinations = MOBILE_PRIMARY_NAV.filter((item) => !item.isAction);
+  const navDestinations = allowedKeys
+    .map((key) => allNavDestinations.find((item) => item.key === key))
+    .filter((item): item is PrimaryNavItem => Boolean(item));
   const actionItem = MOBILE_PRIMARY_NAV.find((item) => item.isAction);
 
   return (

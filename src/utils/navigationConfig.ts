@@ -201,6 +201,9 @@ export const ALL_SUPPORTED_ROUTES: ReadonlyArray<string> = [
   '/integrity',
   '/data-integrity',
   '/reconciliation',
+  '/settings',
+  '/appearance',
+  '/personalization',
 ];
 
 export function isRouteActive(pathname: string, matchPaths: ReadonlyArray<string>): boolean {
@@ -260,6 +263,10 @@ export function getPageMeta(pathname: string): { title: string; shortTitle: stri
     case '/data-integrity':
     case '/reconciliation':
       return { title: 'Data Integrity & Reconciliation', shortTitle: 'Integrity', subtitle: 'Audit checks, cross-ledger consistency & diagnostics' };
+    case '/settings':
+    case '/appearance':
+    case '/personalization':
+      return { title: 'Personalization Atelier', shortTitle: 'Settings', subtitle: 'Themes, navigation, layout, security & preferences' };
     case '/design-showcase':
       return { title: 'Design System Showcase', shortTitle: 'Showcase', subtitle: 'Development-only V2 theme, typography & component laboratory' };
     default:

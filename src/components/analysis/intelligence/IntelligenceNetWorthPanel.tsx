@@ -145,6 +145,7 @@ export const IntelligenceNetWorthPanel: React.FC<Props> = ({
               <XAxis dataKey="date" tick={{ fill: chart.axis, fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={axisFmt} tick={{ fill: chart.axis, fontSize: 10 }} axisLine={false} tickLine={false} width={60} />
               <Tooltip
+                cursor={{ stroke: chart.cursorStroke, strokeDasharray: '4 4' }}
                 content={(props) => (
                   <ChartTooltipCard
                     active={props.active}

@@ -13,6 +13,7 @@ import { ReconciliationReport } from '../../services/reconciliationService';
 import { IPOApplication } from '../../types';
 import { calculateTotalIPOBlockedFunds } from '../../services/calculations';
 import { formatRupee, getGlobalDisplayPreferences, PRIVACY_MASK } from '../../utils/formatters';
+import { formatReconciliationMetric } from '../../utils/reconciliationDisplay';
 import { cn } from '../../utils/cn';
 
 interface ReconciliationStudioPanelProps {
@@ -122,9 +123,7 @@ export const ReconciliationStudioPanel: React.FC<ReconciliationStudioPanelProps>
                         {check.expectedLabel || 'Expected'}
                       </span>
                       <span className="font-semibold text-[var(--color-text-primary)] tabular-nums">
-                        {typeof check.expectedValue === 'number'
-                          ? formatRupee(check.expectedValue)
-                          : String(check.expectedValue ?? '—')}
+                        {formatReconciliationMetric(check, check.expectedValue)}
                       </span>
                     </div>
 
@@ -133,9 +132,7 @@ export const ReconciliationStudioPanel: React.FC<ReconciliationStudioPanelProps>
                         {check.actualLabel || 'Recorded'}
                       </span>
                       <span className="font-semibold text-[var(--color-text-primary)] tabular-nums">
-                        {typeof check.actualValue === 'number'
-                          ? formatRupee(check.actualValue)
-                          : String(check.actualValue ?? '—')}
+                        {formatReconciliationMetric(check, check.actualValue)}
                       </span>
                     </div>
 
@@ -144,9 +141,7 @@ export const ReconciliationStudioPanel: React.FC<ReconciliationStudioPanelProps>
                         Difference
                       </span>
                       <span className={cn('font-semibold tabular-nums', tone)}>
-                        {typeof check.discrepancyAmount === 'number'
-                          ? formatRupee(check.discrepancyAmount, { showSign: check.discrepancyAmount !== 0 })
-                          : '₹0'}
+                        {formatReconciliationMetric(check, check.discrepancyAmount ?? 0, { showSign: true })}
                       </span>
                     </div>
                   </div>

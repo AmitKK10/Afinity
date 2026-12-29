@@ -41,6 +41,14 @@ export function useChartTheme() {
     tooltipBg: vars['--chart-tooltip-bg'],
     tooltipBorder: vars['--chart-tooltip-border'],
     tooltipText: vars['--chart-tooltip-text'],
+    cursorFill:
+      theme.mode === 'light'
+        ? 'rgba(26, 23, 20, 0.055)'
+        : 'rgba(245, 240, 232, 0.065)',
+    cursorStroke:
+      theme.mode === 'light'
+        ? 'rgba(26, 23, 20, 0.24)'
+        : 'rgba(245, 240, 232, 0.26)',
     showGrid: appearance.showChartGrid,
     showLegend: appearance.showChartLegend,
   };

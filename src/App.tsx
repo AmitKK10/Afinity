@@ -34,6 +34,9 @@ import {
 } from 'lucide-react';
 
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { CategoriesPage } from './pages/Categories/CategoriesPage';
+import { SettingsModal } from './components/settings/SettingsModal';
+import { SettingsPage } from './pages/Settings/SettingsPage';
 
 // Route-level lazy loading with transient-failure retry to prevent stuck views
 const AccountsPage = lazyWithRetry(() => import('./pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })));
@@ -41,7 +44,6 @@ const InvestmentsPage = lazyWithRetry(() => import('./pages/Investments/Investme
 const CreditPage = lazyWithRetry(() => import('./pages/Credit/CreditPage').then((m) => ({ default: m.CreditPage })));
 const AnalysisPage = lazyWithRetry(() => import('./pages/Analysis/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
 const WidgetsPage = lazyWithRetry(() => import('./pages/Widgets/WidgetsPage').then((m) => ({ default: m.WidgetsPage })));
-const CategoriesPage = lazyWithRetry(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
 const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
 const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
@@ -49,8 +51,7 @@ const DesignShowcasePage = import.meta.env.DEV
   ? lazyWithRetry(() => import('./pages/DesignShowcase/DesignShowcasePage').then((m) => ({ default: m.DesignShowcasePage })))
   : null;
 
-// Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import, settings) on demand with retry
-const SettingsModal = lazyWithRetry(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
+// Lazy-load heavy modals (PDF/jsPDF, CSV, backup/restore, import) on demand with retry
 const DataBackupModal = lazyWithRetry(() => import('./components/settings/DataBackupModal').then((m) => ({ default: m.DataBackupModal })));
 const CsvExportModal = lazyWithRetry(() => import('./components/settings/CsvExportModal').then((m) => ({ default: m.CsvExportModal })));
 const ImportDataModal = lazyWithRetry(() => import('./components/settings/ImportDataModal').then((m) => ({ default: m.ImportDataModal })));
@@ -366,6 +367,61 @@ function LayoutWrapper() {
               <Route path="/integrity" element={<DataIntegrityPage />} />
               <Route path="/data-integrity" element={<DataIntegrityPage />} />
               <Route path="/reconciliation" element={<DataIntegrityPage />} />
+
+              {/* Personalization Atelier & Settings Studio (UI 16) */}
+              <Route
+                path="/settings"
+                element={
+                  <SettingsPage
+                    onOpenBackupModal={() => setActiveModalKey('backup')}
+                    onOpenCsvModal={() => setActiveModalKey('csv_export')}
+                    onOpenImportModal={() => setActiveModalKey('import_data')}
+                    onOpenPdfModal={() => {
+                      setPdfCategory('all');
+                      setActiveModalKey('pdf_export');
+                    }}
+                    onOpenCategories={() => setActiveModalKey('categories')}
+                    onOpenOnboarding={() => setActiveModalKey('onboarding')}
+                    onSuccessToast={(msg) => showToast(msg)}
+                  />
+                }
+              />
+              <Route
+                path="/appearance"
+                element={
+                  <SettingsPage
+                    initialSection="appearance"
+                    onOpenBackupModal={() => setActiveModalKey('backup')}
+                    onOpenCsvModal={() => setActiveModalKey('csv_export')}
+                    onOpenImportModal={() => setActiveModalKey('import_data')}
+                    onOpenPdfModal={() => {
+                      setPdfCategory('all');
+                      setActiveModalKey('pdf_export');
+                    }}
+                    onOpenCategories={() => setActiveModalKey('categories')}
+                    onOpenOnboarding={() => setActiveModalKey('onboarding')}
+                    onSuccessToast={(msg) => showToast(msg)}
+                  />
+                }
+              />
+              <Route
+                path="/personalization"
+                element={
+                  <SettingsPage
+                    initialSection="appearance"
+                    onOpenBackupModal={() => setActiveModalKey('backup')}
+                    onOpenCsvModal={() => setActiveModalKey('csv_export')}
+                    onOpenImportModal={() => setActiveModalKey('import_data')}
+                    onOpenPdfModal={() => {
+                      setPdfCategory('all');
+                      setActiveModalKey('pdf_export');
+                    }}
+                    onOpenCategories={() => setActiveModalKey('categories')}
+                    onOpenOnboarding={() => setActiveModalKey('onboarding')}
+                    onSuccessToast={(msg) => showToast(msg)}
+                  />
+                }
+              />
 
               {/* Dev-only Design System Showcase (tree-shaken in production builds) */}
               {import.meta.env.DEV && DesignShowcasePage && (

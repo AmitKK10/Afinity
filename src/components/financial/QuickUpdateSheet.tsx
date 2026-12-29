@@ -21,6 +21,7 @@ import { SelectField } from '../ui/SelectionSheet';
 import { PriceRefreshSummaryModal } from './PriceRefreshSummaryModal';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { useSystemThemeSync } from '../../hooks/useSystemThemeSync';
+import { sanitizeQuickActionOrder } from '../../services/themeEngine';
 import { formatRupee } from '../../utils/formatters';
 import { marketPriceService } from '../../services/marketPrice/marketPriceService';
 import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
@@ -104,8 +105,12 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
   } = useFinancialData();
   const { appearance } = useSystemThemeSync();
   const privacyMode = appearance.privacyMode;
+  const preferredQuickOrder = useMemo(
+    () => sanitizeQuickActionOrder(appearance.quickActionOrder),
+    [appearance.quickActionOrder]
+  );
 
-  const [activeTab, setActiveTab] = useState<QuickTabKey>('cash');
+  const [activeTab, setActiveTab] = useState<QuickTabKey>(() => preferredQuickOrder[0] || 'cash');
   const [selectedEntityId, setSelectedEntityId] = useState<string>('');
   const [updatedAmount, setUpdatedAmount] = useState<string>('');
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
@@ -429,7 +434,7 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
     }
   };
 
-  const updateTabs: ReadonlyArray<{
+  const baseUpdateTabs: ReadonlyArray<{
     key: QuickTabKey;
     label: string;
     group: string;
@@ -441,6 +446,13 @@ export const QuickUpdateSheet: React.FC<QuickUpdateSheetProps> = ({
     { key: 'investment', label: 'Invest', group: 'Wealth', icon: TrendingUp },
     { key: 'khatabook', label: 'Dues', group: 'Obligations', icon: HandCoins },
   ];
+  const updateTabs = useMemo(
+    () =>
+      preferredQuickOrder
+        .map((key) => baseUpdateTabs.find((tab) => tab.key === key))
+        .filter((tab): tab is (typeof baseUpdateTabs)[number] => Boolean(tab)),
+    [preferredQuickOrder]
+  );
 
   const isCurrentTabEmpty =
     (activeTab === 'cash' && activeCash.length === 0) ||

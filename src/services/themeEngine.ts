@@ -58,6 +58,26 @@ export type AnimationPreferenceId = 'standard' | 'reduced' | 'disabled';
 export type EffectIntensityId = 'minimal' | 'balanced' | 'premium' | 'cinematic';
 export type NavigationStyleId = 'classic' | 'floating' | 'elevated' | 'compact';
 
+export type PrimaryNavDestKey = 'home' | 'accounts' | 'investments' | 'credit' | 'cashflow';
+export type QuickActionTabKey = 'cash' | 'bank' | 'card' | 'investment' | 'khatabook';
+export type DefaultReportingPeriodId = '1M' | '3M' | '6M' | '1Y' | 'ALL';
+
+export const DEFAULT_PRIMARY_NAV_DESTINATIONS: ReadonlyArray<PrimaryNavDestKey> = [
+  'home',
+  'accounts',
+  'investments',
+  'credit',
+  'cashflow',
+];
+
+export const DEFAULT_QUICK_ACTION_ORDER: ReadonlyArray<QuickActionTabKey> = [
+  'cash',
+  'bank',
+  'card',
+  'investment',
+  'khatabook',
+];
+
 /** Portable appearance settings (safe to include in backups after strict validation) */
 export interface PortableAppearancePreferences {
   version: number;
@@ -79,6 +99,9 @@ export interface PortableAppearancePreferences {
   effectIntensity: EffectIntensityId;
   navigationStyle?: NavigationStyleId;
   showNavLabels?: boolean;
+  primaryNavDestinations?: PrimaryNavDestKey[];
+  quickActionOrder?: QuickActionTabKey[];
+  defaultReportingPeriod?: DefaultReportingPeriodId;
 }
 
 /** Full runtime appearance preferences including device-local privacy mode */
@@ -271,8 +294,150 @@ export const DEFAULT_APPEARANCE_PREFERENCES: AppearancePreferences = {
   effectIntensity: 'balanced',
   navigationStyle: 'floating',
   showNavLabels: true,
+  primaryNavDestinations: [...DEFAULT_PRIMARY_NAV_DESTINATIONS],
+  quickActionOrder: [...DEFAULT_QUICK_ACTION_ORDER],
+  defaultReportingPeriod: '6M',
   privacyMode: false,
 };
+
+export interface AppearancePresetDefinition {
+  id: string;
+  label: string;
+  tagline: string;
+  summary: string;
+  swatches: [string, string, string];
+  changes: Partial<PortableAppearancePreferences>;
+}
+
+/** Curated luxury V3 Appearance Presets strictly built from supported token fields. */
+export const APPEARANCE_PRESETS: ReadonlyArray<AppearancePresetDefinition> = [
+  {
+    id: 'private_banking_editorial',
+    label: 'Private Banking Editorial',
+    tagline: 'Signature obsidian & bronze',
+    summary: 'Private Obsidian, Fraunces + Manrope, Comfortable density, Elevated cards, Balanced depth.',
+    swatches: ['#110f0d', '#221e19', '#8a5d2e'],
+    changes: {
+      themeId: 'titanium_dark',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'outfit_jakarta',
+      fontScale: 'standard',
+      density: 'comfortable',
+      cardStyle: 'elevated',
+      cardRadius: 'rounded',
+      effectIntensity: 'balanced',
+      animations: 'standard',
+      navigationStyle: 'floating',
+      showNavLabels: true,
+    },
+  },
+  {
+    id: 'minimal_finance',
+    label: 'Minimal Finance',
+    tagline: 'Architectural monochrome clarity',
+    summary: 'Obsidian Signature, Manrope sans, Outlined surfaces, Sharp corners, Minimal effects.',
+    swatches: ['#121316', '#24272f', '#d4d8df'],
+    changes: {
+      themeId: 'graphite_silver',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'jakarta',
+      fontScale: 'standard',
+      density: 'comfortable',
+      cardStyle: 'outlined',
+      cardRadius: 'sharp',
+      effectIntensity: 'minimal',
+      animations: 'reduced',
+      navigationStyle: 'classic',
+      showNavLabels: true,
+    },
+  },
+  {
+    id: 'compact_terminal',
+    label: 'Compact Terminal',
+    tagline: 'Dense institutional readout',
+    summary: 'Midnight Sovereign, Editorial Compact sans, Compact density, Flat surfaces, Minimal effects.',
+    swatches: ['#090e1a', '#172138', '#2c5282'],
+    changes: {
+      themeId: 'royal_sapphire',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'inter',
+      fontScale: 'small',
+      density: 'compact',
+      cardStyle: 'flat',
+      cardRadius: 'sharp',
+      effectIntensity: 'minimal',
+      animations: 'reduced',
+      navigationStyle: 'compact',
+      showNavLabels: false,
+    },
+  },
+  {
+    id: 'refined_light',
+    label: 'Refined Light',
+    tagline: 'Alabaster private stationery',
+    summary: 'Alabaster Ivory, Fraunces + Manrope, Comfortable density, Elevated paper, Balanced depth.',
+    swatches: ['#f6f3ed', '#fffefb', '#7a5026'],
+    changes: {
+      themeId: 'pearl_light',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'outfit_jakarta',
+      fontScale: 'standard',
+      density: 'comfortable',
+      cardStyle: 'elevated',
+      cardRadius: 'rounded',
+      effectIntensity: 'balanced',
+      animations: 'standard',
+      navigationStyle: 'floating',
+      showNavLabels: true,
+    },
+  },
+  {
+    id: 'amoled_night',
+    label: 'AMOLED Night',
+    tagline: 'True black OLED sanctuary',
+    summary: 'Noir AMOLED, Manrope sans, Outlined hairlines, Rounded frames, Balanced depth.',
+    swatches: ['#000000', '#131215', '#c9b896'],
+    changes: {
+      themeId: 'midnight_amoled',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'jakarta',
+      fontScale: 'standard',
+      density: 'comfortable',
+      cardStyle: 'outlined',
+      cardRadius: 'rounded',
+      effectIntensity: 'balanced',
+      animations: 'standard',
+      navigationStyle: 'elevated',
+      showNavLabels: true,
+    },
+  },
+  {
+    id: 'luxury_reserve',
+    label: 'Luxury Reserve',
+    tagline: 'Walnut espresso & bullion gold',
+    summary: 'Reserve Gold, Fraunces + Manrope, Spacious cadence, Gradient cards, Premium glass.',
+    swatches: ['#140f0a', '#291f15', '#d4a653'],
+    changes: {
+      themeId: 'luxury_gold',
+      accentPreset: 'theme_default',
+      customAccentHex: null,
+      fontFamily: 'outfit_jakarta',
+      fontScale: 'standard',
+      density: 'spacious',
+      cardStyle: 'gradient',
+      cardRadius: 'soft',
+      effectIntensity: 'premium',
+      animations: 'standard',
+      navigationStyle: 'floating',
+      showNavLabels: true,
+    },
+  },
+];
 
 export const FONT_FAMILY_OPTIONS: ReadonlyArray<{
   id: FontFamilyId;
@@ -1161,6 +1326,47 @@ const VALID_CHART_PALETTE_MODES = new Set<string>(['theme', 'semantic']);
 const VALID_ANIMATIONS = new Set<string>(['standard', 'reduced', 'disabled']);
 const VALID_EFFECT_INTENSITIES = new Set<string>(['minimal', 'balanced', 'premium', 'cinematic']);
 const VALID_NAVIGATION_STYLES = new Set<string>(['classic', 'floating', 'elevated', 'compact']);
+const VALID_PRIMARY_NAV_DESTS = new Set<string>(DEFAULT_PRIMARY_NAV_DESTINATIONS);
+const VALID_QUICK_ACTION_TABS = new Set<string>(DEFAULT_QUICK_ACTION_ORDER);
+const VALID_REPORTING_PERIODS = new Set<string>(['1M', '3M', '6M', '1Y', 'ALL']);
+const FORBIDDEN_PROTO_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
+
+/** Sanitizes mobile primary dock destinations: always preserves 'home' & 'cashflow', no duplicates. */
+export function sanitizePrimaryNavDestinations(raw: unknown): PrimaryNavDestKey[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_PRIMARY_NAV_DESTINATIONS];
+  const deduped: PrimaryNavDestKey[] = [];
+  for (const entry of raw) {
+    if (
+      typeof entry === 'string' &&
+      VALID_PRIMARY_NAV_DESTS.has(entry) &&
+      !deduped.includes(entry as PrimaryNavDestKey)
+    ) {
+      deduped.push(entry as PrimaryNavDestKey);
+    }
+  }
+  if (!deduped.includes('home')) deduped.unshift('home');
+  if (!deduped.includes('cashflow')) deduped.push('cashflow');
+  return deduped.length >= 2 ? deduped : [...DEFAULT_PRIMARY_NAV_DESTINATIONS];
+}
+
+/** Sanitizes Quick Update tab ordering: ensures all 5 tabs appear exactly once. */
+export function sanitizeQuickActionOrder(raw: unknown): QuickActionTabKey[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_QUICK_ACTION_ORDER];
+  const ordered: QuickActionTabKey[] = [];
+  for (const entry of raw) {
+    if (
+      typeof entry === 'string' &&
+      VALID_QUICK_ACTION_TABS.has(entry) &&
+      !ordered.includes(entry as QuickActionTabKey)
+    ) {
+      ordered.push(entry as QuickActionTabKey);
+    }
+  }
+  for (const fallback of DEFAULT_QUICK_ACTION_ORDER) {
+    if (!ordered.includes(fallback)) ordered.push(fallback);
+  }
+  return ordered;
+}
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -1468,6 +1674,21 @@ export function sanitizeAppearancePreferences(
       ? obj.showNavLabels
       : Boolean(DEFAULT_APPEARANCE_PREFERENCES.showNavLabels);
 
+  const primaryNavDestinations = hasOwn('primaryNavDestinations')
+    ? sanitizePrimaryNavDestinations(obj.primaryNavDestinations)
+    : [...DEFAULT_PRIMARY_NAV_DESTINATIONS];
+
+  const quickActionOrder = hasOwn('quickActionOrder')
+    ? sanitizeQuickActionOrder(obj.quickActionOrder)
+    : [...DEFAULT_QUICK_ACTION_ORDER];
+
+  const defaultReportingPeriod: DefaultReportingPeriodId =
+    hasOwn('defaultReportingPeriod') &&
+    typeof obj.defaultReportingPeriod === 'string' &&
+    VALID_REPORTING_PERIODS.has(obj.defaultReportingPeriod)
+      ? (obj.defaultReportingPeriod as DefaultReportingPeriodId)
+      : '6M';
+
   const privacyMode =
     options?.preservePrivacy === false
       ? false
@@ -1495,6 +1716,9 @@ export function sanitizeAppearancePreferences(
     effectIntensity,
     navigationStyle,
     showNavLabels,
+    primaryNavDestinations,
+    quickActionOrder,
+    defaultReportingPeriod,
     privacyMode,
   };
 }
@@ -1504,6 +1728,177 @@ export function extractPortableAppearance(prefs: AppearancePreferences): Portabl
   const clean = sanitizeAppearancePreferences(prefs, { preservePrivacy: false });
   const { privacyMode: _ignored, ...portable } = clean;
   return portable;
+}
+
+export interface CustomAccentAuditResult {
+  valid: boolean;
+  normalizedHex: string | null;
+  buttonInk: '#ffffff' | '#070b14';
+  buttonContrast: number;
+  surfaceContrast: number;
+  baseContrast: number;
+  passesButtonAA: boolean;
+  passesSurfaceUI: boolean;
+  warnings: string[];
+}
+
+/**
+ * Evaluates a custom accent hex against the active theme surfaces for WCAG readability,
+ * extreme lightness/darkness, and high saturation without altering status semantics.
+ */
+export function auditCustomAccent(rawHex: string, theme: ThemeDefinition): CustomAccentAuditResult {
+  const normalizedHex = sanitizeHexColor(rawHex);
+  if (!normalizedHex) {
+    return {
+      valid: false,
+      normalizedHex: null,
+      buttonInk: '#ffffff',
+      buttonContrast: 0,
+      surfaceContrast: 0,
+      baseContrast: 0,
+      passesButtonAA: false,
+      passesSurfaceUI: false,
+      warnings: ['Enter a valid 6-digit hex color such as #8a5d2e or #2c5282.'],
+    };
+  }
+
+  const buttonInk = pickAccessibleTextColor(normalizedHex);
+  const buttonContrast = getContrastRatio(buttonInk, normalizedHex);
+  const surfaceContrast = getContrastRatio(normalizedHex, theme.tokens.bgCard);
+  const baseContrast = getContrastRatio(normalizedHex, theme.tokens.bgBase);
+  const [r, g, b] = hexToRgb(normalizedHex);
+  const max = Math.max(r, g, b) / 255;
+  const min = Math.min(r, g, b) / 255;
+  const delta = max - min;
+  const l = (max + min) / 2;
+  const saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+
+  const warnings: string[] = [];
+  if (l > 0.88) {
+    warnings.push('Very light accent: dark button ink is auto-selected for legibility.');
+  } else if (l < 0.14) {
+    warnings.push('Very dark accent: subtle borders and focus rings will fall back to the theme highlight on dark surfaces.');
+  }
+  if (saturation > 0.9 && l > 0.35 && l < 0.72) {
+    warnings.push('High saturation: positive/negative status indicators remain locked to semantic tokens for financial clarity.');
+  }
+  if (surfaceContrast < 3.0) {
+    warnings.push(`Low contrast (${surfaceContrast.toFixed(2)}:1) against card surface; focus ring uses a high-contrast fallback.`);
+  }
+
+  return {
+    valid: true,
+    normalizedHex,
+    buttonInk,
+    buttonContrast,
+    surfaceContrast,
+    baseContrast,
+    passesButtonAA: buttonContrast >= 4.5,
+    passesSurfaceUI: surfaceContrast >= 3.0,
+    warnings,
+  };
+}
+
+/**
+ * Serializes a strictly allowlisted portable appearance preferences JSON file.
+ * Excludes device-local privacyMode, financial records, and all security credentials.
+ */
+export function exportPortableAppearanceJson(prefs: AppearancePreferences): string {
+  const portable = extractPortableAppearance(prefs);
+  return JSON.stringify(
+    {
+      format: 'afinity-appearance-preferences',
+      schemaVersion: APPEARANCE_SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      preferences: portable,
+    },
+    null,
+    2
+  );
+}
+
+/**
+ * Validates an untrusted imported appearance JSON string against a strict allowlist.
+ * Rejects malformed JSON, prototype pollution keys, and non-preference payloads.
+ */
+export function importPortableAppearanceJson(
+  rawJson: string
+): { ok: true; preferences: PortableAppearancePreferences; warnings: string[] } | { ok: false; error: string } {
+  if (typeof rawJson !== 'string' || !rawJson.trim()) {
+    return { ok: false, error: 'Appearance file is empty.' };
+  }
+  if (rawJson.length > 64_000) {
+    return { ok: false, error: 'Appearance file exceeds the 64 KB safety limit.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson, (key, value) => {
+      if (FORBIDDEN_PROTO_KEYS.has(key)) {
+        throw new Error(`Unsafe key "${key}" rejected.`);
+      }
+      return value;
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Invalid JSON syntax.';
+    return { ok: false, error: `Could not parse appearance JSON: ${msg}` };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'Appearance payload must be a JSON object.' };
+  }
+
+  const envelope = parsed as Record<string, unknown>;
+  const rawPrefs =
+    Object.prototype.hasOwnProperty.call(envelope, 'preferences') &&
+    envelope.preferences &&
+    typeof envelope.preferences === 'object' &&
+    !Array.isArray(envelope.preferences)
+      ? (envelope.preferences as Record<string, unknown>)
+      : envelope;
+
+  // Require at least one recognized appearance key so arbitrary JSON is rejected
+  const recognizedKeys = new Set<string>([
+    'themeId',
+    'accentPreset',
+    'customAccentHex',
+    'fontFamily',
+    'fontScale',
+    'density',
+    'cardStyle',
+    'cardRadius',
+    'numberDisplayMode',
+    'numberingSystem',
+    'numberDecimals',
+    'showChartGrid',
+    'showChartLegend',
+    'chartPaletteMode',
+    'animations',
+    'effectIntensity',
+    'navigationStyle',
+    'showNavLabels',
+    'primaryNavDestinations',
+    'quickActionOrder',
+    'defaultReportingPeriod',
+  ]);
+
+  const foundKeys = Object.keys(rawPrefs).filter((k) => recognizedKeys.has(k));
+  if (foundKeys.length === 0) {
+    return { ok: false, error: 'No recognized Afinity appearance preferences found in this file.' };
+  }
+
+  const warnings: string[] = [];
+  const ignoredSecretOrLocal = Object.keys(rawPrefs).filter((k) => !recognizedKeys.has(k) && k !== 'version');
+  if (ignoredSecretOrLocal.length > 0) {
+    warnings.push(`Ignored unsupported or device-local fields: ${ignoredSecretOrLocal.slice(0, 5).join(', ')}.`);
+  }
+
+  const clean = sanitizeAppearancePreferences(rawPrefs, { preservePrivacy: false });
+  return {
+    ok: true,
+    preferences: extractPortableAppearance(clean),
+    warnings,
+  };
 }
 
 /** Resolves effective accent colors while guaranteeing readable button text & preserving status semantics. */
@@ -1709,10 +2104,48 @@ export function applyAppearanceToDocument(
   return theme;
 }
 
-/** Returns clean default appearance preferences (never modifies financial data). */
-export function resetAppearancePreferences(options?: { preservePrivacy?: boolean; currentPrivacy?: boolean }): AppearancePreferences {
+/** Returns clean default appearance preferences (preserving navigation & reporting prefs). */
+export function resetAppearancePreferences(options?: {
+  preservePrivacy?: boolean;
+  currentPrivacy?: boolean;
+  current?: AppearancePreferences;
+}): AppearancePreferences {
+  const base = options?.current;
   return {
     ...DEFAULT_APPEARANCE_PREFERENCES,
+    navigationStyle: base?.navigationStyle ?? DEFAULT_APPEARANCE_PREFERENCES.navigationStyle,
+    showNavLabels: base?.showNavLabels ?? DEFAULT_APPEARANCE_PREFERENCES.showNavLabels,
+    primaryNavDestinations: base?.primaryNavDestinations
+      ? sanitizePrimaryNavDestinations(base.primaryNavDestinations)
+      : [...DEFAULT_PRIMARY_NAV_DESTINATIONS],
+    quickActionOrder: base?.quickActionOrder
+      ? sanitizeQuickActionOrder(base.quickActionOrder)
+      : [...DEFAULT_QUICK_ACTION_ORDER],
+    defaultReportingPeriod: base?.defaultReportingPeriod ?? DEFAULT_APPEARANCE_PREFERENCES.defaultReportingPeriod,
+    privacyMode: options?.preservePrivacy ? Boolean(options.currentPrivacy) : false,
+  };
+}
+
+/** Resets ONLY navigation style, dock labels, destination visibility, and quick-action order. */
+export function resetNavigationPreferences(current: AppearancePreferences): AppearancePreferences {
+  return {
+    ...current,
+    navigationStyle: DEFAULT_APPEARANCE_PREFERENCES.navigationStyle,
+    showNavLabels: DEFAULT_APPEARANCE_PREFERENCES.showNavLabels,
+    primaryNavDestinations: [...DEFAULT_PRIMARY_NAV_DESTINATIONS],
+    quickActionOrder: [...DEFAULT_QUICK_ACTION_ORDER],
+  };
+}
+
+/** Resets all supported non-financial settings (appearance + navigation + reporting prefs). */
+export function resetSupportedSettingsOnly(options?: {
+  preservePrivacy?: boolean;
+  currentPrivacy?: boolean;
+}): AppearancePreferences {
+  return {
+    ...DEFAULT_APPEARANCE_PREFERENCES,
+    primaryNavDestinations: [...DEFAULT_PRIMARY_NAV_DESTINATIONS],
+    quickActionOrder: [...DEFAULT_QUICK_ACTION_ORDER],
     privacyMode: options?.preservePrivacy ? Boolean(options.currentPrivacy) : false,
   };
 }

@@ -193,10 +193,10 @@ export const IntegrityHero: React.FC<IntegrityHeroProps> = ({
               )}
             />
             {isClean
-              ? 'All checks consistent'
+              ? `${report.passedCount} passed · 0 warnings · 0 errors`
               : hasWarnings
-              ? 'Warnings / notices detected'
-              : 'Accounting errors detected'}
+              ? `${report.passedCount} passed · ${report.warningCount} warning${report.warningCount === 1 ? '' : 's'} · ${report.errorCount} error${report.errorCount === 1 ? '' : 's'}`
+              : `${report.passedCount} passed · ${report.warningCount} warning${report.warningCount === 1 ? '' : 's'} · ${report.errorCount} error${report.errorCount === 1 ? '' : 's'} (action needed)`}
           </span>
         </div>
 

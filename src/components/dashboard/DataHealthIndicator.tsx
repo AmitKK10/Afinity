@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ReconciliationReport } from '../../services/reconciliationService';
 import { formatRupee, getGlobalDisplayPreferences, PRIVACY_MASK } from '../../utils/formatters';
+import { formatReconciliationMetric } from '../../utils/reconciliationDisplay';
 import { cn } from '../../utils/cn';
 
 interface DataHealthIndicatorProps {
@@ -326,9 +327,7 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                                 {check.expectedLabel || 'Expected Value'}
                               </span>
                               <span className="font-semibold text-[var(--color-text-primary)] af-tabular-num">
-                                {typeof check.expectedValue === 'number'
-                                  ? formatRupee(check.expectedValue)
-                                  : String(check.expectedValue)}
+                                {formatReconciliationMetric(check, check.expectedValue)}
                               </span>
                             </div>
                             <div>
@@ -344,9 +343,7 @@ export const DataHealthIndicator: React.FC<DataHealthIndicatorProps> = ({
                                       : 'var(--color-positive)',
                                 }}
                               >
-                                {typeof check.actualValue === 'number'
-                                  ? formatRupee(check.actualValue)
-                                  : String(check.actualValue)}
+                                {formatReconciliationMetric(check, check.actualValue)}
                               </span>
                             </div>
                           </div>

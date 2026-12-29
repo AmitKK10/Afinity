@@ -165,6 +165,7 @@ export const IntelligenceCashflowPanel: React.FC<Props> = ({ data }) => {
               <XAxis dataKey="label" tick={{ fill: chart.axis, fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={axisFmt} tick={{ fill: chart.axis, fontSize: 10 }} axisLine={false} tickLine={false} width={58} />
               <Tooltip
+                cursor={{ fill: chart.cursorFill, radius: 6 }}
                 content={(props) => (
                   <ChartTooltipCard
                     active={props.active}
