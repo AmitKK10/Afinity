@@ -180,7 +180,7 @@ export const CompositionAndHealthSection: React.FC<CompositionAndHealthSectionPr
                   Credit Cards & Limits
                 </h4>
                 <p className="text-[11px] text-slate-400">
-                  {activeCards.length} cards with ₹{totalCreditLimit.toLocaleString('en-IN')} total limit
+                  {activeCards.length} cards with {formatRupee(totalCreditLimit)} total limit
                 </p>
               </div>
             </div>

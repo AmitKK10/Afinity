@@ -12,7 +12,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { NetWorthComparisonResult } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { ProgressBar } from '../ui/ProgressBar';
 import { cn } from '../../utils/cn';
@@ -38,10 +38,12 @@ export const AnalysisHero: React.FC<AnalysisHeroProps> = ({
   onOpenPdfExport,
   className,
 }) => {
-  const isPositive = comparison?.isPositive ?? (comparison?.netWorthChangeAmount !== undefined ? comparison.netWorthChangeAmount >= 0 : true);
-  const isZero = (comparison?.netWorthChangeAmount || 0) === 0;
-  const changeAmountFormatted = formatRupee(Math.abs(comparison?.netWorthChangeAmount || 0));
-  const changePctFormatted = formatPercentage(Math.abs(comparison?.netWorthChangePercentage || 0), false);
+  const rawChangeAmount = comparison?.netWorthChangeAmount ?? 0;
+  const rawChangePct = comparison?.netWorthChangePercentage ?? null;
+  const isZero = Math.abs(rawChangeAmount) < 0.005;
+  const isPositive = comparison?.isPositive ?? rawChangeAmount >= 0;
+  const signedAmount = formatSignedRupee(rawChangeAmount);
+  const signedPct = formatSignedPercentage(rawChangePct, { unavailableLabel: 'N/A' });
 
   const totalBase = totalAssets + totalLiabilities;
   const solvencyRatio = totalBase > 0
@@ -149,12 +151,12 @@ export const AnalysisHero: React.FC<AnalysisHeroProps> = ({
               ) : isPositive ? (
                 <>
                   <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>+{changeAmountFormatted} (+{changePctFormatted})</span>
+                  <span>{signedAmount} ({signedPct})</span>
                 </>
               ) : (
                 <>
                   <TrendingDown className="w-3.5 h-3.5 text-rose-400" />
-                  <span>-{changeAmountFormatted} (-{changePctFormatted})</span>
+                  <span>{signedAmount} ({signedPct})</span>
                 </>
               )}
             </div>

@@ -14,6 +14,7 @@ import { PageSkeleton } from '../../components/ui/PageState';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { repository } from '../../services/repository';
 import { formatFinancialDate, formatRupee } from '../../utils/formatters';
+import { formatLocalDateFull } from '../../utils/financialHorizon';
 import {
   computeCashflowOverview,
   computeCategorySpendingDistribution,
@@ -189,7 +190,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
   const [transactionFilter, setTransactionFilter] = useState<'actual' | 'upcoming'>('actual');
 
   // Search, Filters & Sorting
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('search') || '');
   const [sourceFilter, setSourceFilter] = useState<CashflowSourceFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<CashflowFilterCriteria['typeFilter']>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -566,11 +567,11 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
 
   const handleRecordInvestmentFromUpcoming = (occ: ScheduledEventOccurrence) => {
     if (handleDuplicateCheck(occ)) return;
-    const rawSipId = occ.id.startsWith('rc_sip_')
-      ? occ.id.replace('rc_sip_', '').split('_')[0]
-      : occ.commitmentId?.startsWith('rc_sip_')
-      ? occ.commitmentId.replace('rc_sip_', '')
-      : undefined;
+    const rawSipId =
+      occ.linkedSipId ||
+      (occ.commitmentId?.startsWith('rc_sip_')
+        ? occ.commitmentId.slice('rc_sip_'.length)
+        : undefined);
 
     setInitialInvestmentValues({
       sipId: rawSipId,
@@ -971,11 +972,13 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                             {occ.name}
                           </div>
                           <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
-                            {occ.daysRemaining === 0
+                            {occ.daysRemaining < 0
+                              ? `${Math.abs(occ.daysRemaining)}d overdue`
+                              : occ.daysRemaining === 0
                               ? 'Today'
                               : occ.daysRemaining === 1
                               ? 'Tomorrow'
-                              : formatFinancialDate(occ.date)}
+                              : formatLocalDateFull(occ.date)}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">

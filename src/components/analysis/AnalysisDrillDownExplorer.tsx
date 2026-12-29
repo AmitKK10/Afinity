@@ -771,7 +771,7 @@ export const AnalysisDrillDownExplorer: React.FC<AnalysisDrillDownExplorerProps>
                               )}
                             </div>
                             <span className="text-[11px] text-slate-400 block truncate">
-                              {isInv && `${item.quantity} ${item.unit} @ avg ₹${item.avgBuyPrice?.toLocaleString('en-IN')}`}
+                              {isInv && `${item.quantity} ${item.unit} @ avg ${formatRupee(item.avgBuyPrice)}`}
                               {isBank && `${item.accountType} ${item.accountNumberMasked}`}
                               {isFd && `${item.interestRate}% p.a. • Matures ${item.maturityDate || 'N/A'}`}
                               {isCash && `${item.location} • ${item.totalNotes} notes audited`}
@@ -895,7 +895,7 @@ export const AnalysisDrillDownExplorer: React.FC<AnalysisDrillDownExplorerProps>
                           {isLiab ? '-' : ''}{Math.abs(item.netWorthPct)?.toFixed(1)}%
                         </span>
                         <span className="text-[10px] text-slate-400 block font-sans">
-                          of ₹{netWorth.toLocaleString('en-IN')} NW
+                          of {formatRupee(netWorth)} NW
                         </span>
                       </td>
                     </tr>

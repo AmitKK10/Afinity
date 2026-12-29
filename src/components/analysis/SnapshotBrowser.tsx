@@ -13,7 +13,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { FinancialSnapshot, SnapshotType } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -36,6 +36,7 @@ export const SnapshotBrowser: React.FC<SnapshotBrowserProps> = ({
   const [filterType, setFilterType] = useState<'ALL' | SnapshotType>('ALL');
   const [selectedForComparison, setSelectedForComparison] = useState<string[]>([]);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Chronologically descending snapshots
   const sortedSnapshots = [...snapshots].sort(
@@ -71,16 +72,15 @@ export const SnapshotBrowser: React.FC<SnapshotBrowserProps> = ({
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleConfirmDelete = async (id: string) => {
     if (!onDeleteSnapshot) return;
-    if (window.confirm('Delete this valuation snapshot?')) {
-      setIsDeletingId(id);
-      try {
-        await onDeleteSnapshot(id);
-        setSelectedForComparison(selectedForComparison.filter((sId) => sId !== id));
-      } finally {
-        setIsDeletingId(null);
-      }
+    setIsDeletingId(id);
+    try {
+      await onDeleteSnapshot(id);
+      setSelectedForComparison((prev) => prev.filter((sId) => sId !== id));
+      setConfirmDeleteId(null);
+    } finally {
+      setIsDeletingId(null);
     }
   };
 
@@ -241,8 +241,8 @@ export const SnapshotBrowser: React.FC<SnapshotBrowserProps> = ({
                       {delta !== null && (
                         <>
                           <span>•</span>
-                          <span className={delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                            {delta >= 0 ? '+' : ''}{formatRupee(delta)} ({deltaPct !== null ? formatPercentage(deltaPct, true) : ''})
+                          <span className={delta >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'}>
+                            {formatSignedRupee(delta)} ({deltaPct !== null ? formatSignedPercentage(deltaPct) : 'N/A'})
                           </span>
                         </>
                       )}
@@ -251,24 +251,44 @@ export const SnapshotBrowser: React.FC<SnapshotBrowserProps> = ({
                 </div>
 
                 {/* Right Value & Actions */}
-                <div className="flex items-center gap-3 shrink-0 font-mono">
+                <div className="flex items-center gap-2.5 shrink-0 font-mono">
                   <div className="text-right">
-                    <span className="text-[10px] text-slate-500 block font-sans">Net Worth</span>
-                    <span className="text-base font-bold text-cyan-300">
+                    <span className="text-[10px] text-[var(--color-text-muted)] block font-sans">Net Worth</span>
+                    <span className="text-base font-bold text-[var(--color-info)]">
                       {formatRupee(nw)}
                     </span>
                   </div>
 
                   {onDeleteSnapshot && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(snap.id)}
-                      disabled={isDeletingId === snap.id}
-                      className="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer min-h-[36px]"
-                      title="Delete snapshot"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    confirmDeleteId === snap.id ? (
+                      <div className="inline-flex items-center gap-1.5 font-sans">
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmDelete(snap.id)}
+                          disabled={isDeletingId === snap.id}
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[var(--color-negative)] text-[var(--color-text-inverse)] text-[11px] font-semibold cursor-pointer"
+                        >
+                          {isDeletingId === snap.id ? 'Deleting…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="min-h-[34px] px-2.5 rounded-lg border border-[var(--color-border-default)] text-[var(--color-text-secondary)] text-[11px] font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(snap.id)}
+                        className="p-2 rounded-xl text-[var(--color-text-muted)] hover:text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] transition-colors cursor-pointer min-h-[36px]"
+                        title="Delete snapshot"
+                        aria-label={`Delete snapshot ${snap.dateString || snap.date}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )
                   )}
                 </div>
               </div>

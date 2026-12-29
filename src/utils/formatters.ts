@@ -193,11 +193,144 @@ export function formatPercentage(
   showSign: boolean = true,
   decimals: number = 2
 ): string {
-  if (percent === null || percent === undefined || isNaN(percent)) {
+  if (percent === null || percent === undefined || !Number.isFinite(percent)) {
     return '0.00%';
   }
-  const sign = percent > 0 && showSign ? '+' : '';
-  return `${sign}${percent.toFixed(decimals)}%`;
+  const normalized = Math.abs(percent) < 1e-9 ? 0 : percent;
+  const sign = normalized > 0 && showSign ? '+' : '';
+  return `${sign}${normalized.toFixed(decimals)}%`;
+}
+
+/**
+ * Canonical signed rupee formatter.
+ * Guarantees: zero duplicate signs (++ / --), never outputs +₹0 or -₹0,
+ * handles null/NaN/Infinity with an explicit unavailable label, and respects Privacy Mode.
+ */
+export function formatSignedRupee(
+  amount: number | null | undefined,
+  options?: {
+    includeSymbol?: boolean;
+    decimals?: number;
+    compact?: boolean;
+    numberingSystem?: 'indian' | 'international';
+    exact?: boolean;
+    maskIfPrivate?: boolean;
+    unavailableLabel?: string;
+    zeroLabel?: string;
+    useUnicodeMinus?: boolean;
+  }
+): string {
+  const includeSymbol = options?.includeSymbol !== false;
+  const symbol = includeSymbol ? '₹' : '';
+
+  const shouldMask =
+    !options?.exact &&
+    options?.maskIfPrivate !== false &&
+    globalDisplayPrefs.privacyMode;
+
+  if (shouldMask) {
+    return `${symbol}${PRIVACY_MASK}`;
+  }
+
+  if (amount === null || amount === undefined || typeof amount !== 'number' || !Number.isFinite(amount)) {
+    return options?.unavailableLabel ?? '—';
+  }
+
+  // Normalize floating-point noise near zero so we never render +₹0 or -₹0
+  if (Math.abs(amount) < 0.005) {
+    return options?.zeroLabel ?? (includeSymbol ? '₹0' : '0');
+  }
+
+  const formattedAbs = formatRupee(Math.abs(amount), {
+    showSign: false,
+    includeSymbol,
+    decimals: options?.decimals,
+    compact: options?.compact,
+    numberingSystem: options?.numberingSystem,
+    exact: options?.exact,
+    maskIfPrivate: false,
+  });
+
+  if (amount > 0) return `+${formattedAbs}`;
+  return `${options?.useUnicodeMinus ? '−' : '-'}${formattedAbs}`;
+}
+
+/**
+ * Canonical signed percentage formatter.
+ * Guarantees: zero duplicate signs (never ++22.58%), never outputs +0.00% or -0.00%,
+ * and renders explicit unavailableLabel for null/undefined/NaN/Infinity.
+ */
+export function formatSignedPercentage(
+  percent: number | null | undefined,
+  options?: {
+    showPlus?: boolean;
+    decimals?: number;
+    unavailableLabel?: string;
+    useUnicodeMinus?: boolean;
+    maskIfPrivate?: boolean;
+  }
+): string {
+  if (options?.maskIfPrivate && globalDisplayPrefs.privacyMode) {
+    return PRIVACY_MASK;
+  }
+  if (percent === null || percent === undefined || typeof percent !== 'number' || !Number.isFinite(percent)) {
+    return options?.unavailableLabel ?? 'N/A';
+  }
+
+  const decimals = options?.decimals !== undefined && Number.isFinite(options.decimals)
+    ? Math.max(0, Math.min(4, Math.floor(options.decimals)))
+    : 2;
+  const showPlus = options?.showPlus !== false;
+  const threshold = Math.pow(10, -(decimals + 1)) * 5;
+  if (Math.abs(percent) < threshold) {
+    return `${(0).toFixed(decimals)}%`;
+  }
+
+  const absText = Math.abs(percent).toFixed(decimals);
+  if (percent > 0) return showPlus ? `+${absText}%` : `${absText}%`;
+  return `${options?.useUnicodeMinus ? '−' : '-'}${absText}%`;
+}
+
+/**
+ * Safe percentage calculation & formatter for ratios and period-over-period growth.
+ * Returns unavailableLabel when the denominator is missing, zero, or negative
+ * (unless allowNegativeDenominator is explicitly enabled using |denominator|).
+ */
+export function calculateSafeGrowthPct(
+  current: number | null | undefined,
+  baseline: number | null | undefined,
+  options?: { allowNegativeDenominator?: boolean }
+): number | null {
+  if (
+    current === null || current === undefined || !Number.isFinite(current) ||
+    baseline === null || baseline === undefined || !Number.isFinite(baseline)
+  ) {
+    return null;
+  }
+  if (baseline === 0) return null;
+  if (baseline < 0 && !options?.allowNegativeDenominator) return null;
+  const pct = ((current - baseline) / Math.abs(baseline)) * 100;
+  return Number.isFinite(pct) ? Math.round(pct * 100) / 100 : null;
+}
+
+export function formatGrowthPercentage(
+  current: number | null | undefined,
+  baseline: number | null | undefined,
+  options?: {
+    decimals?: number;
+    unavailableLabel?: string;
+    allowNegativeDenominator?: boolean;
+    useUnicodeMinus?: boolean;
+  }
+): string {
+  const pct = calculateSafeGrowthPct(current, baseline, {
+    allowNegativeDenominator: options?.allowNegativeDenominator,
+  });
+  return formatSignedPercentage(pct, {
+    decimals: options?.decimals,
+    unavailableLabel: options?.unavailableLabel ?? 'N/A',
+    useUnicodeMinus: options?.useUnicodeMinus,
+  });
 }
 
 /**

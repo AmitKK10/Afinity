@@ -1,0 +1,136 @@
+{
+  "capturedAt": "2026-12-29T08:49:53.824Z",
+  "environment": "Headless Chromium (NOT physical Samsung Galaxy S23 FE)",
+  "pageErrors": [],
+  "overflowChecks": {
+    "320px": {
+      "scrollWidth": 320,
+      "clientWidth": 320,
+      "overflow": false,
+      "offenders": []
+    },
+    "390px": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflow": false,
+      "offenders": []
+    },
+    "768px": {
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "overflow": false,
+      "offenders": []
+    },
+    "1440px": {
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "overflow": false,
+      "offenders": []
+    }
+  },
+  "themeChecks": [
+    {
+      "themeId": "titanium_dark",
+      "appliedDataTheme": "titanium_dark",
+      "heroBg": "rgb(26, 23, 20)",
+      "bodyBg": "rgb(17, 15, 13)",
+      "heroColor": "rgb(245, 240, 232)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "midnight_amoled",
+      "appliedDataTheme": "midnight_amoled",
+      "heroBg": "rgb(12, 11, 14)",
+      "bodyBg": "rgb(0, 0, 0)",
+      "heroColor": "rgb(248, 247, 244)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "royal_sapphire",
+      "appliedDataTheme": "royal_sapphire",
+      "heroBg": "rgb(17, 24, 41)",
+      "bodyBg": "rgb(9, 14, 26)",
+      "heroColor": "rgb(241, 243, 248)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "emerald_wealth",
+      "appliedDataTheme": "emerald_wealth",
+      "heroBg": "rgb(16, 30, 25)",
+      "bodyBg": "rgb(8, 17, 14)",
+      "heroColor": "rgb(241, 246, 243)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "luxury_gold",
+      "appliedDataTheme": "luxury_gold",
+      "heroBg": "rgb(31, 24, 17)",
+      "bodyBg": "rgb(20, 15, 10)",
+      "heroColor": "rgb(250, 244, 232)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "graphite_silver",
+      "appliedDataTheme": "graphite_silver",
+      "heroBg": "rgb(27, 29, 34)",
+      "bodyBg": "rgb(18, 19, 22)",
+      "heroColor": "rgb(244, 245, 247)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "aurora_violet",
+      "appliedDataTheme": "aurora_violet",
+      "heroBg": "rgb(27, 19, 34)",
+      "bodyBg": "rgb(17, 12, 22)",
+      "heroColor": "rgb(246, 242, 248)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "pearl_light",
+      "appliedDataTheme": "pearl_light",
+      "heroBg": "rgb(255, 254, 251)",
+      "bodyBg": "rgb(246, 243, 237)",
+      "heroColor": "rgb(26, 23, 20)",
+      "horizontalOverflow": false
+    },
+    {
+      "themeId": "high_contrast_light",
+      "appliedDataTheme": "high_contrast_light",
+      "heroBg": "rgb(255, 255, 255)",
+      "bodyBg": "rgb(243, 244, 242)",
+      "heroColor": "rgb(15, 20, 17)",
+      "horizontalOverflow": false
+    }
+  ],
+  "workflowChecks": {
+    "calendarModeVisible": true,
+    "agendaModeVisible": true,
+    "ledgerModeVisible": true,
+    "commitmentDetailModalOpened": true,
+    "studioFormSaveVisible": true,
+    "monthEndPolicyVisible": true,
+    "unsavedDiscardBannerWorked": true,
+    "privacyModeMasked": true
+  },
+  "perfTimings": {
+    "desktopFirstHorizonMs": 1049,
+    "mobile4xHomeToCashflowFirstMs": 1606,
+    "mobile4xCashflowToUpcomingFirstMs": 3334,
+    "upcomingDomNodes": 1172
+  },
+  "screenshots": [
+    "horizon_desktop_dark.png",
+    "horizon_desktop_light.png",
+    "calendar_desktop_dark.png",
+    "agenda_desktop_dark.png",
+    "ledger_dossiers_desktop_dark.png",
+    "commitment_detail_modal_dark.png",
+    "studio_list_desktop_dark.png",
+    "studio_create_desktop_dark.png",
+    "horizon_privacy_mode_dark.png",
+    "horizon_mobile_390_dark.png",
+    "horizon_mobile_390_light.png",
+    "horizon_tablet_768_dark.png",
+    "home_upcoming_timeline_dark.png"
+  ]
+}

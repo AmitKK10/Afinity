@@ -1,34 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AfinityLogo } from '../brand/AfinityLogo';
 import { ShieldCheck } from 'lucide-react';
 
 interface SplashScreenProps {
   onFinish: () => void;
+  /** True once vault initialization has completed (or failed into the error UI). */
+  isReady?: boolean;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, isReady = true }) => {
   const [fadeState, setFadeState] = useState<'enter' | 'ready' | 'exit'>('enter');
+  const finishedRef = useRef(false);
 
   useEffect(() => {
     const readyTimer = setTimeout(() => {
-      setFadeState('ready');
-    }, 800);
+      setFadeState((prev) => (prev === 'enter' ? 'ready' : prev));
+    }, 80);
+    return () => clearTimeout(readyTimer);
+  }, []);
 
-    const finishTimer = setTimeout(() => {
+  useEffect(() => {
+    if (!isReady || finishedRef.current) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const settleDelay = prefersReducedMotion ? 0 : 120;
+    const exitDuration = prefersReducedMotion ? 0 : 220;
+
+    let finishTimer: ReturnType<typeof setTimeout> | null = null;
+    const exitTimer = setTimeout(() => {
       setFadeState('exit');
-      setTimeout(onFinish, 400); // Allow fade out
-    }, 1800);
+      finishTimer = setTimeout(() => {
+        if (!finishedRef.current) {
+          finishedRef.current = true;
+          onFinish();
+        }
+      }, exitDuration);
+    }, settleDelay);
 
     return () => {
-      clearTimeout(readyTimer);
-      clearTimeout(finishTimer);
+      clearTimeout(exitTimer);
+      if (finishTimer) clearTimeout(finishTimer);
     };
-  }, [onFinish]);
+  }, [isReady, onFinish]);
 
   return (
     <div
       id="afinity-splash-screen"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-8 bg-[var(--color-bg-base)] transition-opacity duration-400 ${
+      data-testid="splash-screen"
+      role="status"
+      aria-live="polite"
+      aria-label="Initializing personal financial vault"
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-8 bg-[var(--color-bg-base)] transition-opacity duration-200 motion-reduce:transition-none ${
         fadeState === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
@@ -43,11 +69,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
 
         {/* Loading Progress Bar */}
         <div className="w-44 h-1 bg-[var(--color-bg-pill)] rounded-full mt-10 overflow-hidden relative">
-          <div className="h-full bg-[var(--color-accent-primary)] rounded-full w-full opacity-80" />
+          <div
+            className="h-full bg-[var(--color-accent-primary)] rounded-full transition-all duration-200"
+            style={{ width: isReady ? '100%' : '72%', opacity: 0.85 }}
+          />
         </div>
 
         <p className="text-xs text-[var(--color-text-muted)] mt-3 font-medium">
-          Initializing personal financial vault...
+          {isReady ? 'Vault ready' : 'Initializing personal financial vault...'}
         </p>
       </div>
 

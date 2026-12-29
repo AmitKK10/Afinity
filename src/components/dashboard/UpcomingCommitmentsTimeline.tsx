@@ -12,6 +12,11 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { formatRupee, formatFinancialDate } from '../../utils/formatters';
+import {
+  diffLocalDays,
+  parseLocalDateKey,
+  toLocalDateKey,
+} from '../../utils/financialHorizon';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { calculateCardBillingCycle } from '../../services/calculations';
 import { cn } from '../../utils/cn';
@@ -66,7 +71,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       if (b.bankId) bankMap.set(b.bankId, b);
     });
 
-    const activeBanks = (bankAccounts || []).filter((b) => b.status === 'active');
+    const todayKey = toLocalDateKey(now);
+    const activeBanks = (bankAccounts || []).filter((b) => !b.status || b.status.toLowerCase() === 'active');
 
     const activeSips = (sips || []).filter(
       (s) => s.sipStatus === 'active' && s.status !== 'archived'
@@ -99,8 +105,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
         );
       }
 
-      const diffMs = targetDate.getTime() - now.getTime();
-      const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const targetKey = toLocalDateKey(targetDate);
+      const daysUntil = diffLocalDays(targetKey, todayKey);
 
       if (daysUntil >= 0 && daysUntil <= 30) {
         let bank = sip.bankAccountId ? bankMap.get(sip.bankAccountId) : null;
@@ -177,7 +183,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
         const daysUntilDue = billing.daysUntilDue;
 
         if (daysUntilDue >= -7 && daysUntilDue <= 30) {
-          const dueDateObj = billing.currentDueDate ? new Date(billing.currentDueDate) : new Date();
+          const dueDateKey = (billing.currentDueDate || card.dueDate || '').slice(0, 10);
+          const dueDateObj = (dueDateKey ? parseLocalDateKey(dueDateKey) : null) || new Date();
 
           let bank = card.paymentBankAccountId ? bankMap.get(card.paymentBankAccountId) : null;
           if (!bank && card.paymentBankName) {
@@ -256,7 +263,9 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       }
     });
 
-    const activeRecurring = (recurringCommitments || []).filter((r) => r.status === 'ACTIVE');
+    const activeRecurring = (recurringCommitments || []).filter(
+      (r) => r.status === 'ACTIVE' && r.type !== 'INCOME'
+    );
     activeRecurring.forEach((rc) => {
       const day = Number(rc.dayOfMonth || 1);
       let targetDate: Date;
@@ -269,8 +278,8 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
         const maxDaysNextMonth = new Date(nextMonthYear, nextMonth + 1, 0).getDate();
         targetDate = new Date(nextMonthYear, nextMonth, Math.min(day, maxDaysNextMonth), 10, 0, 0);
       }
-      const diffMs = targetDate.getTime() - now.getTime();
-      const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const targetKey = toLocalDateKey(targetDate);
+      const daysUntil = diffLocalDays(targetKey, todayKey);
       if (daysUntil >= 0 && daysUntil <= 30) {
         const bank = rc.sourceId ? bankMap.get(rc.sourceId) : null;
         const bankName = bank?.displayName || bank?.name || rc.sourceName || 'Bank Account';
@@ -300,7 +309,7 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
             ? 'Sufficient Balance'
             : `Shortfall ${formatRupee(amount - bankBalance)}`,
           autoPay: false,
-          route: '/cashflow',
+          route: '/cashflow/upcoming',
         });
       }
     });
@@ -309,9 +318,9 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
       (k) => k.status === 'active' && !k.isSettled && k.dueDate
     );
     activeDues.forEach((due) => {
-      const dueDateObj = new Date(due.dueDate!);
-      const diffMs = dueDateObj.getTime() - now.getTime();
-      const daysUntil = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+      const dueDateObj = parseLocalDateKey(due.dueDate!);
+      if (!dueDateObj) return;
+      const daysUntil = diffLocalDays(toLocalDateKey(dueDateObj), todayKey);
       if (daysUntil >= -7 && daysUntil <= 30) {
         const isPayable = due.type === 'payable';
         const amount = Number(due.amount || 0);
@@ -358,7 +367,10 @@ export const UpcomingCommitmentsTimeline: React.FC<UpcomingCommitmentsTimelinePr
   }, [timelineItems, typeFilter]);
 
   const totalCommitments = useMemo(
-    () => timelineItems.reduce((sum, i) => sum + i.amount, 0),
+    () =>
+      timelineItems
+        .filter((i) => i.safetyLabel !== 'To Collect')
+        .reduce((sum, i) => sum + i.amount, 0),
     [timelineItems]
   );
   const totalCoveredCount = useMemo(

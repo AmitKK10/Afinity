@@ -508,7 +508,7 @@ export const FinancialPositionBreakdown: React.FC<FinancialPositionBreakdownProp
                 Asset Allocation Breakdown
               </h4>
               <p className="text-[11px] text-slate-400">
-                Proportional contribution of each asset class to total ₹{totalAssets.toLocaleString('en-IN')}
+                Proportional contribution of each asset class to total {formatRupee(totalAssets)}
               </p>
             </div>
             <Badge variant="emerald" size="sm">
@@ -652,7 +652,7 @@ export const FinancialPositionBreakdown: React.FC<FinancialPositionBreakdownProp
                 Liability & Debt Breakdown
               </h4>
               <p className="text-[11px] text-slate-400">
-                Total outstanding obligations: ₹{totalLiabilities.toLocaleString('en-IN')}
+                Total outstanding obligations: {formatRupee(totalLiabilities)}
               </p>
             </div>
             <Badge variant="rose" size="sm">
@@ -846,7 +846,7 @@ export const FinancialPositionBreakdown: React.FC<FinancialPositionBreakdownProp
               {healthMetrics.creditUtilizationRatio}%
             </span>
             <p className="text-[11px] text-slate-400">
-              ₹{totalOutstandingBalance.toLocaleString('en-IN')} used of ₹{totalCreditLimit.toLocaleString('en-IN')} limit.
+              {formatRupee(totalOutstandingBalance)} used of {formatRupee(totalCreditLimit)} limit.
             </p>
           </div>
         </div>

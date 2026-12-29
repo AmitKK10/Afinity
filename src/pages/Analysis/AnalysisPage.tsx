@@ -1,223 +1,536 @@
-import React, { useState, useMemo } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
-import {
-  PieChart as PieChartIcon,
-  TrendingUp,
-  History,
-  ShieldCheck,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight,
-  Download,
-  Camera,
-  CheckCircle2,
-  Coins,
-  Building2,
-  Landmark,
-  Wallet,
-  Sparkles,
-  Scale,
-} from 'lucide-react';
-import { ComparisonPeriod, FinancialSnapshot, SnapshotLabel, SnapshotType } from '../../types';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { SectionHeader } from '../../components/ui/SectionHeader';
-import { Badge } from '../../components/ui/Badge';
-import { AnalysisHero } from '../../components/analysis/AnalysisHero';
-import { PeriodSelector } from '../../components/analysis/PeriodSelector';
-import { NetWorthComparisonChart } from '../../components/analysis/NetWorthComparisonChart';
-import { ChangeBreakdownCard } from '../../components/analysis/ChangeBreakdownCard';
-import { CategoryComparisonTable } from '../../components/analysis/CategoryComparisonTable';
-import { AssetLiabilityComparisonCards } from '../../components/analysis/AssetLiabilityComparisonCards';
-import { MonthlyReviewCard } from '../../components/analysis/MonthlyReviewCard';
-import { HistoricalMilestonesCard } from '../../components/analysis/HistoricalMilestonesCard';
-import { CompositionAndHealthSection } from '../../components/analysis/CompositionAndHealthSection';
-import { FinancialPositionBreakdown } from '../../components/analysis/FinancialPositionBreakdown';
-import { SnapshotBrowser } from '../../components/analysis/SnapshotBrowser';
-import { TakeSnapshotModal } from '../../components/analysis/TakeSnapshotModal';
-import { CompareSnapshotsModal } from '../../components/analysis/CompareSnapshotsModal';
+import type { FinancialSnapshot, SnapshotLabel, SnapshotType } from '../../types';
+import {
+  INTELLIGENCE_SECTION_ORDER,
+  computeComprehensiveFinancialIntelligence,
+  exportIntelligenceSummaryCsv,
+  loadIntelligencePrefs,
+  resolveReportingPeriodRange,
+  saveIntelligencePrefs,
+  stepReportingAnchor,
+  type IntelligencePeriodPreset,
+  type IntelligenceSectionId,
+  type ReportingScope,
+} from '../../utils/financialIntelligence';
+import { toLocalDateKey } from '../../utils/financialHorizon';
+import { IntelligenceHero } from '../../components/analysis/intelligence/IntelligenceHero';
+import { IntelligenceOverviewPanel } from '../../components/analysis/intelligence/IntelligenceOverviewPanel';
+import { cn } from '../../utils/cn';
+
+// Progressively lazy-loaded sections so opening Analytics never parses/mounts all 12 trees simultaneously
+const IntelligenceNetWorthPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceNetWorthPanel').then((m) => ({
+    default: m.IntelligenceNetWorthPanel,
+  }))
+);
+const IntelligenceIncomePanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceIncomePanel').then((m) => ({
+    default: m.IntelligenceIncomePanel,
+  }))
+);
+const IntelligenceSpendingPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceSpendingPanel').then((m) => ({
+    default: m.IntelligenceSpendingPanel,
+  }))
+);
+const IntelligenceCashflowPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceCashflowPanel').then((m) => ({
+    default: m.IntelligenceCashflowPanel,
+  }))
+);
+const IntelligenceWealthPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceWealthPanel').then((m) => ({
+    default: m.IntelligenceWealthPanel,
+  }))
+);
+const IntelligenceInvestmentPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceInvestmentPanel').then((m) => ({
+    default: m.IntelligenceInvestmentPanel,
+  }))
+);
+const IntelligenceCreditPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceCreditPanel').then((m) => ({
+    default: m.IntelligenceCreditPanel,
+  }))
+);
+const IntelligenceRelationshipsPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceRelationshipsPanel').then((m) => ({
+    default: m.IntelligenceRelationshipsPanel,
+  }))
+);
+const IntelligenceSmartSplitPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceSmartSplitPanel').then((m) => ({
+    default: m.IntelligenceSmartSplitPanel,
+  }))
+);
+const IntelligenceAdjustmentsPanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceAdjustmentsPanel').then((m) => ({
+    default: m.IntelligenceAdjustmentsPanel,
+  }))
+);
+const IntelligenceTimelinePanel = lazy(() =>
+  import('../../components/analysis/intelligence/IntelligenceTimelinePanel').then((m) => ({
+    default: m.IntelligenceTimelinePanel,
+  }))
+);
+
+const TakeSnapshotModal = lazy(() =>
+  import('../../components/analysis/TakeSnapshotModal').then((m) => ({
+    default: m.TakeSnapshotModal,
+  }))
+);
+const CompareSnapshotsModal = lazy(() =>
+  import('../../components/analysis/CompareSnapshotsModal').then((m) => ({
+    default: m.CompareSnapshotsModal,
+  }))
+);
+
+const SectionLoadingFallback: React.FC = () => (
+  <div className="p-6 text-xs text-[var(--color-text-muted)] text-center">
+    Loading section analytics…
+  </div>
+);
 
 export const AnalysisPage: React.FC = () => {
+  const navigate = useNavigate();
   const {
-    snapshots,
-    totalAssets,
-    totalLiabilities,
-    netWorth,
     bankAccounts,
     fixedDeposits,
     cashHoldings,
     wallets,
     investments,
-    khatabookEntries,
+    ipoApplications,
     creditCards,
-    monthOverMonthComparison,
-    getComparisonForPeriod,
+    creditLimitGroups,
+    creditCardPayments,
+    khatabookEntries,
+    sips,
+    transfers,
+    snapshots,
+    walletTransactions,
+    cashflowTransactions,
+    recurringCommitments,
+    financialGoals,
+    totalAssets,
+    totalLiabilities,
+    netWorth,
     createSnapshot,
     deleteSnapshot,
   } = useFinancialData();
 
-  const [selectedPeriod, setSelectedPeriod] = useState<ComparisonPeriod>('1M');
+  const initialPrefs = useMemo(() => loadIntelligencePrefs(), []);
+  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+
+  const [periodPreset, setPeriodPreset] = useState<IntelligencePeriodPreset>(initialPrefs.periodPreset);
+  const [anchorDateKey, setAnchorDateKey] = useState<string>(todayKey);
+  const [customStart, setCustomStart] = useState<string>(initialPrefs.customStart);
+  const [customEnd, setCustomEnd] = useState<string>(initialPrefs.customEnd);
+  const [reportingScope, setReportingScope] = useState<ReportingScope>(initialPrefs.reportingScope);
+
+  // Only Section 01 opens by default for instant first paint & low DOM count (PERF 01)
+  const [expandedSections, setExpandedSections] = useState<Record<IntelligenceSectionId, boolean>>({
+    overview: true,
+    net_worth: false,
+    income: false,
+    spending: false,
+    cashflow: false,
+    wealth: false,
+    investments: false,
+    credit: false,
+    relationships: false,
+    smart_split: false,
+    adjustments: false,
+    timeline: false,
+  });
+
   const [isTakeSnapshotOpen, setIsTakeSnapshotOpen] = useState(false);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [customCompareSnapA, setCustomCompareSnapA] = useState<FinancialSnapshot | null>(null);
   const [customCompareSnapB, setCustomCompareSnapB] = useState<FinancialSnapshot | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = (msg: string) => {
+  useEffect(() => {
+    saveIntelligencePrefs({ periodPreset, reportingScope, customStart, customEnd });
+  }, [periodPreset, reportingScope, customStart, customEnd]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3200);
+  }, []);
 
-  // Get active period comparison
-  const activeComparison = useMemo(() => {
-    return getComparisonForPeriod(selectedPeriod);
-  }, [getComparisonForPeriod, selectedPeriod]);
+  const periodRange = useMemo(
+    () =>
+      resolveReportingPeriodRange({
+        preset: periodPreset,
+        anchorDateKey,
+        customStart,
+        customEnd,
+        todayKey,
+      }),
+    [periodPreset, anchorDateKey, customStart, customEnd, todayKey]
+  );
 
-  const baselineDateString = activeComparison.baselineSnapshot
-    ? activeComparison.baselineSnapshot.dateString || activeComparison.baselineSnapshot.date || null
-    : null;
+  const intelligence = useMemo(
+    () =>
+      computeComprehensiveFinancialIntelligence({
+        bankAccounts,
+        fixedDeposits,
+        cashHoldings,
+        wallets,
+        investments,
+        ipoApplications,
+        creditCards,
+        creditLimitGroups,
+        creditCardPayments,
+        khatabookEntries,
+        sips,
+        transfers,
+        snapshots,
+        walletTransactions,
+        cashflowTransactions,
+        recurringCommitments,
+        financialGoals,
+        period: periodRange,
+        reportingScope,
+        todayKey,
+      }),
+    [
+      bankAccounts,
+      fixedDeposits,
+      cashHoldings,
+      wallets,
+      investments,
+      ipoApplications,
+      creditCards,
+      creditLimitGroups,
+      creditCardPayments,
+      khatabookEntries,
+      sips,
+      transfers,
+      snapshots,
+      walletTransactions,
+      cashflowTransactions,
+      recurringCommitments,
+      financialGoals,
+      periodRange,
+      reportingScope,
+      todayKey,
+    ]
+  );
 
-  const handleSaveSnapshot = async (options: {
-    label: SnapshotLabel;
-    note?: string;
-    snapshotType: SnapshotType;
-  }) => {
-    try {
-      const snap = await createSnapshot({
-        label: options.label,
-        note: options.note,
-        snapshotType: options.snapshotType,
-      });
-      showToast(`✓ Valuation Snapshot Recorded (${snap.dateString || snap.date})`);
-    } catch (err) {
-      showToast('Failed to record snapshot');
-    }
-  };
+  const toggleSection = useCallback((id: IntelligenceSectionId) => {
+    setExpandedSections((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
-  const handleOpenManualComparison = (snapA: FinancialSnapshot, snapB: FinancialSnapshot) => {
+  const jumpToSection = useCallback((id: IntelligenceSectionId) => {
+    setExpandedSections((prev) => ({ ...prev, [id]: true }));
+    window.setTimeout(() => {
+      const el = document.getElementById(`intel-section-${id}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  }, []);
+
+  const handleExpandAll = useCallback(() => {
+    const next: Record<IntelligenceSectionId, boolean> = {
+      overview: true,
+      net_worth: true,
+      income: true,
+      spending: true,
+      cashflow: true,
+      wealth: true,
+      investments: true,
+      credit: true,
+      relationships: true,
+      smart_split: true,
+      adjustments: true,
+      timeline: true,
+    };
+    setExpandedSections(next);
+  }, []);
+
+  const handleCollapseAll = useCallback(() => {
+    setExpandedSections({
+      overview: true,
+      net_worth: false,
+      income: false,
+      spending: false,
+      cashflow: false,
+      wealth: false,
+      investments: false,
+      credit: false,
+      relationships: false,
+      smart_split: false,
+      adjustments: false,
+      timeline: false,
+    });
+  }, []);
+
+  const handleStepPeriod = useCallback(
+    (dir: -1 | 1) => {
+      setAnchorDateKey((cur) => stepReportingAnchor(periodPreset, cur, dir));
+    },
+    [periodPreset]
+  );
+
+  const handleSaveSnapshot = useCallback(
+    async (options: { label: SnapshotLabel; note?: string; snapshotType: SnapshotType }) => {
+      try {
+        const snap = await createSnapshot({
+          label: options.label,
+          note: options.note,
+          snapshotType: options.snapshotType,
+        });
+        showToast(`Valuation snapshot recorded (${snap.dateString || snap.date})`);
+      } catch {
+        showToast('Failed to record snapshot');
+      }
+    },
+    [createSnapshot, showToast]
+  );
+
+  const handleOpenManualComparison = useCallback((snapA: FinancialSnapshot, snapB: FinancialSnapshot) => {
     setCustomCompareSnapA(snapA);
     setCustomCompareSnapB(snapB);
     setIsCompareModalOpen(true);
+  }, []);
+
+  const handleExportCsv = useCallback(() => {
+    const csv = exportIntelligenceSummaryCsv(intelligence, { respectPrivacyMode: true });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `afinity-intelligence-${todayKey}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Financial intelligence CSV exported');
+  }, [intelligence, todayKey, showToast]);
+
+  const handleViewTransactions = useCallback(
+    (categoryName: string, subcategoryName?: string) => {
+      const q = subcategoryName || categoryName;
+      navigate(`/cashflow?search=${encodeURIComponent(q)}`);
+    },
+    [navigate]
+  );
+
+  const renderSectionBody = (id: IntelligenceSectionId) => {
+    switch (id) {
+      case 'overview':
+        return <IntelligenceOverviewPanel data={intelligence} onJumpToSection={jumpToSection} />;
+      case 'net_worth':
+        return (
+          <IntelligenceNetWorthPanel
+            data={intelligence}
+            snapshots={snapshots}
+            onTakeSnapshot={() => setIsTakeSnapshotOpen(true)}
+            onCompareSnapshots={handleOpenManualComparison}
+            onDeleteSnapshot={deleteSnapshot}
+          />
+        );
+      case 'income':
+        return <IntelligenceIncomePanel data={intelligence} />;
+      case 'spending':
+        return (
+          <IntelligenceSpendingPanel
+            data={intelligence}
+            onViewTransactions={handleViewTransactions}
+          />
+        );
+      case 'cashflow':
+        return <IntelligenceCashflowPanel data={intelligence} />;
+      case 'wealth':
+        return <IntelligenceWealthPanel data={intelligence} />;
+      case 'investments':
+        return <IntelligenceInvestmentPanel data={intelligence} />;
+      case 'credit':
+        return <IntelligenceCreditPanel data={intelligence} />;
+      case 'relationships':
+        return <IntelligenceRelationshipsPanel data={intelligence} />;
+      case 'smart_split':
+        return <IntelligenceSmartSplitPanel data={intelligence} />;
+      case 'adjustments':
+        return <IntelligenceAdjustmentsPanel data={intelligence} />;
+      case 'timeline':
+        return <IntelligenceTimelinePanel data={intelligence} />;
+      default:
+        return null;
+    }
   };
 
-  const handleGeneralCompareOpen = () => {
-    setCustomCompareSnapA(null);
-    setCustomCompareSnapB(null);
-    setIsCompareModalOpen(true);
-  };
+  const allExpanded = INTELLIGENCE_SECTION_ORDER.every((s) => expandedSections[s.id]);
 
   return (
-    <div id="afinity-analysis-page" className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
-      {/* 1. Hero Summary & Actions */}
-      <AnalysisHero
-        currentNetWorth={netWorth}
-        totalAssets={totalAssets}
-        totalLiabilities={totalLiabilities}
-        comparison={activeComparison}
+    <div id="afinity-analysis-page" data-ui-v2="true" className="space-y-4 sm:space-y-5 min-w-0">
+      {/* Flagship Financial Intelligence Hero + Global Period + Scope + Insights */}
+      <IntelligenceHero
+        data={intelligence}
+        customStart={customStart}
+        customEnd={customEnd}
+        onPeriodPresetChange={(preset) => {
+          setPeriodPreset(preset);
+          if (preset !== 'custom') setAnchorDateKey(todayKey);
+        }}
+        onStepPeriod={handleStepPeriod}
+        onJumpCurrent={() => setAnchorDateKey(todayKey)}
+        onCustomStartChange={setCustomStart}
+        onCustomEndChange={setCustomEnd}
+        onScopeChange={setReportingScope}
         onTakeSnapshot={() => setIsTakeSnapshotOpen(true)}
-        onOpenCompareModal={handleGeneralCompareOpen}
-        onOpenPdfExport={() => {
+        onCompareSnapshots={() => {
+          setCustomCompareSnapA(null);
+          setCustomCompareSnapB(null);
+          setIsCompareModalOpen(true);
+        }}
+        onExportCsv={handleExportCsv}
+        onExportPdf={() => {
           window.dispatchEvent(new CustomEvent('afinity-open-pdf-export', { detail: { category: 'all' } }));
         }}
+        onJumpToSection={jumpToSection}
       />
 
-      {/* 2. Standardized Comparison Timeframe Selector */}
-      <PeriodSelector
-        selectedPeriod={selectedPeriod}
-        onSelectPeriod={setSelectedPeriod}
-        baselineDateString={baselineDateString}
-      />
+      {/* Compact Section Jump Strip */}
+      <nav
+        aria-label="Financial Intelligence sections"
+        className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 min-w-0"
+      >
+        <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] max-w-full min-w-0 flex-1">
+          {INTELLIGENCE_SECTION_ORDER.map((sec) => {
+            const open = expandedSections[sec.id];
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                id={`intel-nav-${sec.id}`}
+                onClick={() => jumpToSection(sec.id)}
+                className={cn(
+                  'min-h-[30px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1',
+                  open
+                    ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)]'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
+                )}
+              >
+                <span className="opacity-75">{sec.code}</span>
+                <span>{sec.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
 
-      {/* 3. Comprehensive Financial Breakdown, Allocation Donut & Liquidity Ratios */}
-      <FinancialPositionBreakdown
-        netWorth={netWorth}
-        totalAssets={totalAssets}
-        totalLiabilities={totalLiabilities}
-        cashHoldings={cashHoldings}
-        bankAccounts={bankAccounts}
-        fixedDeposits={fixedDeposits}
-        wallets={wallets}
-        investments={investments}
-        creditCards={creditCards}
-        khatabookEntries={khatabookEntries}
-      />
+        <button
+          type="button"
+          id="intel-toggle-all-sections"
+          onClick={allExpanded ? handleCollapseAll : handleExpandAll}
+          className="af-btn-secondary min-h-[36px] px-3 rounded-xl text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer self-end sm:self-auto"
+        >
+          {allExpanded ? 'Collapse' : 'Expand All'}
+        </button>
+      </nav>
 
-      {/* 4. Valuation Trajectory & Historical Net-Worth Trend Chart */}
-      <ErrorBoundary compact fallbackTitle="Net worth comparison chart unavailable">
-        <NetWorthComparisonChart
-          snapshots={snapshots}
-          currentNetWorth={netWorth}
-          currentAssets={totalAssets}
-          currentLiabilities={totalLiabilities}
-          selectedPeriod={selectedPeriod}
-          onSelectPeriod={setSelectedPeriod}
-        />
-      </ErrorBoundary>
+      {/* 12 Progressive / Lazily Mounted Intelligence Sections */}
+      <div className="space-y-3.5 min-w-0">
+        {INTELLIGENCE_SECTION_ORDER.map((sec) => {
+          const isOpen = expandedSections[sec.id];
+          return (
+            <section
+              key={sec.id}
+              id={`intel-section-${sec.id}`}
+              aria-labelledby={`intel-heading-${sec.id}`}
+              className="af-card rounded-2xl overflow-hidden scroll-mt-20 min-w-0"
+            >
+              <button
+                type="button"
+                id={`intel-trigger-${sec.id}`}
+                aria-expanded={isOpen}
+                aria-controls={`intel-content-${sec.id}`}
+                onClick={() => toggleSection(sec.id)}
+                className="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--color-bg-hover)] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="font-heading text-xs font-semibold text-[var(--color-text-muted)] af-tabular-num shrink-0">
+                    {sec.code}
+                  </span>
+                  <h2
+                    id={`intel-heading-${sec.id}`}
+                    className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate"
+                  >
+                    {sec.label}
+                  </h2>
+                </div>
+                {isOpen ? (
+                  <ChevronDown className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" aria-hidden="true" />
+                )}
+              </button>
 
-      {/* 4. Why Did Net Worth Change? Granular Contribution Breakdown */}
-      <ChangeBreakdownCard comparison={activeComparison} />
+              {isOpen && (
+                <div
+                  id={`intel-content-${sec.id}`}
+                  className="px-4 sm:px-5 pb-5 pt-2 border-t border-[var(--color-divider)] min-w-0"
+                >
+                  <ErrorBoundary compact fallbackTitle={`${sec.label} unavailable`}>
+                    {sec.id === 'overview' ? (
+                      renderSectionBody(sec.id)
+                    ) : (
+                      <Suspense fallback={<SectionLoadingFallback />}>
+                        {renderSectionBody(sec.id)}
+                      </Suspense>
+                    )}
+                  </ErrorBoundary>
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
 
-      {/* 5. Asset & Liability Category Side-by-Side Comparison */}
-      <CategoryComparisonTable comparison={activeComparison} />
+      {/* Conditionally Lazy-Mounted Modals */}
+      <Suspense fallback={null}>
+        {isTakeSnapshotOpen && (
+          <TakeSnapshotModal
+            isOpen={true}
+            onClose={() => setIsTakeSnapshotOpen(false)}
+            onConfirm={handleSaveSnapshot}
+            currentNetWorth={netWorth}
+            totalAssets={totalAssets}
+            totalLiabilities={totalLiabilities}
+          />
+        )}
+        {isCompareModalOpen && (
+          <CompareSnapshotsModal
+            isOpen={true}
+            onClose={() => setIsCompareModalOpen(false)}
+            snapshots={snapshots}
+            initialSnapA={customCompareSnapA}
+            initialSnapB={customCompareSnapB}
+          />
+        )}
+      </Suspense>
 
-      {/* 6. Total Asset Expansion vs Total Debt Movement & Top Factors */}
-      <AssetLiabilityComparisonCards comparison={activeComparison} />
-
-      {/* 7. Compact Month-over-Month Review */}
-      <MonthlyReviewCard mom={monthOverMonthComparison} />
-
-      {/* 8. Historical Extremes (Highs/Lows) & Multi-Timeframe Velocity */}
-      <HistoricalMilestonesCard
-        snapshots={snapshots}
-        currentNetWorth={netWorth}
-      />
-
-      {/* 9. Domain-Specific Portfolio Contributions & Financial Health Ratios */}
-      <CompositionAndHealthSection
-        netWorth={netWorth}
-        totalAssets={totalAssets}
-        totalLiabilities={totalLiabilities}
-        cashHoldings={cashHoldings}
-        bankAccounts={bankAccounts}
-        fixedDeposits={fixedDeposits}
-        wallets={wallets}
-        investments={investments}
-        creditCards={creditCards}
-        khatabookEntries={khatabookEntries}
-      />
-
-      {/* 10. Valuation Snapshots History Log & 2-Snapshot Selector */}
-      <SnapshotBrowser
-        snapshots={snapshots}
-        onTakeSnapshot={() => setIsTakeSnapshotOpen(true)}
-        onCompareTwoSnapshots={handleOpenManualComparison}
-        onDeleteSnapshot={deleteSnapshot}
-      />
-
-      {/* Take Snapshot Modal */}
-      <TakeSnapshotModal
-        isOpen={isTakeSnapshotOpen}
-        onClose={() => setIsTakeSnapshotOpen(false)}
-        onConfirm={handleSaveSnapshot}
-        currentNetWorth={netWorth}
-        totalAssets={totalAssets}
-        totalLiabilities={totalLiabilities}
-      />
-
-      {/* Compare Any Two Snapshots Modal */}
-      <CompareSnapshotsModal
-        isOpen={isCompareModalOpen}
-        onClose={() => setIsCompareModalOpen(false)}
-        snapshots={snapshots}
-        initialSnapA={customCompareSnapA}
-        initialSnapB={customCompareSnapB}
-      />
-
-      {/* Floating Notification Toast */}
+      {/* Theme-Aware Floating Notification Toast */}
       {toastMessage && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#0f1d35] border border-cyan-500/50 shadow-2xl text-xs font-bold text-white flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-cyan-400" />
-          <span>{toastMessage}</span>
+        <div
+          role="status"
+          aria-live="polite"
+          className="af-glass-strong fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl border border-[var(--color-border-highlight)] shadow-[var(--card-shadow-elevated)] text-xs font-semibold text-[var(--color-text-primary)] flex items-center gap-2 max-w-[92vw]"
+        >
+          <Sparkles className="w-3.5 h-3.5 text-[var(--color-info)] shrink-0" aria-hidden="true" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
     </div>

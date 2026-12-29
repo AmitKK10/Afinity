@@ -36,7 +36,7 @@ export const ActionRequiredAlerts: React.FC<ActionRequiredAlertsProps> = ({ clas
 
   const actionItems = useMemo<ActionItem[]>(() => {
     const items: ActionItem[] = [];
-    const activeBanks = (bankAccounts || []).filter((b) => b.status === 'active');
+    const activeBanks = (bankAccounts || []).filter((b) => !b.status || b.status.toLowerCase() === 'active');
     const activeCards = (creditCards || []).filter(
       (c) => c.status !== 'archived' && c.status !== 'closed'
     );

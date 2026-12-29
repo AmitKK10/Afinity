@@ -11,7 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { NetWorthComparisonResult } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -69,7 +69,7 @@ export const AssetLiabilityComparisonCards: React.FC<AssetLiabilityComparisonCar
               </p>
             </div>
             <Badge variant={isAssetsPositive ? 'emerald' : 'rose'} size="sm">
-              {isAssetsPositive ? '+' : ''}{formatPercentage(assetsChangePercentage, true)}
+              {formatSignedPercentage(assetsChangePercentage)}
             </Badge>
           </div>
 
@@ -88,7 +88,7 @@ export const AssetLiabilityComparisonCards: React.FC<AssetLiabilityComparisonCar
           <div className="flex items-center justify-between text-xs pt-1">
             <span className="text-slate-400">Total Asset Delta:</span>
             <span className={cn('font-mono font-bold', isAssetsPositive ? 'text-emerald-400' : 'text-rose-400')}>
-              {isAssetsPositive ? '+' : ''}{formatRupee(assetsChangeAmount)}
+              {formatSignedRupee(assetsChangeAmount)}
             </span>
           </div>
         </FinancialCard>
@@ -126,7 +126,7 @@ export const AssetLiabilityComparisonCards: React.FC<AssetLiabilityComparisonCar
               {isLiabilitiesReduced ? 'Debt Repaid (Positive):' : 'Debt Added (Drag):'}
             </span>
             <span className={cn('font-mono font-bold', isLiabilitiesReduced ? 'text-emerald-400' : 'text-rose-400')}>
-              {liabilitiesChangeAmount > 0 ? `+${formatRupee(liabilitiesChangeAmount)}` : formatRupee(liabilitiesChangeAmount)}
+              {formatSignedRupee(liabilitiesChangeAmount)}
             </span>
           </div>
         </FinancialCard>
@@ -157,7 +157,7 @@ export const AssetLiabilityComparisonCards: React.FC<AssetLiabilityComparisonCar
                     <span className="font-medium text-slate-200">{item.categoryLabel}</span>
                   </div>
                   <span className="font-bold font-mono text-emerald-400">
-                    +{formatRupee(item.impactOnNetWorth)}
+                    {formatSignedRupee(item.impactOnNetWorth)}
                   </span>
                 </div>
               ))}
@@ -188,7 +188,7 @@ export const AssetLiabilityComparisonCards: React.FC<AssetLiabilityComparisonCar
                     <span className="font-medium text-slate-200">{item.categoryLabel}</span>
                   </div>
                   <span className="font-bold font-mono text-rose-400">
-                    -{formatRupee(Math.abs(item.impactOnNetWorth))}
+                    {formatSignedRupee(item.impactOnNetWorth)}
                   </span>
                 </div>
               ))}

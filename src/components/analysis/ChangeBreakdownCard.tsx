@@ -17,7 +17,7 @@ import {
   PiggyBank,
 } from 'lucide-react';
 import { NetWorthComparisonResult, CategoryContribution } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -83,7 +83,7 @@ export const ChangeBreakdownCard: React.FC<ChangeBreakdownCardProps> = ({
               Why Did My Net Worth Change?
             </h3>
             <Badge variant={isPositive ? 'emerald' : 'rose'} size="sm">
-              {isPositive ? '+' : ''}{formatRupee(netWorthChangeAmount)}
+              {formatSignedRupee(netWorthChangeAmount)}
             </Badge>
           </div>
           <p className="text-xs text-slate-400 mt-0.5">
@@ -152,7 +152,7 @@ export const ChangeBreakdownCard: React.FC<ChangeBreakdownCardProps> = ({
                     </span>
                     <span className="text-[11px] text-slate-400 block font-mono">
                       {item.isLiability ? 'Liability: ' : 'Asset: '}
-                      {item.changeAmount > 0 ? '+' : ''}{formatRupee(item.changeAmount)}
+                      {formatSignedRupee(item.changeAmount)}
                     </span>
                   </div>
                 </div>
@@ -170,7 +170,7 @@ export const ChangeBreakdownCard: React.FC<ChangeBreakdownCardProps> = ({
                         : 'text-rose-400'
                     )}
                   >
-                    {isImpactZero ? '₹0' : isImpactPositive ? `+${formatRupee(item.impactOnNetWorth)}` : `-${formatRupee(Math.abs(item.impactOnNetWorth))}`}
+                    {formatSignedRupee(item.impactOnNetWorth)}
                   </span>
                 </div>
               </div>
@@ -190,7 +190,7 @@ export const ChangeBreakdownCard: React.FC<ChangeBreakdownCardProps> = ({
             isPositive ? 'text-emerald-400' : 'text-rose-400'
           )}
         >
-          {isPositive ? '+' : ''}{formatRupee(netWorthChangeAmount)} ({formatPercentage(netWorthChangePercentage, true)})
+          {formatSignedRupee(netWorthChangeAmount)} ({formatSignedPercentage(netWorthChangePercentage)})
         </span>
       </div>
     </FinancialCard>

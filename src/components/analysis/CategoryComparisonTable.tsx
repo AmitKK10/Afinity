@@ -15,7 +15,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { NetWorthComparisonResult, CategoryContribution } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -182,7 +182,7 @@ export const CategoryComparisonTable: React.FC<CategoryComparisonTableProps> = (
                           : 'text-slate-500'
                       )}
                     >
-                      {item.changeAmount > 0 ? '+' : ''}{formatRupee(item.changeAmount)}
+                      {formatSignedRupee(item.changeAmount)}
                     </span>
                   </td>
 
@@ -197,7 +197,7 @@ export const CategoryComparisonTable: React.FC<CategoryComparisonTableProps> = (
                           : 'text-rose-300 bg-rose-950/60 border border-rose-800/40'
                       )}
                     >
-                      {isImpactZero ? '₹0' : isImpactPositive ? `+${formatRupee(item.impactOnNetWorth)}` : `-${formatRupee(Math.abs(item.impactOnNetWorth))}`}
+                      {formatSignedRupee(item.impactOnNetWorth)}
                     </span>
                   </td>
                 </tr>
@@ -238,7 +238,7 @@ export const CategoryComparisonTable: React.FC<CategoryComparisonTableProps> = (
                   variant={isImpactZero ? 'default' : isImpactPositive ? 'emerald' : 'rose'}
                   size="sm"
                 >
-                  {isImpactZero ? '₹0 Impact' : isImpactPositive ? `+${formatRupee(item.impactOnNetWorth)}` : `-${formatRupee(Math.abs(item.impactOnNetWorth))}`}
+                  {isImpactZero ? '₹0 Impact' : formatSignedRupee(item.impactOnNetWorth)}
                 </Badge>
               </div>
 

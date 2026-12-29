@@ -108,7 +108,6 @@ export function generateScheduledOccurrences(params: {
   } = params;
 
   const occurrences: ScheduledEventOccurrence[] = [];
-  const refTime = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate()).getTime();
 
   // Create bank lookup
   const bankMap = new Map<string, BankAccount>();
@@ -209,86 +208,187 @@ export function generateScheduledOccurrences(params: {
     return undefined;
   };
 
-  // 1. Process standard recurring commitments across each month in the range
+  const parseLocalDateKey = (dateStr: string): Date | null => {
+    if (!dateStr || typeof dateStr !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+    if (!match) {
+      const parsed = new Date(dateStr);
+      return Number.isNaN(parsed.getTime())
+        ? null
+        : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    }
+    const y = Number(match[1]);
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    if (!y || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return new Date(y, m - 1, d);
+  };
+
+  const toLocalDateKey = (date: Date): string => {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const refUtcMidnight = Date.UTC(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  const diffDaysFromRef = (dateObj: Date): number => {
+    const occUtcMidnight = Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    return Math.round((occUtcMidnight - refUtcMidnight) / (1000 * 60 * 60 * 24));
+  };
+
+  const formatRelativeLabel = (diffDays: number, isOverdueFlag?: boolean): string => {
+    if (isOverdueFlag && diffDays < 0) return `${Math.abs(diffDays)}d overdue`;
+    if (diffDays === 0) return 'Due Today';
+    if (diffDays === 1) return 'Tomorrow';
+    if (diffDays < 0) return `${Math.abs(diffDays)}d overdue`;
+    return `In ${diffDays} days`;
+  };
+
+  const pushCommitmentOccurrence = (
+    c: RecurringCommitment,
+    occDateObj: Date,
+    dateStr: string
+  ) => {
+    if (dateStr < startDate || dateStr > endDate) return;
+    if (c.startDate && dateStr < c.startDate.slice(0, 10)) return;
+    if (c.endDate && dateStr > c.endDate.slice(0, 10)) return;
+
+    const diffDays = diffDaysFromRef(occDateObj);
+    const occurrenceId = `${c.id}_${dateStr}`;
+
+    const linkedTx = findLinkedCashflowTx(c.id, occurrenceId, dateStr, c.type);
+    const isSkipped = Boolean(skippedOccurrences[occurrenceId]);
+
+    let status: ScheduledEventOccurrence['status'] = 'UPCOMING';
+    if (linkedTx) {
+      status = 'RECORDED';
+    } else if (isSkipped) {
+      status = 'SKIPPED';
+    } else if (diffDays <= 0) {
+      status = 'DUE';
+    } else {
+      status = 'UPCOMING';
+    }
+
+    occurrences.push({
+      id: occurrenceId,
+      commitmentId: c.id,
+      name: c.name,
+      type: c.type,
+      amount: c.amount,
+      date: dateStr,
+      relativeLabel: formatRelativeLabel(diffDays),
+      daysRemaining: diffDays,
+      isDue: diffDays <= 0,
+      isOverdue: diffDays < 0 && status !== 'RECORDED' && status !== 'SKIPPED',
+      status,
+      frequency: c.frequency || 'MONTHLY',
+      categoryId: c.categoryId,
+      categoryName: c.categoryName,
+      subcategoryId: c.subcategoryId,
+      subcategoryName: c.subcategoryName,
+      sourceType: c.sourceType,
+      sourceId: c.sourceId,
+      sourceName: c.sourceName,
+      destinationType: c.destinationType,
+      destinationId: c.destinationId,
+      destinationName: c.destinationName,
+      linkedCardId: c.linkedCardId,
+      linkedSipId: c.linkedSipId,
+      linkedTransactionId: linkedTx?.id,
+      notes: c.notes,
+    });
+  };
+
+  const windowStartDate = parseLocalDateKey(startDate) || new Date(startYear, startMonth - 1, 1);
+  const windowEndDate = parseLocalDateKey(endDate) || new Date(endYear, endMonth, 0);
+
+  // 1. Process standard recurring commitments across the window (all supported frequencies)
   for (const c of commitments) {
     if (c.status !== 'ACTIVE') continue;
+    const freq = c.frequency || 'MONTHLY';
+    const anchorFromStart = c.startDate ? parseLocalDateKey(c.startDate) : null;
+    const anchorFromCreated = !anchorFromStart && c.createdAt ? parseLocalDateKey(c.createdAt) : null;
+    const baseAnchor = anchorFromStart || anchorFromCreated;
 
-    // Monthly frequency
-    if (c.frequency === 'MONTHLY' || !c.frequency) {
+    if (freq === 'MONTHLY' || freq === 'QUARTERLY' || freq === 'YEARLY') {
+      const targetDay = c.dayOfMonth || baseAnchor?.getDate() || 1;
+      const anchorMonthIdx = baseAnchor ? baseAnchor.getMonth() : startMonth - 1;
+      const anchorYear = baseAnchor ? baseAnchor.getFullYear() : startYear;
+      const anchorAbsMonth = anchorYear * 12 + anchorMonthIdx;
+      const stepMonths = freq === 'YEARLY' ? 12 : freq === 'QUARTERLY' ? 3 : 1;
+
       let curY = startYear;
       let curM = startMonth - 1; // 0-indexed
 
       while (curY < endYear || (curY === endYear && curM <= endMonth - 1)) {
-        const safeDay = getSafeDayForMonth(curY, curM, c.dayOfMonth || 1);
-        const mmStr = String(curM + 1).padStart(2, '0');
-        const ddStr = String(safeDay).padStart(2, '0');
-        const dateStr = `${curY}-${mmStr}-${ddStr}`;
+        const curAbsMonth = curY * 12 + curM;
+        const matchesCadence =
+          freq === 'MONTHLY' ||
+          ((curAbsMonth - anchorAbsMonth) % stepMonths + stepMonths) % stepMonths === 0;
 
-        if (dateStr >= startDate && dateStr <= endDate) {
-          const occDateObj = new Date(curY, curM, safeDay);
-          const diffDays = Math.ceil((occDateObj.getTime() - refTime) / (1000 * 60 * 60 * 24));
-          const occurrenceId = `${c.id}_${dateStr}`;
-
-          // Check if recorded
-          const linkedTx = findLinkedCashflowTx(c.id, occurrenceId, dateStr, c.type);
-          const isSkipped = Boolean(skippedOccurrences[occurrenceId]);
-
-          let status: ScheduledEventOccurrence['status'] = 'UPCOMING';
-          if (linkedTx) {
-            status = 'RECORDED';
-          } else if (isSkipped) {
-            status = 'SKIPPED';
-          } else if (diffDays <= 0) {
-            status = 'DUE';
-          } else {
-            status = 'UPCOMING';
-          }
-
-          let relativeLabel = `In ${diffDays} days`;
-          if (diffDays === 0) relativeLabel = 'Due Today';
-          else if (diffDays === 1) relativeLabel = 'Tomorrow';
-          else if (diffDays < 0) relativeLabel = `${Math.abs(diffDays)}d overdue`;
-
-          occurrences.push({
-            id: occurrenceId,
-            commitmentId: c.id,
-            name: c.name,
-            type: c.type,
-            amount: c.amount,
-            date: dateStr,
-            relativeLabel,
-            daysRemaining: diffDays,
-            isDue: diffDays <= 0,
-            isOverdue: diffDays < 0 && status !== 'RECORDED' && status !== 'SKIPPED',
-            status,
-            frequency: c.frequency || 'MONTHLY',
-            categoryId: c.categoryId,
-            categoryName: c.categoryName,
-            subcategoryId: c.subcategoryId,
-            subcategoryName: c.subcategoryName,
-            sourceType: c.sourceType,
-            sourceId: c.sourceId,
-            sourceName: c.sourceName,
-            destinationType: c.destinationType,
-            destinationId: c.destinationId,
-            destinationName: c.destinationName,
-            linkedTransactionId: linkedTx?.id,
-            notes: c.notes,
-          });
+        if (matchesCadence) {
+          const safeDay = getSafeDayForMonth(curY, curM, targetDay);
+          const mmStr = String(curM + 1).padStart(2, '0');
+          const ddStr = String(safeDay).padStart(2, '0');
+          const dateStr = `${curY}-${mmStr}-${ddStr}`;
+          pushCommitmentOccurrence(c, new Date(curY, curM, safeDay), dateStr);
         }
 
-        // Advance to next month
         curM += 1;
         if (curM > 11) {
           curM = 0;
           curY += 1;
         }
       }
+    } else if (freq === 'DAILY' || freq === 'WEEKLY' || freq === 'BIWEEKLY') {
+      const stepDays = freq === 'BIWEEKLY' ? 14 : freq === 'WEEKLY' ? 7 : 1;
+      // Anchor deterministically: startDate -> createdAt -> window start with dayOfMonth hint
+      const fallbackDay = getSafeDayForMonth(
+        refDate.getFullYear(),
+        refDate.getMonth(),
+        c.dayOfMonth || refDate.getDate()
+      );
+      const anchorDate =
+        baseAnchor ||
+        (freq === 'DAILY'
+          ? new Date(windowStartDate.getFullYear(), windowStartDate.getMonth(), windowStartDate.getDate())
+          : new Date(refDate.getFullYear(), refDate.getMonth(), fallbackDay));
+
+      const anchorUtc = Date.UTC(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
+      const startUtc = Date.UTC(
+        windowStartDate.getFullYear(),
+        windowStartDate.getMonth(),
+        windowStartDate.getDate()
+      );
+      const dayMs = 1000 * 60 * 60 * 24;
+      const diffFromAnchor = Math.round((startUtc - anchorUtc) / dayMs);
+      const stepsToFirst =
+        diffFromAnchor <= 0 ? 0 : Math.ceil(diffFromAnchor / stepDays);
+
+      // Guard against unbounded iteration on very wide custom ranges
+      const maxOccurrencesPerRule = 400;
+      let count = 0;
+      let cursor = new Date(
+        anchorDate.getFullYear(),
+        anchorDate.getMonth(),
+        anchorDate.getDate() + stepsToFirst * stepDays
+      );
+
+      while (cursor.getTime() <= windowEndDate.getTime() && count < maxOccurrencesPerRule) {
+        const dateStr = toLocalDateKey(cursor);
+        pushCommitmentOccurrence(c, cursor, dateStr);
+        count += 1;
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + stepDays);
+      }
     }
   }
 
   // 2. Process Active SIP Mandates (Existing Financial Calendar Integration)
-  const activeSips = sips.filter((s) => s.status === 'active' || s.sipStatus === 'active');
+  const activeSips = sips.filter(
+    (s) => (s.status === 'active' || s.sipStatus === 'active') && s.status !== 'archived' && s.sipStatus !== 'stopped'
+  );
   for (const sip of activeSips) {
     const commitmentId = `rc_sip_${sip.id}`;
     let curY = startYear;
@@ -303,7 +403,7 @@ export function generateScheduledOccurrences(params: {
 
       if (dateStr >= startDate && dateStr <= endDate) {
         const occDateObj = new Date(curY, curM, safeDay);
-        const diffDays = Math.ceil((occDateObj.getTime() - refTime) / (1000 * 60 * 60 * 24));
+        const diffDays = diffDaysFromRef(occDateObj);
         const occurrenceId = `${commitmentId}_${dateStr}`;
 
         const linkedTx = findLinkedCashflowTx(commitmentId, occurrenceId, dateStr, 'SIP');
@@ -320,11 +420,6 @@ export function generateScheduledOccurrences(params: {
           status = 'UPCOMING';
         }
 
-        let relativeLabel = `In ${diffDays} days`;
-        if (diffDays === 0) relativeLabel = 'Due Today';
-        else if (diffDays === 1) relativeLabel = 'Tomorrow';
-        else if (diffDays < 0) relativeLabel = `${Math.abs(diffDays)}d overdue`;
-
         const linkedBank = sip.bankAccountId ? bankMap.get(sip.bankAccountId) : undefined;
 
         occurrences.push({
@@ -334,12 +429,12 @@ export function generateScheduledOccurrences(params: {
           type: 'SIP',
           amount: Number(sip.amount || 0),
           date: dateStr,
-          relativeLabel,
+          relativeLabel: formatRelativeLabel(diffDays),
           daysRemaining: diffDays,
           isDue: diffDays <= 0,
           isOverdue: diffDays < 0 && status !== 'RECORDED' && status !== 'SKIPPED',
           status,
-          frequency: (sip.frequency as any) || 'MONTHLY',
+          frequency: (sip.frequency as any)?.toUpperCase?.() || 'MONTHLY',
           categoryId: 'cat_exp_invest',
           categoryName: 'Investments & Savings',
           subcategoryId: 'sub_exp_inv_mf',
@@ -368,15 +463,16 @@ export function generateScheduledOccurrences(params: {
     if (outstanding <= 0) continue;
 
     const billing = calculateCardBillingCycle(card, refDate);
-    const dueDateStr = billing.currentDueDate || card.dueDate;
+    const dueDateStr = (billing.currentDueDate || card.dueDate || '').slice(0, 10);
     if (!dueDateStr) continue;
 
     // Check if within date range
     if (dueDateStr >= startDate && dueDateStr <= endDate) {
       const commitmentId = `rc_card_${card.id}`;
       const occurrenceId = `${commitmentId}_${dueDateStr}`;
-      const dueDateObj = new Date(dueDateStr);
-      const diffDays = Math.ceil((dueDateObj.getTime() - refTime) / (1000 * 60 * 60 * 24));
+      const dueDateObj = parseLocalDateKey(dueDateStr);
+      if (!dueDateObj) continue;
+      const diffDays = diffDaysFromRef(dueDateObj);
 
       const linkedTx = findLinkedCashflowTx(commitmentId, occurrenceId, dueDateStr, 'CARD_PAYMENT', card.id);
       const isSkipped = Boolean(skippedOccurrences[occurrenceId]);
@@ -392,11 +488,6 @@ export function generateScheduledOccurrences(params: {
         status = 'UPCOMING';
       }
 
-      let relativeLabel = `In ${diffDays} days`;
-      if (billing.isOverdue || diffDays < 0) relativeLabel = 'Overdue';
-      else if (diffDays === 0) relativeLabel = 'Due Today';
-      else if (diffDays === 1) relativeLabel = 'Tomorrow';
-
       const linkedBank = card.paymentBankAccountId ? bankMap.get(card.paymentBankAccountId) : undefined;
 
       occurrences.push({
@@ -406,7 +497,7 @@ export function generateScheduledOccurrences(params: {
         type: 'CARD_PAYMENT',
         amount: outstanding,
         date: dueDateStr,
-        relativeLabel,
+        relativeLabel: formatRelativeLabel(diffDays, billing.isOverdue),
         daysRemaining: diffDays,
         isDue: diffDays <= 0,
         isOverdue: (billing.isOverdue || diffDays < 0) && status !== 'RECORDED' && status !== 'SKIPPED',

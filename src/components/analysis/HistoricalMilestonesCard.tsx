@@ -16,7 +16,7 @@ import {
   HistoricalExtremes,
   PeriodGrowthStat,
 } from '../../services/calculations';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -137,7 +137,7 @@ export const HistoricalMilestonesCard: React.FC<HistoricalMilestonesCardProps> =
                 <span className="font-bold text-slate-300 font-heading">{stat.label}</span>
                 {stat.hasData && (
                   <span className={cn('text-[10px] font-bold font-mono', stat.isPositive ? 'text-emerald-400' : 'text-rose-400')}>
-                    {stat.isPositive ? '+' : ''}{formatPercentage(stat.changePercentage, true)}
+                    {formatSignedPercentage(stat.changePercentage)}
                   </span>
                 )}
               </div>
@@ -145,7 +145,7 @@ export const HistoricalMilestonesCard: React.FC<HistoricalMilestonesCardProps> =
               {stat.hasData && stat.changeAmount !== null ? (
                 <>
                   <div className={cn('text-sm font-bold font-mono', stat.isPositive ? 'text-emerald-400' : 'text-rose-400')}>
-                    {stat.isPositive ? '+' : ''}{formatRupee(stat.changeAmount)}
+                    {formatSignedRupee(stat.changeAmount)}
                   </div>
                   <span className="text-[10px] text-slate-500 block truncate">
                     Base: {stat.baselineDate}

@@ -33,7 +33,7 @@ import {
   Grid,
 } from 'lucide-react';
 import { FinancialSnapshot, ComparisonPeriod } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage, calculateSafeGrowthPct } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -58,8 +58,8 @@ const renderComparisonCustomDot = (props: any) => {
   const { cx, cy, payload } = props;
   if (payload && payload.isPeak) {
     return (
-      <svg key={`peak-dot-${payload.id}`} x={cx - 7} y={cy - 7} width={14} height={14} viewBox="0 0 24 24" className="animate-pulse">
-        <circle cx="12" cy="12" r="10" fill="#f59e0b" stroke="#ffffff" strokeWidth="2" />
+      <svg key={`peak-dot-${payload.id}`} x={cx - 7} y={cy - 7} width={14} height={14} viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="var(--color-warning)" stroke="var(--color-bg-card)" strokeWidth="2" />
       </svg>
     );
   }
@@ -113,14 +113,14 @@ const ComparisonChartTooltip: React.FC<any> = ({ active, payload, activeTimefram
           <div className="flex items-center justify-between text-[11px] mt-1 pt-1 border-t border-cyan-900/30">
             <span className="text-slate-400">Growth from {activeTimeframe || 'Period'} Start:</span>
             <span className={cn('font-bold font-mono flex items-center', isPositiveGrowth ? 'text-emerald-400' : 'text-rose-400')}>
-              {isPositiveGrowth ? '+' : ''}{formatRupee(data.changeFromBase)} ({formatPercentage(data.changePctFromBase, true)})
+              {formatSignedRupee(data.changeFromBase)} ({formatSignedPercentage(data.changePctFromBase, { unavailableLabel: 'N/A' })})
             </span>
           </div>
           {data.momDelta !== 0 && (
             <div className="flex items-center justify-between text-[10px] mt-0.5">
               <span className="text-slate-400">Step Change:</span>
               <span className={cn('font-mono', isPositiveMoM ? 'text-emerald-400' : 'text-rose-400')}>
-                {isPositiveMoM ? '+' : ''}{formatRupee(data.momDelta)}
+                {formatSignedRupee(data.momDelta)}
               </span>
             </div>
           )}
@@ -349,14 +349,14 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
 
     // Assets & Liability growth
     const startAst = Number(startSnap.totalAssets || 0);
-    const endAst = currentAssets !== undefined && currentAssets > 0 ? currentAssets : Number(endSnap.totalAssets || 0);
+    const endAst = currentAssets !== undefined && Number.isFinite(currentAssets) ? currentAssets : Number(endSnap.totalAssets || 0);
     const astGrowth = endAst - startAst;
-    const astGrowthPct = startAst > 0 ? (astGrowth / startAst) * 100 : 0;
+    const astGrowthPct = calculateSafeGrowthPct(endAst, startAst) ?? 0;
 
     const startLiab = Number(startSnap.totalLiabilities || 0);
-    const endLiab = currentLiabilities !== undefined && currentLiabilities > 0 ? currentLiabilities : Number(endSnap.totalLiabilities || 0);
+    const endLiab = currentLiabilities !== undefined && Number.isFinite(currentLiabilities) ? currentLiabilities : Number(endSnap.totalLiabilities || 0);
     const liabGrowth = endLiab - startLiab;
-    const liabGrowthPct = startLiab > 0 ? (liabGrowth / startLiab) * 100 : 0;
+    const liabGrowthPct = calculateSafeGrowthPct(endLiab, startLiab) ?? 0;
 
     return {
       startSnapshot: startSnap,
@@ -399,15 +399,15 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
 
       // Delta from baseline
       const changeFromBase = nw - baselineNw;
-      const changePctFromBase = baselineNw > 0 ? (changeFromBase / baselineNw) * 100 : 0;
+      const changePctFromBase = calculateSafeGrowthPct(nw, baselineNw);
 
       // Delta from previous snapshot
       let momDelta = 0;
-      let momPct = 0;
+      let momPct: number | null = null;
       if (idx > 0) {
         const prevNw = arr[idx - 1].netWorth !== undefined ? arr[idx - 1].netWorth : Number(arr[idx - 1].totalNetWorth || 0);
         momDelta = nw - prevNw;
-        momPct = prevNw > 0 ? (momDelta / prevNw) * 100 : 0;
+        momPct = calculateSafeGrowthPct(nw, prevNw);
       }
 
       // Format short label for X-Axis
@@ -469,7 +469,7 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
               size="sm"
               className="font-mono text-xs font-bold"
             >
-              {analytics.isPositive ? '+' : ''}{formatPercentage(analytics.growthPercentage, true)} ({activeTimeframe})
+              {formatSignedPercentage(analytics.startNetWorth > 0 ? analytics.growthPercentage : null, { unavailableLabel: 'N/A' })} ({activeTimeframe})
             </Badge>
           </div>
           <p className="text-xs text-slate-400 mt-1">
@@ -536,10 +536,11 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
             Net Worth Growth ({activeTimeframe})
           </span>
           <p className={cn('text-sm sm:text-base font-bold font-mono flex items-center gap-1', analytics.isPositive ? 'text-emerald-400' : 'text-rose-400')}>
-            {analytics.isPositive ? '+' : ''}{formatRupee(analytics.growthAmount)}
+            {formatSignedRupee(analytics.growthAmount)}
           </p>
           <span className={cn('text-[10px] font-mono font-semibold', analytics.isPositive ? 'text-emerald-500' : 'text-rose-500')}>
-            {analytics.isPositive ? '▲' : '▼'} {formatPercentage(analytics.growthPercentage, true)}
+            {analytics.growthAmount > 0 ? '▲' : analytics.growthAmount < 0 ? '▼' : '—'}{' '}
+            {formatSignedPercentage(analytics.startNetWorth > 0 ? analytics.growthPercentage : null, { unavailableLabel: 'N/A' })}
           </span>
         </div>
 
@@ -550,7 +551,8 @@ export const NetWorthComparisonChart: React.FC<NetWorthComparisonChartProps> = (
             Annualized Rate (CAGR)
           </span>
           <p className="text-sm sm:text-base font-bold font-mono text-amber-300">
-            {analytics.cagr >= 0 ? '+' : ''}{formatPercentage(analytics.cagr, true)} <span className="text-xs font-normal text-amber-400/70">/ yr</span>
+            {formatSignedPercentage(analytics.startNetWorth > 0 ? analytics.cagr : null, { unavailableLabel: 'N/A' })}{' '}
+            {analytics.startNetWorth > 0 && <span className="text-xs font-normal text-amber-400/70">/ yr</span>}
           </p>
           <span className="text-[10px] text-slate-500">
             Peak: {formatRupee(analytics.peakSnapshot?.netWorth ?? 0, { compact: true })}

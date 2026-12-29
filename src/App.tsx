@@ -189,7 +189,7 @@ function LayoutWrapper() {
       <PasscodeLockScreen />
 
       {/* 1. Initial Branded Splash Screen */}
-      {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
+      {showSplash && <SplashScreen isReady={!isLoading || Boolean(loadError)} onFinish={handleSplashFinish} />}
 
       {/* Offline Banner */}
       {isOffline && (

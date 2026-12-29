@@ -1,46 +1,36 @@
-import React, { useState, useMemo } from 'react';
-import {
-  Calendar,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  AlertTriangle,
-  TrendingDown,
-  TrendingUp,
-  ArrowLeftRight,
-  CreditCard as CreditCardIcon,
-  Coins,
-  Building2,
-  Wallet,
-  Banknote,
-  Search,
-  Filter,
-  Layers,
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  ShieldAlert,
-  Sparkles,
-  Settings2,
-  RotateCcw,
-  Check,
-  X,
-  FileText,
-  ExternalLink,
-  Info,
-} from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Search, RotateCcw, AlertCircle } from 'lucide-react';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import {
-  ScheduledEventOccurrence,
-  RecurringCommitmentType,
-  ScheduledOccurrenceStatus,
   CashflowTransaction,
+  RecurringCommitment,
+  ScheduledEventOccurrence,
 } from '../../types';
 import {
   generateScheduledOccurrences,
   getEffectiveRecurringCommitments,
 } from '../../services/recurringCommitmentsService';
-import { formatRupee, formatFinancialDate } from '../../utils/formatters';
+import {
+  addLocalDays,
+  evaluateAggregateFundingSafety,
+  formatLocalDateFull,
+  getCommitmentHistory,
+  getMonthWindowKeys,
+  HorizonDisplayMode,
+  loadHorizonDisplayMode,
+  saveHorizonDisplayMode,
+  summarizeHorizonMetrics,
+  toLocalDateKey,
+  computeNextCommitmentOccurrence,
+} from '../../utils/financialHorizon';
+import { HorizonHero, HorizonPeriodPreset } from './horizon/HorizonHero';
+import { HorizonCalendarPanel } from './horizon/HorizonCalendarPanel';
+import { HorizonTimelinePanel } from './horizon/HorizonTimelinePanel';
+import { HorizonFundingSafetyPanel } from './horizon/HorizonFundingSafetyPanel';
+import {
+  CommitmentDetailModal,
+  HorizonDossiersPanel,
+} from './horizon/HorizonDossiersPanel';
 import { cn } from '../../utils/cn';
 
 interface CashflowUpcomingViewProps {
@@ -53,7 +43,21 @@ interface CashflowUpcomingViewProps {
   onOpenManageCommitments?: () => void;
 }
 
-type PeriodPreset = 'current_month' | 'next_month' | 'next_30_days' | 'custom';
+type StatusFilter = 'ALL' | 'ACTIONABLE' | 'OVERDUE' | 'RECORDED' | 'SKIPPED';
+
+interface DetailDossierState {
+  commitmentId: string;
+  name: string;
+  type: RecurringCommitment['type'];
+  amount: number;
+  frequency: RecurringCommitment['frequency'];
+  statusLabel: string;
+  accountLabel: string;
+  nextDateLabel?: string;
+  policyNote?: string | null;
+  notes?: string;
+  isEditableRule?: boolean;
+}
 
 export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
   onRecordExpense,
@@ -72,86 +76,122 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
     sips,
     creditCards,
     bankAccounts,
+    cashHoldings,
+    wallets,
     cashflowTransactions,
   } = useFinancialData();
 
+  const fundingRef = useRef<HTMLDivElement | null>(null);
   const now = useMemo(() => new Date(), []);
+  const todayKey = useMemo(() => toLocalDateKey(now), [now]);
 
-  // Period State
-  const [periodPreset, setPeriodPreset] = useState<PeriodPreset>('current_month');
-  const [currentBrowseDate, setCurrentBrowseDate] = useState<Date>(
-    () => new Date(now.getFullYear(), now.getMonth(), 1)
+  // Persisted 4 Display Modes (sanitized)
+  const [displayMode, setDisplayMode] = useState<HorizonDisplayMode>(() =>
+    loadHorizonDisplayMode()
   );
-  const [customStartDate, setCustomStartDate] = useState<string>(() => {
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}-01`;
-  });
-  const [customEndDate, setCustomEndDate] = useState<string>(() => {
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
-  });
+
+  // Period & calendar browsing state (strictly local calendar dates)
+  const [periodPreset, setPeriodPreset] = useState<HorizonPeriodPreset>('current_month');
+  const [browseMonth, setBrowseMonth] = useState<{ year: number; month: number }>(() => ({
+    year: now.getFullYear(),
+    month: now.getMonth(),
+  }));
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
+  const [customStartDate, setCustomStartDate] = useState<string>(
+    () => getMonthWindowKeys(now.getFullYear(), now.getMonth()).startDate
+  );
+  const [customEndDate, setCustomEndDate] = useState<string>(
+    () => getMonthWindowKeys(now.getFullYear(), now.getMonth()).endDate
+  );
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIONABLE' | 'RECORDED' | 'SKIPPED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  // Calculate effective start and end dates
-  const { startDate, endDate, periodLabel } = useMemo(() => {
-    if (periodPreset === 'current_month') {
-      const y = now.getFullYear();
-      const m = now.getMonth();
-      const lastDay = new Date(y, m + 1, 0).getDate();
-      const mm = String(m + 1).padStart(2, '0');
-      const monthName = now.toLocaleString('default', { month: 'long', year: 'numeric' });
-      return {
-        startDate: `${y}-${mm}-01`,
-        endDate: `${y}-${mm}-${String(lastDay).padStart(2, '0')}`,
-        periodLabel: `Current Month (${monthName})`,
-      };
+  // Detail modal state (conditionally mounted)
+  const [activeDossier, setActiveDossier] = useState<DetailDossierState | null>(null);
+
+  const handleDisplayModeChange = (next: HorizonDisplayMode) => {
+    setDisplayMode(next);
+    saveHorizonDisplayMode(next);
+  };
+
+  const handlePrevMonth = () => {
+    setBrowseMonth((prev) => {
+      const d = new Date(prev.year, prev.month - 1, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+    if (periodPreset === 'next_30_days' || periodPreset === 'custom') {
+      setPeriodPreset('current_month');
     }
+  };
 
-    if (periodPreset === 'next_month') {
-      const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      const y = nextMonthDate.getFullYear();
-      const m = nextMonthDate.getMonth();
-      const lastDay = new Date(y, m + 1, 0).getDate();
-      const mm = String(m + 1).padStart(2, '0');
-      const monthName = nextMonthDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+  const handleNextMonth = () => {
+    setBrowseMonth((prev) => {
+      const d = new Date(prev.year, prev.month + 1, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+    if (periodPreset === 'next_30_days' || periodPreset === 'custom') {
+      setPeriodPreset('current_month');
+    }
+  };
+
+  const handleJumpToday = () => {
+    setBrowseMonth({ year: now.getFullYear(), month: now.getMonth() });
+    setSelectedDateKey(todayKey);
+    setPeriodPreset('current_month');
+  };
+
+  const handlePeriodPresetChange = (preset: HorizonPeriodPreset) => {
+    setPeriodPreset(preset);
+    if (preset === 'current_month') {
+      setBrowseMonth({ year: now.getFullYear(), month: now.getMonth() });
+    } else if (preset === 'next_month') {
+      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      setBrowseMonth({ year: next.getFullYear(), month: next.getMonth() });
+    }
+  };
+
+  // Effective date window (local calendar semantics — zero UTC shift)
+  const { startDate, endDate, periodLabel } = useMemo(() => {
+    if (displayMode === 'calendar' || periodPreset === 'current_month' || periodPreset === 'next_month') {
+      const win = getMonthWindowKeys(browseMonth.year, browseMonth.month);
       return {
-        startDate: `${y}-${mm}-01`,
-        endDate: `${y}-${mm}-${String(lastDay).padStart(2, '0')}`,
-        periodLabel: `Next Month (${monthName})`,
+        startDate: win.startDate,
+        endDate: win.endDate,
+        periodLabel: win.label,
       };
     }
 
     if (periodPreset === 'next_30_days') {
-      const start = now.toISOString().split('T')[0];
-      const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-      const end = thirtyDaysLater.toISOString().split('T')[0];
+      const end = addLocalDays(todayKey, 30);
       return {
-        startDate: start,
+        startDate: todayKey,
         endDate: end,
-        periodLabel: 'Next 30 Days Timeline',
+        periodLabel: `Next 30 Days (${formatLocalDateFull(todayKey)} – ${formatLocalDateFull(end)})`,
       };
     }
 
-    // Custom
+    const safeStart = customStartDate || getMonthWindowKeys(now.getFullYear(), now.getMonth()).startDate;
+    const safeEnd = customEndDate && customEndDate >= safeStart ? customEndDate : addLocalDays(safeStart, 30);
     return {
-      startDate: customStartDate || `${now.getFullYear()}-01-01`,
-      endDate: customEndDate || `${now.getFullYear()}-12-31`,
-      periodLabel: `Custom Range (${customStartDate} to ${customEndDate})`,
+      startDate: safeStart,
+      endDate: safeEnd,
+      periodLabel: `${formatLocalDateFull(safeStart)} – ${formatLocalDateFull(safeEnd)}`,
     };
-  }, [periodPreset, now, customStartDate, customEndDate]);
+  }, [displayMode, periodPreset, browseMonth, todayKey, customStartDate, customEndDate, now]);
 
-  // Generate concrete scheduled occurrences
+  const effectiveCommitments = useMemo(
+    () => getEffectiveRecurringCommitments({ recurringCommitments } as any),
+    [recurringCommitments]
+  );
+
+  // Authoritative scheduled occurrence generation (O(N) pre-indexed)
   const occurrences = useMemo<ScheduledEventOccurrence[]>(() => {
-    const commitments = getEffectiveRecurringCommitments({ recurringCommitments } as any);
     return generateScheduledOccurrences({
-      commitments,
+      commitments: effectiveCommitments,
       sips: sips || [],
       creditCards: creditCards || [],
       bankAccounts: bankAccounts || [],
@@ -162,7 +202,7 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
       refDate: now,
     });
   }, [
-    recurringCommitments,
+    effectiveCommitments,
     sips,
     creditCards,
     bankAccounts,
@@ -173,62 +213,34 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
     now,
   ]);
 
-  // Aggregate Expected Metrics (Non-recorded vs Recorded)
-  const metrics = useMemo(() => {
-    let expectedInflows = 0;
-    let expectedOutflows = 0;
-    let recordedInflows = 0;
-    let recordedOutflows = 0;
-    let dueCount = 0;
-    let upcomingCount = 0;
-    let recordedCount = 0;
-    let skippedCount = 0;
+  const metrics = useMemo(
+    () => summarizeHorizonMetrics(occurrences, todayKey),
+    [occurrences, todayKey]
+  );
 
-    occurrences.forEach((occ) => {
-      const amt = Number(occ.amount || 0);
-
-      if (occ.status === 'RECORDED') {
-        recordedCount += 1;
-        if (occ.type === 'INCOME') recordedInflows += amt;
-        else if (occ.type === 'EXPENSE' || occ.type === 'SIP') recordedOutflows += amt;
-      } else if (occ.status === 'SKIPPED') {
-        skippedCount += 1;
-      } else {
-        // UPCOMING or DUE
-        if (occ.isDue) dueCount += 1;
-        else upcomingCount += 1;
-
-        if (occ.type === 'INCOME') {
-          expectedInflows += amt;
-        } else if (occ.type === 'EXPENSE' || occ.type === 'SIP' || occ.type === 'CARD_PAYMENT') {
-          expectedOutflows += amt;
-        } else if (occ.type === 'TRANSFER') {
-          // Internal transfers are balance-neutral movements
-        }
-      }
-    });
-
-    const netExpectedCashflow = expectedInflows - expectedOutflows;
-
-    return {
-      expectedInflows,
-      expectedOutflows,
-      netExpectedCashflow,
-      recordedInflows,
-      recordedOutflows,
-      dueCount,
-      upcomingCount,
-      recordedCount,
-      skippedCount,
-      totalCount: occurrences.length,
-    };
-  }, [occurrences]);
+  // Authoritative aggregate funding safety (zero double counting, excludes expected income)
+  const fundingReport = useMemo(
+    () =>
+      evaluateAggregateFundingSafety({
+        occurrences,
+        bankAccounts: bankAccounts || [],
+        cashHoldings: cashHoldings || [],
+        wallets: wallets || [],
+        creditCards: creditCards || [],
+        sips: sips || [],
+        refDate: now,
+      }),
+    [occurrences, bankAccounts, cashHoldings, wallets, creditCards, sips, now]
+  );
 
   // Filtered Occurrences
   const filteredOccurrences = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return occurrences.filter((item) => {
-      // Status filter
       if (statusFilter === 'ACTIONABLE' && (item.status === 'RECORDED' || item.status === 'SKIPPED')) {
+        return false;
+      }
+      if (statusFilter === 'OVERDUE' && !item.isOverdue) {
         return false;
       }
       if (statusFilter === 'RECORDED' && item.status !== 'RECORDED') {
@@ -237,575 +249,338 @@ export const CashflowUpcomingView: React.FC<CashflowUpcomingViewProps> = ({
       if (statusFilter === 'SKIPPED' && item.status !== 'SKIPPED') {
         return false;
       }
-
-      // Type filter
       if (typeFilter !== 'ALL' && item.type !== typeFilter) {
         return false;
       }
-
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = item.name.toLowerCase().includes(q);
-        const matchSource = (item.sourceName || '').toLowerCase().includes(q);
-        const matchDest = (item.destinationName || '').toLowerCase().includes(q);
-        const matchCat = (item.categoryName || '').toLowerCase().includes(q);
-        if (!matchName && !matchSource && !matchDest && !matchCat) return false;
+      if (q) {
+        const hay = `${item.name} ${item.sourceName || ''} ${item.destinationName || ''} ${item.categoryName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
       }
-
       return true;
     });
   }, [occurrences, statusFilter, typeFilter, searchQuery]);
 
-  // Action Dispatchers
+  const activeFilterCount =
+    (statusFilter !== 'ALL' ? 1 : 0) + (typeFilter !== 'ALL' ? 1 : 0) + (searchQuery.trim() ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setStatusFilter('ALL');
+    setTypeFilter('ALL');
+    setSearchQuery('');
+  };
+
+  // Action Dispatchers (preserve occurrence IDs & duplicate checks in CashflowPage)
   const handleRecord = (occ: ScheduledEventOccurrence) => {
-    if (occ.type === 'INCOME') {
-      onRecordIncome?.(occ);
-    } else if (occ.type === 'TRANSFER') {
-      onRecordTransfer?.(occ);
-    } else if (occ.type === 'CARD_PAYMENT') {
-      onRecordCardPayment?.(occ);
-    } else if (occ.type === 'SIP') {
-      onRecordInvestment?.(occ);
-    } else {
-      // EXPENSE
-      onRecordExpense?.(occ);
-    }
+    if (occ.type === 'INCOME') onRecordIncome?.(occ);
+    else if (occ.type === 'TRANSFER') onRecordTransfer?.(occ);
+    else if (occ.type === 'CARD_PAYMENT') onRecordCardPayment?.(occ);
+    else if (occ.type === 'SIP') onRecordInvestment?.(occ);
+    else onRecordExpense?.(occ);
   };
 
   const handleSkip = async (occ: ScheduledEventOccurrence) => {
+    setActionError(null);
     try {
-      await markOccurrenceSkipped(occ.id, 'User skipped via Upcoming view');
-    } catch (err) {
-      console.error('Failed to skip occurrence:', err);
+      await markOccurrenceSkipped(occ.id, 'Skipped via Financial Horizon');
+    } catch (err: any) {
+      setActionError(err?.message || 'Could not skip this occurrence.');
     }
   };
 
   const handleUnskip = async (occ: ScheduledEventOccurrence) => {
+    setActionError(null);
     try {
       await unmarkOccurrenceSkipped(occ.id);
-    } catch (err) {
-      console.error('Failed to unskip occurrence:', err);
+    } catch (err: any) {
+      setActionError(err?.message || 'Could not restore this occurrence.');
     }
   };
 
-  const handleInspect = (occ: ScheduledEventOccurrence) => {
+  const handleInspectOccurrenceTx = (occ: ScheduledEventOccurrence) => {
     if (!occ.linkedTransactionId) return;
     const tx = (cashflowTransactions || []).find((t) => t.id === occ.linkedTransactionId);
-    if (tx) {
-      onInspectTransaction?.(tx);
-    }
+    if (tx) onInspectTransaction?.(tx);
   };
 
-  const getTypeIcon = (type: RecurringCommitmentType) => {
-    switch (type) {
-      case 'INCOME':
-        return <TrendingUp className="w-4 h-4 text-emerald-400" />;
-      case 'EXPENSE':
-        return <TrendingDown className="w-4 h-4 text-rose-400" />;
-      case 'TRANSFER':
-        return <ArrowLeftRight className="w-4 h-4 text-purple-400" />;
-      case 'CARD_PAYMENT':
-        return <CreditCardIcon className="w-4 h-4 text-blue-400" />;
-      case 'SIP':
-        return <Coins className="w-4 h-4 text-cyan-400" />;
-      default:
-        return <Calendar className="w-4 h-4 text-slate-400" />;
-    }
+  const handleOpenOccurrenceDetails = (occ: ScheduledEventOccurrence) => {
+    const matchedRule = effectiveCommitments.find((c) => c.id === occ.commitmentId);
+    const nextInfo = matchedRule
+      ? computeNextCommitmentOccurrence(
+          {
+            frequency: matchedRule.frequency || 'MONTHLY',
+            dayOfMonth: matchedRule.dayOfMonth,
+            startDate: matchedRule.startDate,
+          },
+          now
+        )
+      : null;
+
+    setActiveDossier({
+      commitmentId: occ.commitmentId,
+      name: occ.name,
+      type: occ.type,
+      amount: occ.amount,
+      frequency: occ.frequency || 'MONTHLY',
+      statusLabel:
+        occ.status === 'RECORDED'
+          ? 'Recorded'
+          : occ.status === 'SKIPPED'
+          ? 'Skipped'
+          : occ.isOverdue
+          ? 'Overdue'
+          : 'Scheduled',
+      accountLabel:
+        occ.type === 'INCOME'
+          ? occ.destinationName || 'Unassigned account'
+          : occ.type === 'TRANSFER'
+          ? `${occ.sourceName || 'Unassigned'} → ${occ.destinationName || 'Unassigned'}`
+          : occ.sourceName || 'Unassigned account',
+      nextDateLabel: nextInfo?.formattedDate || formatLocalDateFull(occ.date),
+      policyNote: nextInfo?.policyNote,
+      notes: occ.notes,
+      isEditableRule: Boolean(matchedRule),
+    });
   };
+
+  const activeDossierHistory = useMemo(() => {
+    if (!activeDossier) return [];
+    return getCommitmentHistory({
+      commitmentId: activeDossier.commitmentId,
+      cashflowTransactions: cashflowTransactions || [],
+      skippedOccurrences: skippedOccurrences || {},
+      windowOccurrences: occurrences,
+    });
+  }, [activeDossier, cashflowTransactions, skippedOccurrences, occurrences]);
+
+  const handleScrollToFunding = () => {
+    if (displayMode === 'ledger') {
+      handleDisplayModeChange('horizon');
+    }
+    setTimeout(() => {
+      fundingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const statusTabs: Array<{ key: StatusFilter; label: string; count: number }> = [
+    { key: 'ALL', label: 'All', count: metrics.totalCount },
+    { key: 'ACTIONABLE', label: 'Pending', count: metrics.pendingCount },
+    { key: 'OVERDUE', label: 'Overdue', count: metrics.overdueCount },
+    { key: 'RECORDED', label: 'Recorded', count: metrics.recordedCount },
+    { key: 'SKIPPED', label: 'Skipped', count: metrics.skippedCount },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* 1. Header & Period Control Panel */}
-      <div className="bg-slate-850/80 rounded-2xl border border-slate-700/80 p-5 shadow-lg backdrop-blur-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                Scheduled Commitments & Recurring
-              </span>
-              <span className="text-xs text-slate-400">
-                {periodLabel}
-              </span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold font-heading text-white tracking-tight mt-1">
-              Upcoming Cashflow Queue
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span>Predictable inflows & outflows based on recurring commitments, SIP mandates & card statements.</span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <ShieldCheck className="w-3 h-3" /> Expected ≠ Actual (₹0 Balance Impact)
-              </span>
-            </p>
-          </div>
+    <div id="financial-horizon-root" data-ui-v2="true" className="space-y-5 min-w-0">
+      {/* 1. Signature Editorial Horizon Hero + 4 Display Mode Switcher */}
+      <HorizonHero
+        metrics={metrics}
+        fundingReport={fundingReport}
+        displayMode={displayMode}
+        onDisplayModeChange={handleDisplayModeChange}
+        periodPreset={periodPreset}
+        periodLabel={periodLabel}
+        onPeriodPresetChange={handlePeriodPresetChange}
+        onPrevMonth={handlePrevMonth}
+        onNextMonth={handleNextMonth}
+        onJumpToday={handleJumpToday}
+        customStartDate={customStartDate}
+        customEndDate={customEndDate}
+        onCustomStartChange={setCustomStartDate}
+        onCustomEndChange={setCustomEndDate}
+        onOpenManageCommitments={onOpenManageCommitments}
+        onScrollToFunding={handleScrollToFunding}
+      />
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              id="manage-recurring-rules-btn"
-              onClick={onOpenManageCommitments}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-sm"
-            >
-              <Settings2 className="w-4 h-4 text-cyan-400" />
-              <span>Manage Rules</span>
-            </button>
-          </div>
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-2xl border text-xs flex items-center gap-2"
+          style={{
+            backgroundColor: 'var(--color-negative-soft)',
+            borderColor: 'var(--color-negative-border)',
+            color: 'var(--color-negative)',
+          }}
+        >
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{actionError}</span>
         </div>
+      )}
 
-        {/* Period Preset Switcher */}
-        <div className="mt-5 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 bg-slate-900/80 p-1 rounded-xl border border-slate-800 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setPeriodPreset('current_month')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer',
-                periodPreset === 'current_month'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              )}
-            >
-              Current Month
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriodPreset('next_month')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer',
-                periodPreset === 'next_month'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              )}
-            >
-              Next Month
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriodPreset('next_30_days')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer',
-                periodPreset === 'next_30_days'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              )}
-            >
-              Next 30 Days
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriodPreset('custom')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer',
-                periodPreset === 'custom'
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
-              )}
-            >
-              Custom Range
-            </button>
+      {/* 2. Search & Filter Bar (hidden only in Commitment Ledger mode) */}
+      {displayMode !== 'ledger' && (
+        <div className="af-card rounded-2xl p-3 sm:p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-1 overflow-x-auto max-w-full">
+            {statusTabs.map((tab) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={cn(
+                    'min-h-[34px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer af-tabular-num',
+                    active
+                      ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)]'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  )}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
           </div>
 
-          {periodPreset === 'custom' && (
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={customStartDate}
-                onChange={(e) => setCustomStartDate(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+            <select
+              aria-label="Filter by commitment type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="min-h-[38px] max-w-full px-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-primary)]"
+            >
+              <option value="ALL">All Types</option>
+              <option value="EXPENSE">Bills &amp; Expenses</option>
+              <option value="CARD_PAYMENT">Card Repayments</option>
+              <option value="SIP">SIP Mandates</option>
+              <option value="INCOME">Expected Income</option>
+              <option value="TRANSFER">Transfers</option>
+            </select>
+
+            <div className="relative flex-1 min-w-0 sm:w-52">
+              <Search
+                className="w-3.5 h-3.5 text-[var(--color-text-dim)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
               />
-              <span className="text-slate-500 text-xs">to</span>
               <input
-                type="date"
-                value={customEndDate}
-                onChange={(e) => setCustomEndDate(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search commitments..."
+                aria-label="Search commitments"
+                className="w-full min-h-[38px] pl-8 pr-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-accent-primary)]"
               />
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* 2. Top Summary Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Expected Inflows */}
-        <div className="bg-slate-850/80 rounded-2xl border border-slate-700/80 p-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Expected Inflows</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-              <TrendingUp className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-emerald-400">
-            +{formatRupee(metrics.expectedInflows)}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Upcoming Income</span>
-            {metrics.recordedInflows > 0 && (
-              <span className="text-emerald-500 font-medium">
-                (Recorded: {formatRupee(metrics.recordedInflows)})
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Expected Outflows */}
-        <div className="bg-slate-850/80 rounded-2xl border border-slate-700/80 p-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Expected Outflows</span>
-            <div className="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-              <TrendingDown className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="mt-2 text-2xl font-bold font-mono text-white">
-            {formatRupee(metrics.expectedOutflows)}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400 flex items-center justify-between">
-            <span>Expenses, SIPs & Dues</span>
-            {metrics.recordedOutflows > 0 && (
-              <span className="text-slate-400">
-                (Recorded: {formatRupee(metrics.recordedOutflows)})
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Net Expected Cashflow */}
-        <div className="bg-slate-850/80 rounded-2xl border border-slate-700/80 p-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Net Expected Cashflow</span>
-            <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-              <Coins className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div
-            className={cn(
-              'mt-2 text-2xl font-bold font-mono',
-              metrics.netExpectedCashflow >= 0 ? 'text-cyan-400' : 'text-amber-400'
-            )}
-          >
-            {metrics.netExpectedCashflow >= 0 ? '+' : ''}{formatRupee(metrics.netExpectedCashflow)}
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400">
-            {metrics.netExpectedCashflow >= 0 ? 'Projected Surplus' : 'Projected Deficit'}
-          </div>
-        </div>
-
-        {/* Action Status Overview */}
-        <div className="bg-slate-850/80 rounded-2xl border border-slate-700/80 p-4 shadow-sm relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Queue Status</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-              <Clock className="w-3.5 h-3.5" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-white">
-              {metrics.dueCount + metrics.upcomingCount}
-            </span>
-            <span className="text-xs text-slate-400">Pending</span>
-          </div>
-          <div className="mt-1 text-[11px] text-slate-400 flex items-center gap-2">
-            {metrics.dueCount > 0 && (
-              <span className="text-amber-400 font-semibold">{metrics.dueCount} Due</span>
-            )}
-            <span className="text-emerald-400">{metrics.recordedCount} Recorded</span>
-            {metrics.skippedCount > 0 && <span>{metrics.skippedCount} Skipped</span>}
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Filters & Search Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-slate-900/60 p-3.5 rounded-2xl border border-slate-800">
-        {/* Status Filter */}
-        <div className="flex items-center gap-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ALL')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-              statusFilter === 'ALL'
-                ? 'bg-slate-800 text-white font-semibold shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            All ({occurrences.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('ACTIONABLE')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-              statusFilter === 'ACTIONABLE'
-                ? 'bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Due & Upcoming ({metrics.dueCount + metrics.upcomingCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('RECORDED')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-              statusFilter === 'RECORDED'
-                ? 'bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Recorded ({metrics.recordedCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('SKIPPED')}
-            className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
-              statusFilter === 'SKIPPED'
-                ? 'bg-slate-700 text-slate-200 font-semibold'
-                : 'text-slate-400 hover:text-white'
-            )}
-          >
-            Skipped ({metrics.skippedCount})
-          </button>
-        </div>
-
-        {/* Right side: Type selector & Search */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="bg-slate-850 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
-          >
-            <option value="ALL">All Types</option>
-            <option value="INCOME">Income</option>
-            <option value="EXPENSE">Expense</option>
-            <option value="CARD_PAYMENT">Card Payment</option>
-            <option value="SIP">SIP / Investment</option>
-            <option value="TRANSFER">Transfer</option>
-          </select>
-
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search commitment..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-850 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Scheduled Occurrences List */}
-      {filteredOccurrences.length === 0 ? (
-        <div className="text-center py-16 px-4 bg-slate-850/40 rounded-2xl border border-dashed border-slate-800">
-          <Calendar className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-300">No scheduled events in this period</h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
-            Try adjusting your period filter or create a new recurring rule for salary, rent, or bill payments.
-          </p>
-          <button
-            type="button"
-            onClick={onOpenManageCommitments}
-            className="px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-cyan-950/30 transition-all cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <Settings2 className="w-4 h-4" />
-            <span>Configure Recurring Commitments</span>
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredOccurrences.map((occ) => {
-            const isRecorded = occ.status === 'RECORDED';
-            const isSkipped = occ.status === 'SKIPPED';
-            const isDue = occ.status === 'DUE';
-            const isUpcoming = occ.status === 'UPCOMING';
-
-            return (
-              <div
-                key={occ.id}
-                className={cn(
-                  'p-4 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4',
-                  isRecorded
-                    ? 'bg-slate-900/40 border-slate-800/60 opacity-85'
-                    : isSkipped
-                    ? 'bg-slate-900/30 border-slate-800/40 opacity-60'
-                    : isDue
-                    ? 'bg-gradient-to-r from-amber-950/20 via-slate-850/80 to-slate-850/80 border-amber-600/40 shadow-sm'
-                    : 'bg-slate-850/80 border-slate-700/80 hover:border-slate-600'
-                )}
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
               >
-                {/* Left: Icon & Details */}
-                <div className="flex items-start gap-3.5">
-                  <div
-                    className={cn(
-                      'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 shadow-sm',
-                      occ.type === 'INCOME'
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                        : occ.type === 'TRANSFER'
-                        ? 'bg-purple-500/10 border-purple-500/30 text-purple-400'
-                        : occ.type === 'CARD_PAYMENT'
-                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-400'
-                        : occ.type === 'SIP'
-                        ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
-                        : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-                    )}
-                  >
-                    {getTypeIcon(occ.type)}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-sm sm:text-base text-white">{occ.name}</span>
-
-                      {/* Type Badge */}
-                      <span
-                        className={cn(
-                          'text-[10px] font-bold px-2 py-0.5 rounded tracking-wide uppercase',
-                          occ.type === 'INCOME'
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/20'
-                            : occ.type === 'TRANSFER'
-                            ? 'bg-purple-500/15 text-purple-300 border border-purple-500/20'
-                            : occ.type === 'CARD_PAYMENT'
-                            ? 'bg-blue-500/15 text-blue-300 border border-blue-500/20'
-                            : occ.type === 'SIP'
-                            ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/20'
-                            : 'bg-rose-500/15 text-rose-300 border border-rose-500/20'
-                        )}
-                      >
-                        {occ.type === 'CARD_PAYMENT' ? 'CARD PAYMENT' : occ.type}
-                      </span>
-
-                      {/* Status Badge */}
-                      {isRecorded && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                          <CheckCircle2 className="w-3 h-3" /> RECORDED
-                        </span>
-                      )}
-                      {isSkipped && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-700 text-slate-300">
-                          SKIPPED
-                        </span>
-                      )}
-                      {isDue && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
-                          <AlertTriangle className="w-3 h-3" /> {occ.relativeLabel}
-                        </span>
-                      )}
-                      {isUpcoming && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/10 text-cyan-300 border border-blue-500/20">
-                          {occ.relativeLabel}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Metadata line */}
-                    <div className="flex items-center gap-3 text-xs text-slate-400 mt-1 flex-wrap">
-                      <span className="flex items-center gap-1 text-slate-300">
-                        <Calendar className="w-3 h-3 text-cyan-400" />
-                        {formatFinancialDate(occ.date)}
-                      </span>
-
-                      {occ.frequency && (
-                        <span className="text-slate-400">
-                          • {occ.frequency}
-                        </span>
-                      )}
-
-                      {occ.categoryName && (
-                        <span className="text-slate-400">
-                          • {occ.categoryName} {occ.subcategoryName ? `› ${occ.subcategoryName}` : ''}
-                        </span>
-                      )}
-
-                      {occ.sourceName && (
-                        <span className="text-slate-400">
-                          • Source: <span className="text-slate-300">{occ.sourceName}</span>
-                        </span>
-                      )}
-
-                      {occ.destinationName && (
-                        <span className="text-slate-400">
-                          • Destination: <span className="text-slate-300">{occ.destinationName}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {occ.notes && (
-                      <p className="text-[11px] text-slate-500 mt-1 italic">
-                        "{occ.notes}"
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right: Amount & Action buttons */}
-                <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
-                  <div className="text-left md:text-right">
-                    <div
-                      className={cn(
-                        'text-base sm:text-lg font-bold font-mono',
-                        occ.type === 'INCOME' ? 'text-emerald-400' : 'text-white'
-                      )}
-                    >
-                      {occ.type === 'INCOME' ? '+' : ''}{formatRupee(occ.amount)}
-                    </div>
-                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">
-                      {isRecorded ? 'Recorded into Cashflow' : 'Expected Amount'}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {/* Action buttons based on status */}
-                    {!isRecorded && !isSkipped && (
-                      <>
-                        <button
-                          type="button"
-                          id={`record-occ-btn-${occ.id}`}
-                          onClick={() => handleRecord(occ)}
-                          className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white rounded-xl text-xs font-bold shadow-md shadow-cyan-950/40 transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Record Now</span>
-                        </button>
-                        <button
-                          type="button"
-                          title="Skip this month"
-                          onClick={() => handleSkip(occ)}
-                          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-slate-200 border border-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                          Skip
-                        </button>
-                      </>
-                    )}
-
-                    {isSkipped && (
-                      <button
-                        type="button"
-                        onClick={() => handleUnskip(occ)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Unskip</span>
-                      </button>
-                    )}
-
-                    {isRecorded && occ.linkedTransactionId && (
-                      <button
-                        type="button"
-                        onClick={() => handleInspect(occ)}
-                        className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1"
-                      >
-                        <FileText className="w-3 h-3" />
-                        <span>View Audit</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
         </div>
+      )}
+
+      {/* 3. Active Flagship Display Mode */}
+      {displayMode === 'horizon' && (
+        <div className="space-y-5">
+          <HorizonCalendarPanel
+            year={browseMonth.year}
+            monthIndex={browseMonth.month}
+            occurrences={filteredOccurrences}
+            todayKey={todayKey}
+            selectedDateKey={selectedDateKey}
+            onSelectDate={setSelectedDateKey}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            onJumpToday={handleJumpToday}
+            onRecord={handleRecord}
+            onSkip={handleSkip}
+            onUnskip={handleUnskip}
+            onInspectTransaction={handleInspectOccurrenceTx}
+            onOpenDetails={handleOpenOccurrenceDetails}
+          />
+          <HorizonTimelinePanel
+            occurrences={filteredOccurrences}
+            todayKey={todayKey}
+            selectedDateKey={selectedDateKey}
+            onSelectDate={setSelectedDateKey}
+            showWeeklyStrip={false}
+            onRecord={handleRecord}
+            onSkip={handleSkip}
+            onUnskip={handleUnskip}
+            onInspectTransaction={handleInspectOccurrenceTx}
+            onOpenDetails={handleOpenOccurrenceDetails}
+          />
+          <div ref={fundingRef}>
+            <HorizonFundingSafetyPanel report={fundingReport} />
+          </div>
+        </div>
+      )}
+
+      {displayMode === 'calendar' && (
+        <div className="space-y-5">
+          <HorizonCalendarPanel
+            year={browseMonth.year}
+            monthIndex={browseMonth.month}
+            occurrences={filteredOccurrences}
+            todayKey={todayKey}
+            selectedDateKey={selectedDateKey}
+            onSelectDate={setSelectedDateKey}
+            onPrevMonth={handlePrevMonth}
+            onNextMonth={handleNextMonth}
+            onJumpToday={handleJumpToday}
+            onRecord={handleRecord}
+            onSkip={handleSkip}
+            onUnskip={handleUnskip}
+            onInspectTransaction={handleInspectOccurrenceTx}
+            onOpenDetails={handleOpenOccurrenceDetails}
+          />
+          <div ref={fundingRef}>
+            <HorizonFundingSafetyPanel report={fundingReport} />
+          </div>
+        </div>
+      )}
+
+      {displayMode === 'agenda' && (
+        <div className="space-y-5">
+          <HorizonTimelinePanel
+            occurrences={filteredOccurrences}
+            todayKey={todayKey}
+            selectedDateKey={selectedDateKey}
+            onSelectDate={setSelectedDateKey}
+            showWeeklyStrip
+            onRecord={handleRecord}
+            onSkip={handleSkip}
+            onUnskip={handleUnskip}
+            onInspectTransaction={handleInspectOccurrenceTx}
+            onOpenDetails={handleOpenOccurrenceDetails}
+          />
+          <div ref={fundingRef}>
+            <HorizonFundingSafetyPanel report={fundingReport} />
+          </div>
+        </div>
+      )}
+
+      {displayMode === 'ledger' && (
+        <div className="space-y-5">
+          <HorizonDossiersPanel
+            commitments={effectiveCommitments}
+            sips={sips || []}
+            creditCards={creditCards || []}
+            refDate={now}
+            onOpenManageCommitments={onOpenManageCommitments}
+            onSelectDossier={(d) => setActiveDossier(d)}
+          />
+          <div ref={fundingRef}>
+            <HorizonFundingSafetyPanel report={fundingReport} />
+          </div>
+        </div>
+      )}
+
+      {/* Conditionally Mounted Commitment Detail Modal with real occurrence history */}
+      {Boolean(activeDossier) && (
+        <CommitmentDetailModal
+          isOpen={Boolean(activeDossier)}
+          onClose={() => setActiveDossier(null)}
+          dossier={activeDossier}
+          history={activeDossierHistory}
+          onInspectTransaction={onInspectTransaction}
+          onOpenManageRules={onOpenManageCommitments}
+        />
       )}
     </div>
   );

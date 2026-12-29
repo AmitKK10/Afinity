@@ -26,7 +26,7 @@ export const AvailableCashCommitmentsCard: React.FC<AvailableCashCommitmentsCard
   const { bankAccounts, sips, creditCards } = useFinancialData();
 
   const activeBanks = useMemo(
-    () => (bankAccounts || []).filter((b) => b.status === 'active'),
+    () => (bankAccounts || []).filter((b) => !b.status || b.status.toLowerCase() === 'active'),
     [bankAccounts]
   );
   const totalActiveBankBalances = useMemo(

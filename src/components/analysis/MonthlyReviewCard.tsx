@@ -9,7 +9,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { MonthOverMonthComparison } from '../../types';
-import { formatRupee, formatPercentage } from '../../utils/formatters';
+import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
 import { FinancialCard } from '../ui/FinancialCard';
 import { Badge } from '../ui/Badge';
 import { cn } from '../../utils/cn';
@@ -74,7 +74,7 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
         </div>
 
         <Badge variant={isNwPositive ? 'emerald' : 'rose'} size="md">
-          {isNwPositive ? '+' : ''}{formatRupee(netWorthChange)} MoM
+          {formatSignedRupee(netWorthChange)} MoM
         </Badge>
       </div>
 
@@ -83,10 +83,10 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
         <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
           <span className="text-[11px] text-slate-400 font-medium block">Net Worth Shift</span>
           <div className={cn('text-base font-bold font-mono', isNwPositive ? 'text-emerald-400' : 'text-rose-400')}>
-            {isNwPositive ? '+' : ''}{formatRupee(netWorthChange)}
+            {formatSignedRupee(netWorthChange)}
           </div>
           <span className="text-[10px] text-slate-500 block font-mono">
-            {formatPercentage(netWorthPercentageChange, true)} change
+            {formatSignedPercentage(netWorthPercentageChange)} change
           </span>
         </div>
 
@@ -94,7 +94,7 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
         <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
           <span className="text-[11px] text-slate-400 font-medium block">Asset Expansion</span>
           <div className="text-base font-bold font-mono text-emerald-400">
-            {assetsChange >= 0 ? '+' : ''}{formatRupee(assetsChange)}
+            {formatSignedRupee(assetsChange)}
           </div>
           <span className="text-[10px] text-slate-500 block font-mono">
             Combined active assets
@@ -105,7 +105,7 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
         <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
           <span className="text-[11px] text-slate-400 font-medium block">Liability Movement</span>
           <div className={cn('text-base font-bold font-mono', liabilitiesChange <= 0 ? 'text-emerald-400' : 'text-rose-400')}>
-            {liabilitiesChange >= 0 ? `+${formatRupee(liabilitiesChange)}` : formatRupee(liabilitiesChange)}
+            {formatSignedRupee(liabilitiesChange)}
           </div>
           <span className="text-[10px] text-slate-500 block font-mono">
             {liabilitiesChange <= 0 ? 'Debt Repaid ✓' : 'Debt Added'}
@@ -127,7 +127,7 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
               </div>
             </div>
             <span className="font-mono font-bold text-emerald-400 shrink-0">
-              +{formatRupee(topGrowthCategory.impactOnNetWorth)}
+              {formatSignedRupee(topGrowthCategory.impactOnNetWorth)}
             </span>
           </div>
         )}
@@ -144,7 +144,7 @@ export const MonthlyReviewCard: React.FC<MonthlyReviewCardProps> = ({
               </div>
             </div>
             <span className="font-mono font-bold text-rose-400 shrink-0">
-              -{formatRupee(Math.abs(topDeclineCategory.impactOnNetWorth))}
+              {formatSignedRupee(-Math.abs(topDeclineCategory.impactOnNetWorth))}
             </span>
           </div>
         )}
