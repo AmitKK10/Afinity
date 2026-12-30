@@ -165,6 +165,13 @@ export const MORE_MENU_GROUPS: ReadonlyArray<ModuleLauncherGroup> = [
       { key: 'settings', label: 'Personalization Atelier', desc: 'Themes, layout, data & vault lock', iconName: 'Settings', tone: 'neutral', modalKey: 'settings' },
     ],
   },
+  {
+    id: 'about_support',
+    title: 'About & Support',
+    items: [
+      { key: 'developer', label: 'Developer Profile', desc: 'Amit Kiran Kar · Creator & Maintainer', iconName: 'UserCheck', tone: 'accent', route: '/developer' },
+    ],
+  },
 ];
 
 export const ALL_SUPPORTED_ROUTES: ReadonlyArray<string> = [
@@ -204,6 +211,8 @@ export const ALL_SUPPORTED_ROUTES: ReadonlyArray<string> = [
   '/settings',
   '/appearance',
   '/personalization',
+  '/developer',
+  '/about-developer',
 ];
 
 export function isRouteActive(pathname: string, matchPaths: ReadonlyArray<string>): boolean {
@@ -268,6 +277,9 @@ export function getPageMeta(pathname: string): { title: string; shortTitle: stri
     case '/appearance':
     case '/personalization':
       return { title: 'Personalization Atelier', shortTitle: 'Settings', subtitle: 'Themes, navigation, layout, security & preferences' };
+    case '/developer':
+    case '/about-developer':
+      return { title: 'Developer Profile', shortTitle: 'Developer', subtitle: 'Amit Kiran Kar · Creator, Developer & Maintainer of Afinity' };
     case '/design-showcase':
       return { title: 'Design System Showcase', shortTitle: 'Showcase', subtitle: 'Development-only V2 theme, typography & component laboratory' };
     default:

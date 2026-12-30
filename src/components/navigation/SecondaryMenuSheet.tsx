@@ -20,6 +20,7 @@ import {
   Calendar,
   Tags,
   ArrowLeftRight,
+  UserCheck,
 } from 'lucide-react';
 import { BottomSheet } from '../ui/BottomSheet';
 import { AfinityLogo } from '../brand/AfinityLogo';
@@ -52,6 +53,7 @@ const ICON_MAP: Record<string, React.FC<{ className?: string }>> = {
   UploadCloud,
   Settings,
   Database,
+  UserCheck,
 };
 
 function getToneStyles(tone: ModuleLauncherItem['tone']): React.CSSProperties {
@@ -286,6 +288,11 @@ export const SecondaryMenuSheet: React.FC<SecondaryMenuSheetProps> = ({
           />
           <span>Private offline-first personal ledger stored locally on this device.</span>
         </div>
+
+        <p className="text-center text-[11px] text-[var(--color-text-dim)] pt-0.5">
+          Developed &amp; Maintained by{' '}
+          <span className="font-medium text-[var(--color-text-muted)]">Amit Kiran Kar</span>
+        </p>
       </div>
     </BottomSheet>
   );

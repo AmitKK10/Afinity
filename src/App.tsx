@@ -45,6 +45,7 @@ const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage')
 const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
 const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
+const DeveloperProfilePage = lazyWithRetry(() => import('./pages/Developer/DeveloperProfilePage').then((m) => ({ default: m.DeveloperProfilePage })));
 const DesignShowcasePage = import.meta.env.DEV
   ? lazyWithRetry(() => import('./pages/DesignShowcase/DesignShowcasePage').then((m) => ({ default: m.DesignShowcasePage })))
   : null;
@@ -190,8 +191,15 @@ function LayoutWrapper() {
       {/* 0. Passcode Lock Screen Overlay (Active when vault is locked) */}
       <PasscodeLockScreen />
 
-      {/* 1. Initial Branded Splash Screen */}
-      {showSplash && <SplashScreen isReady={!isLoading || Boolean(loadError)} onFinish={handleSplashFinish} />}
+      {/* 1. Initial Branded Animated Launch Screen (cold start / full reload only) */}
+      {showSplash && (
+        <SplashScreen
+          isReady={!isLoading || Boolean(loadError)}
+          onFinish={handleSplashFinish}
+          launchMode={appearance.launchMode || 'cinematic'}
+          effectIntensity={appearance.effectIntensity}
+        />
+      )}
 
       {/* Offline Banner */}
       {isOffline && (
@@ -424,6 +432,15 @@ function LayoutWrapper() {
                     onSuccessToast={(msg) => showToast(msg)}
                   />
                 }
+              />
+              {/* Official Developer Profile (UI 18.1 — lazy loaded) */}
+              <Route
+                path="/developer"
+                element={<DeveloperProfilePage onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/about-developer"
+                element={<DeveloperProfilePage onToast={(msg) => showToast(msg)} />}
               />
 
               {/* Dev-only Design System Showcase (tree-shaken in production builds) */}

@@ -310,6 +310,7 @@ export const PersonalizationAtelierHub: React.FC<PersonalizationAtelierHubProps>
               <AppInfoResetsPanel
                 onOpenOnboarding={onOpenOnboarding}
                 onNavigateWidgets={() => navigate('/widgets')}
+                onNavigateDeveloper={() => navigate('/developer')}
                 onOpenClearDataConfirm={() => setIsClearConfirmOpen(true)}
                 onOpenDemoDataConfirm={() => setIsResetConfirmOpen(true)}
                 onCloseParent={onCloseParent}
@@ -319,6 +320,24 @@ export const PersonalizationAtelierHub: React.FC<PersonalizationAtelierHubProps>
           </Suspense>
         </section>
       </div>
+
+      {/* Subtle Developer Attribution Footer */}
+      <footer className="mt-6 pt-3 border-t border-[var(--color-border-subtle)] text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[var(--color-text-muted)]">
+        <span>
+          Developed &amp; Maintained by{' '}
+          <button
+            type="button"
+            onClick={() => {
+              onCloseParent();
+              navigate('/developer');
+            }}
+            className="font-semibold text-[var(--color-text-primary)] hover:text-[var(--color-accent-primary)] transition-colors cursor-pointer"
+          >
+            Amit Kiran Kar
+          </button>
+        </span>
+        <span className="text-[var(--color-text-dim)]">Afinity Personal Wealth Vault</span>
+      </footer>
 
       {/* Passcode Setup / Change / Disable Modal */}
       {passcodeModalMode && (

@@ -1238,3 +1238,98 @@ html.light .bg-purple-500\/10, html.light .bg-purple-500\/15, html.light .bg-pur
   color: var(--color-accent-primary) !important;
   border-color: var(--color-border-highlight) !important;
 }
+
+/* ── UI 18.1: Premium Animated Launch Sequence (GPU-friendly CSS + SVG) ─── */
+@keyframes afSplashAmbient {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes afSplashStrokeDraw {
+  from { stroke-dashoffset: var(--af-stroke-len, 100); opacity: 0.15; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes afSplashCrestSettle {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes afSplashShimmer {
+  0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  25% { opacity: 0.55; }
+  100% { transform: translateX(180%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes afSplashDotReveal {
+  0% { opacity: 0; transform: scale(0.4); }
+  65% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes afSplashEditorialIn {
+  0% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.af-splash-ambient {
+  animation: afSplashAmbient 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.af-splash-crest {
+  animation: afSplashCrestSettle 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.af-splash-stroke {
+  stroke-dasharray: var(--af-stroke-len, 100);
+  stroke-dashoffset: var(--af-stroke-len, 100);
+  animation: afSplashStrokeDraw var(--af-stroke-dur, 900ms) cubic-bezier(0.4, 0, 0.2, 1) var(--af-stroke-delay, 250ms) forwards;
+}
+
+.af-splash-shimmer {
+  animation: afSplashShimmer 1100ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-shimmer-delay, 1300ms) forwards;
+}
+
+.af-splash-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: afSplashDotReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-dot-delay, 1150ms) both;
+}
+
+.af-splash-editorial {
+  opacity: 0;
+  animation: afSplashEditorialIn 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-in-delay, 1800ms) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-splash-ambient,
+  .af-splash-crest,
+  .af-splash-stroke,
+  .af-splash-shimmer,
+  .af-splash-dot,
+  .af-splash-editorial {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .af-splash-shimmer {
+    display: none !important;
+  }
+}
+
+html[data-animations="disabled"] .af-splash-ambient,
+html[data-animations="disabled"] .af-splash-crest,
+html[data-animations="disabled"] .af-splash-stroke,
+html[data-animations="disabled"] .af-splash-dot,
+html[data-animations="disabled"] .af-splash-editorial {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+html[data-animations="disabled"] .af-splash-shimmer {
+  display: none !important;
+}
+

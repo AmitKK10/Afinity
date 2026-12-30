@@ -1,0 +1,252 @@
+{
+  "capturedAt": "2026-12-30T11:32:02.889Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "splashDurationsMs": {
+    "cinematic": 6101,
+    "signature": 4680,
+    "minimal": 3974,
+    "instant": 2625
+  },
+  "reducedMotionSplashMs": 3214,
+  "internalNavReplayedSplash": false,
+  "developerLinks": [
+    {
+      "text": "Explore My Portfolio",
+      "href": "https://amitkk-portfolio.vercel.app/",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "Message on WhatsApp",
+      "href": "https://wa.me/919563574862",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "WhatsAppDirect chat · +91 95635 74862",
+      "href": "https://wa.me/919563574862",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "LinkedInProfessional profile & updates",
+      "href": "https://www.linkedin.com/in/amit-kiran-kar-975744277?utm_source=share_via&utm_content=profile&utm_medium=member_android",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "GitHubCode repositories & open work",
+      "href": "https://github.com/AmitKK10",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "YouTubeChannel & video content",
+      "href": "https://youtube.com/@amitkirankar1007?si=sWScWejegsz45L2z",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "Instagram@amit_kiran_kar_10",
+      "href": "https://www.instagram.com/amit_kiran_kar_10",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "FacebookPublic profile & community",
+      "href": "https://www.facebook.com/Kingsumanamitkirankar10",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    },
+    {
+      "text": "Open WhatsApp",
+      "href": "https://wa.me/919563574862",
+      "rel": "noopener noreferrer",
+      "target": "_blank"
+    }
+  ],
+  "copyPhoneVerified": true,
+  "portraitCheck": {
+    "naturalWidth": 540,
+    "naturalHeight": 720,
+    "renderedWidth": 118,
+    "renderedHeight": 151,
+    "renderedRatio": 0.781,
+    "naturalRatio": 0.75
+  },
+  "responsiveOverflows": [],
+  "themeChecks": [
+    {
+      "context": "splash_light",
+      "theme": "pearl_light",
+      "mode": "light"
+    },
+    {
+      "context": "developer_mobile_dark.png",
+      "theme": "titanium_dark",
+      "mode": "dark"
+    },
+    {
+      "context": "developer_mobile_light.png",
+      "theme": "pearl_light",
+      "mode": "light"
+    },
+    {
+      "requested": "titanium_dark",
+      "applied": "titanium_dark",
+      "mode": "dark"
+    },
+    {
+      "requested": "midnight_amoled",
+      "applied": "midnight_amoled",
+      "mode": "dark"
+    },
+    {
+      "requested": "royal_sapphire",
+      "applied": "royal_sapphire",
+      "mode": "dark"
+    },
+    {
+      "requested": "emerald_wealth",
+      "applied": "emerald_wealth",
+      "mode": "dark"
+    },
+    {
+      "requested": "luxury_gold",
+      "applied": "luxury_gold",
+      "mode": "dark"
+    },
+    {
+      "requested": "graphite_silver",
+      "applied": "graphite_silver",
+      "mode": "dark"
+    },
+    {
+      "requested": "aurora_violet",
+      "applied": "aurora_violet",
+      "mode": "dark"
+    },
+    {
+      "requested": "pearl_light",
+      "applied": "pearl_light",
+      "mode": "light"
+    },
+    {
+      "requested": "high_contrast_light",
+      "applied": "high_contrast_light",
+      "mode": "light"
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    {
+      "label": "splash-cinematic-dark",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "splash-light",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "dev-mobile-titanium_dark",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "dev-mobile-pearl_light",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "dev-desktop-titanium_dark",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "dev-desktop-pearl_light",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    },
+    {
+      "label": "settings-and-more",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "splash_animation_start.png",
+      "splashVisible": true,
+      "offsetMs": 4819
+    },
+    {
+      "file": "splash_logo_reveal.png",
+      "splashVisible": true,
+      "offsetMs": 9225
+    },
+    {
+      "file": "splash_wordmark_reveal.png",
+      "splashVisible": false,
+      "offsetMs": 10058
+    },
+    {
+      "file": "splash_developer_attribution.png",
+      "splashVisible": false,
+      "offsetMs": 11644
+    },
+    {
+      "file": "splash_developer_dark.png",
+      "splashVisible": true
+    },
+    {
+      "file": "splash_transition.png",
+      "splashVisible": false,
+      "offsetMs": 14020
+    },
+    {
+      "file": "splash_light_theme.png"
+    },
+    {
+      "file": "splash_developer_light.png"
+    },
+    {
+      "file": "developer_mobile_dark.png"
+    },
+    {
+      "file": "developer_portrait_closeup.png"
+    },
+    {
+      "file": "developer_mobile_light.png"
+    },
+    {
+      "file": "developer_desktop_dark.png"
+    },
+    {
+      "file": "developer_desktop_light.png"
+    },
+    {
+      "file": "launch_experience_settings.png"
+    },
+    {
+      "file": "developer_settings_entry.png"
+    },
+    {
+      "file": "developer_more_menu_entry.png"
+    }
+  ],
+  "verifiedBundle": {
+    "indexJs": "943.29 KB raw / 216.37 KB gz",
+    "developerProfilePageJs": "13.64 KB raw / 3.72 KB gz (lazy-loaded)"
+  },
+  "verifiedTests": {
+    "total": 243,
+    "suites": 29,
+    "passed": 243,
+    "failed": 0
+  },
+  "auditVulnerabilities": 0,
+  "nativeAndroidCompanion": "N/A (no android/ directory in workspace)",
+  "playwrightVideoNote": "Playwright bundled ffmpeg binary absent at /ms-playwright/ffmpeg-1013/ffmpeg-linux; captured high-DPI keyframe PNGs instead."
+}

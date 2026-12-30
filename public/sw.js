@@ -5,18 +5,18 @@
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
-const CACHE_NAME = `${CACHE_PREFIX}v5`;
+const CACHE_NAME = `${CACHE_PREFIX}v6`;
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/icon.svg',
-  '/logo.svg',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/pwa-maskable-192x192.png',
-  '/pwa-maskable-512x512.png',
-  '/apple-touch-icon.png',
+  '/manifest.json?v=v3-18.1',
+  '/icon.svg?v=v3-18.1',
+  '/logo.svg?v=v3-18.1',
+  '/pwa-192x192.png?v=v3-18.1',
+  '/pwa-512x512.png?v=v3-18.1',
+  '/pwa-maskable-192x192.png?v=v3-18.1',
+  '/pwa-maskable-512x512.png?v=v3-18.1',
+  '/apple-touch-icon.png?v=v3-18.1',
 ];
 
 function isCacheableResponse(request, response) {

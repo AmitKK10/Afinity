@@ -57,6 +57,7 @@ export type ChartPaletteMode = 'theme' | 'semantic';
 export type AnimationPreferenceId = 'standard' | 'reduced' | 'disabled';
 export type EffectIntensityId = 'minimal' | 'balanced' | 'premium' | 'cinematic';
 export type NavigationStyleId = 'classic' | 'floating' | 'elevated' | 'compact';
+export type LaunchModeId = 'cinematic' | 'signature' | 'minimal' | 'instant';
 
 export type PrimaryNavDestKey = 'home' | 'accounts' | 'investments' | 'credit' | 'cashflow';
 export type QuickActionTabKey = 'cash' | 'bank' | 'card' | 'investment' | 'khatabook';
@@ -102,6 +103,7 @@ export interface PortableAppearancePreferences {
   primaryNavDestinations?: PrimaryNavDestKey[];
   quickActionOrder?: QuickActionTabKey[];
   defaultReportingPeriod?: DefaultReportingPeriodId;
+  launchMode?: LaunchModeId;
 }
 
 /** Full runtime appearance preferences including device-local privacy mode */
@@ -274,6 +276,43 @@ export const NAVIGATION_STYLE_OPTIONS: ReadonlyArray<{
   },
 ];
 
+export const LAUNCH_MODE_OPTIONS: ReadonlyArray<{
+  id: LaunchModeId;
+  label: string;
+  durationLabel: string;
+  minDurationMs: number;
+  description: string;
+}> = [
+  {
+    id: 'cinematic',
+    label: 'Cinematic Launch',
+    durationLabel: '~4s',
+    minDurationMs: 4000,
+    description: 'Complete diamond crest stroke reveal, metallic shimmer, editorial wordmark, and developer attribution.',
+  },
+  {
+    id: 'signature',
+    label: 'Signature Launch',
+    durationLabel: '~3s',
+    minDurationMs: 3000,
+    description: 'Refined logo reveal, wordmark entrance, and developer attribution with brisk transition.',
+  },
+  {
+    id: 'minimal',
+    label: 'Minimal Launch',
+    durationLabel: '~1s',
+    minDurationMs: 1000,
+    description: 'Clean static crest and developer attribution with a brief settle once ready.',
+  },
+  {
+    id: 'instant',
+    label: 'Instant Launch',
+    durationLabel: '0s min',
+    minDurationMs: 0,
+    description: 'No artificial minimum duration. Dismisses immediately when the vault finishes initializing.',
+  },
+];
+
 export const DEFAULT_APPEARANCE_PREFERENCES: AppearancePreferences = {
   version: APPEARANCE_SCHEMA_VERSION,
   themeId: 'titanium_dark',
@@ -297,6 +336,7 @@ export const DEFAULT_APPEARANCE_PREFERENCES: AppearancePreferences = {
   primaryNavDestinations: [...DEFAULT_PRIMARY_NAV_DESTINATIONS],
   quickActionOrder: [...DEFAULT_QUICK_ACTION_ORDER],
   defaultReportingPeriod: '6M',
+  launchMode: 'cinematic',
   privacyMode: false,
 };
 
@@ -1329,6 +1369,7 @@ const VALID_NAVIGATION_STYLES = new Set<string>(['classic', 'floating', 'elevate
 const VALID_PRIMARY_NAV_DESTS = new Set<string>(DEFAULT_PRIMARY_NAV_DESTINATIONS);
 const VALID_QUICK_ACTION_TABS = new Set<string>(DEFAULT_QUICK_ACTION_ORDER);
 const VALID_REPORTING_PERIODS = new Set<string>(['1M', '3M', '6M', '1Y', 'ALL']);
+const VALID_LAUNCH_MODES = new Set<string>(['cinematic', 'signature', 'minimal', 'instant']);
 const FORBIDDEN_PROTO_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
 
 /** Sanitizes mobile primary dock destinations: always preserves 'home' & 'cashflow', no duplicates. */
@@ -1689,6 +1730,13 @@ export function sanitizeAppearancePreferences(
       ? (obj.defaultReportingPeriod as DefaultReportingPeriodId)
       : '6M';
 
+  const launchMode: LaunchModeId =
+    hasOwn('launchMode') &&
+    typeof obj.launchMode === 'string' &&
+    VALID_LAUNCH_MODES.has(obj.launchMode)
+      ? (obj.launchMode as LaunchModeId)
+      : 'cinematic';
+
   const privacyMode =
     options?.preservePrivacy === false
       ? false
@@ -1719,6 +1767,7 @@ export function sanitizeAppearancePreferences(
     primaryNavDestinations,
     quickActionOrder,
     defaultReportingPeriod,
+    launchMode,
     privacyMode,
   };
 }

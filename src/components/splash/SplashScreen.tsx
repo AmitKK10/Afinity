@@ -1,90 +1,353 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AfinityLogo } from '../brand/AfinityLogo';
 import { ShieldCheck } from 'lucide-react';
+import { LaunchModeId, EffectIntensityId, LAUNCH_MODE_OPTIONS } from '../../services/themeEngine';
+import { DEVELOPER_PROFILE } from '../../config/developerProfile';
 
 interface SplashScreenProps {
   onFinish: () => void;
   /** True once vault initialization has completed (or failed into the error UI). */
   isReady?: boolean;
+  /** User-configurable cold-start animation mode (default: cinematic ~4s). */
+  launchMode?: LaunchModeId;
+  /** Respects app appearance effect intensity. */
+  effectIntensity?: EffectIntensityId;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish, isReady = true }) => {
-  const [fadeState, setFadeState] = useState<'enter' | 'ready' | 'exit'>('enter');
+export const SplashScreen: React.FC<SplashScreenProps> = ({
+  onFinish,
+  isReady = true,
+  launchMode = 'cinematic',
+  effectIntensity = 'balanced',
+}) => {
+  const [exiting, setExiting] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [slowInit, setSlowInit] = useState(false);
   const finishedRef = useRef(false);
+  const mountTimeRef = useRef<number>(typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const isDisabledMotion =
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-animations') === 'disabled';
+
+  const modeConfig =
+    LAUNCH_MODE_OPTIONS.find((m) => m.id === launchMode) || LAUNCH_MODE_OPTIONS[0];
+
+  // Respect reduced-motion: never trap users in a long animated reveal when reduced motion is enabled
+  const effectiveMinMs = prefersReducedMotion || isDisabledMotion
+    ? Math.min(modeConfig.minDurationMs, 600)
+    : modeConfig.minDurationMs;
+
+  const exitDurationMs = prefersReducedMotion || isDisabledMotion || launchMode === 'instant' ? 0 : 420;
+  const isAnimated = !prefersReducedMotion && !isDisabledMotion && (launchMode === 'cinematic' || launchMode === 'signature');
+  const showShimmer = isAnimated && launchMode === 'cinematic' && effectIntensity !== 'minimal';
+
+  // Phase timings aligned to the selected launch mode
+  const isSignature = launchMode === 'signature';
+  const diamondDelay = isSignature ? '180ms' : '420ms';
+  const diamondDur = isSignature ? '750ms' : '950ms';
+  const archDelay = isSignature ? '480ms' : '820ms';
+  const archDur = isSignature ? '620ms' : '780ms';
+  const barDelay = isSignature ? '760ms' : '1180ms';
+  const barDur = isSignature ? '380ms' : '460ms';
+  const dotDelay = isSignature ? '880ms' : '1320ms';
+  const shimmerDelay = '1350ms';
+  const wordmarkDelay = isSignature ? '1150ms' : '1780ms';
+  const taglineDelay = isSignature ? '1420ms' : '2120ms';
+  const developerDelay = isSignature ? '1780ms' : '2520ms';
+
+  // Enforce selected minimum launch duration in parallel with real vault initialization
   useEffect(() => {
-    const readyTimer = setTimeout(() => {
-      setFadeState((prev) => (prev === 'enter' ? 'ready' : prev));
-    }, 80);
-    return () => clearTimeout(readyTimer);
+    if (effectiveMinMs <= 0) {
+      setMinElapsed(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setMinElapsed(true);
+    }, effectiveMinMs);
+    return () => clearTimeout(timer);
+  }, [effectiveMinMs]);
+
+  // Honest status hint if genuine initialization takes longer than 5s
+  useEffect(() => {
+    const slowTimer = setTimeout(() => {
+      setSlowInit(true);
+    }, 5000);
+    return () => clearTimeout(slowTimer);
   }, []);
 
+  // Dismiss ONLY when BOTH minimum sequence duration completed AND vault is genuinely ready
   useEffect(() => {
-    if (!isReady || finishedRef.current) return;
+    if (!minElapsed || !isReady || finishedRef.current) return;
 
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (exitDurationMs === 0) {
+      finishedRef.current = true;
+      const elapsed =
+        (typeof performance !== 'undefined' ? performance.now() : Date.now()) -
+        mountTimeRef.current;
+      if (typeof window !== 'undefined') {
+        (window as unknown as { __AFINITY_LAST_SPLASH_MS__?: number }).__AFINITY_LAST_SPLASH_MS__ =
+          Math.round(elapsed);
+      }
+      onFinish();
+      return;
+    }
 
-    const settleDelay = prefersReducedMotion ? 0 : 120;
-    const exitDuration = prefersReducedMotion ? 0 : 220;
-
-    let finishTimer: ReturnType<typeof setTimeout> | null = null;
-    const exitTimer = setTimeout(() => {
-      setFadeState('exit');
-      finishTimer = setTimeout(() => {
-        if (!finishedRef.current) {
-          finishedRef.current = true;
-          onFinish();
+    setExiting(true);
+    const finishTimer = setTimeout(() => {
+      if (!finishedRef.current) {
+        finishedRef.current = true;
+        const elapsed =
+          (typeof performance !== 'undefined' ? performance.now() : Date.now()) -
+          mountTimeRef.current;
+        if (typeof window !== 'undefined') {
+          (window as unknown as { __AFINITY_LAST_SPLASH_MS__?: number }).__AFINITY_LAST_SPLASH_MS__ =
+            Math.round(elapsed);
         }
-      }, exitDuration);
-    }, settleDelay);
+        onFinish();
+      }
+    }, exitDurationMs);
 
-    return () => {
-      clearTimeout(exitTimer);
-      if (finishTimer) clearTimeout(finishTimer);
-    };
-  }, [isReady, onFinish]);
+    return () => clearTimeout(finishTimer);
+  }, [minElapsed, isReady, exitDurationMs, onFinish]);
+
+  const progressPct =
+    launchMode === 'instant'
+      ? isReady
+        ? 100
+        : 65
+      : minElapsed && isReady
+      ? 100
+      : minElapsed
+      ? 88
+      : isReady
+      ? 82
+      : 54;
 
   return (
     <div
       id="afinity-splash-screen"
       data-testid="splash-screen"
+      data-launch-mode={launchMode}
+      data-ready={isReady ? 'true' : 'false'}
+      data-ui-v2=""
       role="status"
       aria-live="polite"
-      aria-label="Initializing personal financial vault"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-between p-8 bg-[var(--color-bg-base)] transition-opacity duration-200 motion-reduce:transition-none ${
-        fadeState === 'exit' ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+      aria-label="Opening Afinity financial command center"
+      className={[
+        'fixed inset-0 z-50 min-h-dvh flex flex-col items-center justify-between px-6 py-8 sm:py-12 overflow-hidden select-none',
+        'bg-[var(--color-bg-base)] transition-opacity ease-out motion-reduce:transition-none',
+        exiting ? 'opacity-0 pointer-events-none' : 'opacity-100',
+      ].join(' ')}
+      style={{
+        transitionDuration: `${exitDurationMs}ms`,
+        paddingTop: 'max(2rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(1.75rem, env(safe-area-inset-bottom, 0px))',
+      }}
     >
-      {/* Top spacer */}
-      <div className="h-10" />
+      {/* Subtle Theme-Aware Ambient Radial Light */}
+      <div
+        aria-hidden="true"
+        className={isAnimated ? 'af-splash-ambient pointer-events-none absolute inset-0' : 'pointer-events-none absolute inset-0'}
+        style={{
+          background:
+            'radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--color-accent-primary) 12%, transparent) 0%, transparent 56%)',
+        }}
+      />
 
-      {/* Center Branded Logo & Tagline */}
+      {/* Top safe spacer */}
+      <div className="h-4 sm:h-8 shrink-0" />
+
+      {/* Center Authoritative Afinity Diamond Crest & Editorial Wordmark */}
       <div className="relative z-10 flex flex-col items-center text-center">
-        <div>
-          <AfinityLogo size="xl" showWordmark={true} showTagline={true} />
+        {/* Emblem Plate matching AfinityLogo.tsx exactly */}
+        <div
+          className={[
+            'relative w-24 h-24 sm:w-28 sm:h-28 rounded-[22px] border flex items-center justify-center overflow-hidden',
+            isAnimated ? 'af-splash-crest' : '',
+          ].join(' ')}
+          style={{
+            backgroundColor: 'var(--color-bg-elevated)',
+            borderColor: 'var(--color-border-strong)',
+            color: 'var(--color-text-primary)',
+            boxShadow: 'var(--card-shadow)',
+          }}
+        >
+          {/* Metallic shimmer sweep (cinematic only, non-minimal) */}
+          {showShimmer && (
+            <div
+              aria-hidden="true"
+              className="af-splash-shimmer pointer-events-none absolute inset-y-0 w-10"
+              style={{
+                ['--af-shimmer-delay' as string]: shimmerDelay,
+                background:
+                  'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--color-accent-primary-hover) 28%, #ffffff 22%) 50%, transparent 100%)',
+              }}
+            />
+          )}
+
+          {/* Authoritative Afinity Monogram SVG (exact geometry from AfinityLogo.tsx) */}
+          <svg
+            viewBox="0 0 36 36"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            className="w-16 h-16 sm:w-20 sm:h-20 relative z-10"
+          >
+            {/* Outer architectural diamond crest (perimeter ≈ 86.3) */}
+            <path
+              d="M18 2.75L33.25 18L18 33.25L2.75 18L18 2.75Z"
+              stroke="var(--color-border-strong)"
+              strokeWidth="1.25"
+              className={isAnimated ? 'af-splash-stroke' : undefined}
+              style={
+                isAnimated
+                  ? ({
+                      ['--af-stroke-len' as string]: 90,
+                      ['--af-stroke-dur' as string]: diamondDur,
+                      ['--af-stroke-delay' as string]: diamondDelay,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            />
+            {/* Editorial A-arch glyph (length ≈ 31.1) */}
+            <path
+              d="M11.75 24.5L18 10.25L24.25 24.5"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="square"
+              strokeLinejoin="miter"
+              className={isAnimated ? 'af-splash-stroke' : undefined}
+              style={
+                isAnimated
+                  ? ({
+                      ['--af-stroke-len' as string]: 34,
+                      ['--af-stroke-dur' as string]: archDur,
+                      ['--af-stroke-delay' as string]: archDelay,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            />
+            {/* Burnished bronze apex crossbar (length = 8.2) */}
+            <path
+              d="M13.9 20.4H22.1"
+              stroke="var(--color-accent-primary-hover)"
+              strokeWidth="1.9"
+              strokeLinecap="square"
+              className={isAnimated ? 'af-splash-stroke' : undefined}
+              style={
+                isAnimated
+                  ? ({
+                      ['--af-stroke-len' as string]: 10,
+                      ['--af-stroke-dur' as string]: barDur,
+                      ['--af-stroke-delay' as string]: barDelay,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            />
+            {/* Apex dot */}
+            <circle
+              cx="18"
+              cy="6.75"
+              r="1.35"
+              fill="var(--color-accent-primary-hover)"
+              className={isAnimated ? 'af-splash-dot' : undefined}
+              style={
+                isAnimated
+                  ? ({ ['--af-dot-delay' as string]: dotDelay } as React.CSSProperties)
+                  : undefined
+              }
+            />
+          </svg>
         </div>
 
-        {/* Loading Progress Bar */}
-        <div className="w-44 h-1 bg-[var(--color-bg-pill)] rounded-full mt-10 overflow-hidden relative">
+        {/* Wordmark */}
+        <div
+          className={isAnimated ? 'af-splash-editorial mt-6 space-y-2' : 'mt-6 space-y-2'}
+          style={
+            isAnimated
+              ? ({ ['--af-in-delay' as string]: wordmarkDelay } as React.CSSProperties)
+              : undefined
+          }
+        >
+          <h1
+            className="text-4xl sm:text-5xl font-medium tracking-[-0.025em] font-heading leading-none"
+            style={{ color: 'var(--color-text-primary)' }}
+          >
+            <span style={{ color: 'var(--color-accent-primary-hover)' }}>A</span>
+            <span>finity</span>
+          </h1>
+        </div>
+
+        {/* Supporting Brand Tagline */}
+        <p
+          className={[
+            'mt-2.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[var(--color-text-muted)]',
+            isAnimated ? 'af-splash-editorial' : '',
+          ].join(' ')}
+          style={
+            isAnimated
+              ? ({ ['--af-in-delay' as string]: taglineDelay } as React.CSSProperties)
+              : undefined
+          }
+        >
+          Track · Analyze · Grow
+        </p>
+
+        {/* Subtle Hairline Progress Track */}
+        <div className="w-40 sm:w-44 h-[2px] bg-[var(--color-border-subtle)] rounded-full mt-8 overflow-hidden relative">
           <div
-            className="h-full bg-[var(--color-accent-primary)] rounded-full transition-all duration-200"
-            style={{ width: isReady ? '100%' : '72%', opacity: 0.85 }}
+            className="h-full bg-[var(--color-accent-primary)] rounded-full transition-all duration-500 ease-out"
+            style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        <p className="text-xs text-[var(--color-text-muted)] mt-3 font-medium">
-          {isReady ? 'Vault ready' : 'Initializing personal financial vault...'}
+        <p className="text-[11px] text-[var(--color-text-dim)] mt-3 font-medium min-h-[16px]">
+          {slowInit && !isReady
+            ? 'Finalizing local financial vault…'
+            : isReady && minElapsed
+            ? 'Ready'
+            : 'Private Wealth Ledger'}
         </p>
       </div>
 
-      {/* Footer Info */}
-      <div className="relative z-10 flex items-center gap-2 text-xs text-[var(--color-text-muted)] pb-safe">
-        <ShieldCheck className="w-4 h-4 text-[var(--color-positive)]" />
-        <span>Single-user local vault</span>
-      </div>
+      {/* Lower Developer Attribution Block (Guaranteed unclipped on short screens) */}
+      <footer
+        className={[
+          'relative z-10 flex flex-col items-center text-center gap-1.5 pt-2 shrink-0',
+          isAnimated ? 'af-splash-editorial' : '',
+        ].join(' ')}
+        style={
+          isAnimated
+            ? ({ ['--af-in-delay' as string]: developerDelay } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div className="flex flex-col items-center gap-0.5">
+          <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-[var(--color-text-dim)]">
+            {DEVELOPER_PROFILE.attributionLabel}
+          </span>
+          <span
+            id="splash-developer-name"
+            className="text-base sm:text-lg font-heading font-semibold tracking-[-0.01em] text-[var(--color-text-primary)]"
+          >
+            {DEVELOPER_PROFILE.name}
+          </span>
+        </div>
+
+        <p className="text-[11px] text-[var(--color-text-muted)] tracking-[0.02em]">
+          {DEVELOPER_PROFILE.splashTagline}
+        </p>
+
+        <div className="mt-1 inline-flex items-center gap-1.5 text-[10px] text-[var(--color-text-dim)]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+          <span>Local-first personal vault</span>
+        </div>
+      </footer>
     </div>
   );
 };

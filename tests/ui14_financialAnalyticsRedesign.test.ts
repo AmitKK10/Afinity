@@ -139,7 +139,7 @@ describe('UI 14 — Theme Contrast & Token Integrity', () => {
     assert.ok(splash.includes('isReady'));
     assert.ok(splash.includes('data-testid="splash-screen"'));
     assert.ok(splash.includes('id="afinity-splash-screen"'));
-    assert.ok(app.includes('<SplashScreen isReady={!isLoading || Boolean(loadError)}'));
+    assert.match(app, /<SplashScreen[\s\S]*?isReady=\{!isLoading \|\| Boolean\(loadError\)\}/);
   });
 });
 

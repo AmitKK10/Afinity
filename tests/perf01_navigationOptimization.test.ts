@@ -220,7 +220,7 @@ describe('PERF 01 — Navigation, Lazy Loading & Cashflow Optimization', () => {
 
     const swSrc = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
     assert.match(swSrc, /isImmutableHashedAsset/);
-    assert.match(swSrc, /\$\{CACHE_PREFIX\}v5/);
+    assert.match(swSrc, /\$\{CACHE_PREFIX\}v(?:[5-9]|\d{2,})/);
 
     const goalsCardSrc = fs.readFileSync(path.resolve('src/components/cashflow/FinancialGoalsCard.tsx'), 'utf8');
     assert.ok(!goalsCardSrc.includes('FinancialGoalFormModal'), 'FinancialGoalsCard must not eagerly import FinancialGoalFormModal');

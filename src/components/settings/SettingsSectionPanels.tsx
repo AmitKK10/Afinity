@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Database,
   Download,
@@ -19,6 +20,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Tags,
   Trash2,
   Upload,
@@ -37,6 +39,8 @@ import {
   DEFAULT_PRIMARY_NAV_DESTINATIONS,
   DEFAULT_QUICK_ACTION_ORDER,
   DefaultReportingPeriodId,
+  LAUNCH_MODE_OPTIONS,
+  LaunchModeId,
   NumberDisplayMode,
   NumberingSystemMode,
   exportPortableAppearanceJson,
@@ -46,6 +50,7 @@ import {
   resetSupportedSettingsOnly,
 } from '../../services/themeEngine';
 import { DEFAULT_DASHBOARD_ORDER } from '../../services/dashboardConfig';
+import { DEVELOPER_PROFILE } from '../../config/developerProfile';
 import { formatPriceUpdatedTime, formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import { DataManagementCenter } from './DataManagementCenter';
@@ -932,6 +937,64 @@ export const PerformanceAccessibilityPanel: React.FC<{
         </p>
       </div>
 
+      {/* Launch Experience Selector (UI 18.1) */}
+      <div
+        id="launch-experience-section"
+        className="p-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold font-heading text-[var(--color-text-primary)] inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Launch Experience</span>
+            </p>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              Choose the cold-start animated splash sequence. Internal navigation never replays the launch screen.
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold text-[var(--color-accent-primary)]">
+            {LAUNCH_MODE_OPTIONS.find((m) => m.id === (appearance.launchMode || 'cinematic'))?.durationLabel}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Application launch mode">
+          {LAUNCH_MODE_OPTIONS.map((opt) => {
+            const active = (appearance.launchMode || 'cinematic') === opt.id;
+            return (
+              <button
+                key={opt.id}
+                id={`launch-mode-${opt.id}`}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  updateAppearance({ launchMode: opt.id as LaunchModeId });
+                  onSuccessToast(`✓ Launch Experience set to ${opt.label}`);
+                }}
+                className={cn(
+                  'p-3.5 rounded-xl border text-left transition-colors cursor-pointer space-y-1',
+                  active
+                    ? 'border-[var(--color-accent-primary)] bg-[var(--color-accent-primary-soft)]'
+                    : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-hover)]'
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold font-heading text-[var(--color-text-primary)]">
+                    {opt.label}
+                  </span>
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-card)] text-[var(--color-text-secondary)] af-tabular-num">
+                    {opt.durationLabel}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+                  {opt.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="p-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] space-y-2 text-xs">
         <div className="flex items-center justify-between">
           <span className="font-semibold font-heading text-[var(--color-text-primary)]">
@@ -954,6 +1017,7 @@ export const PerformanceAccessibilityPanel: React.FC<{
 export const AppInfoResetsPanel: React.FC<{
   onOpenOnboarding: () => void;
   onNavigateWidgets: () => void;
+  onNavigateDeveloper?: () => void;
   onOpenClearDataConfirm: () => void;
   onOpenDemoDataConfirm: () => void;
   onCloseParent: () => void;
@@ -961,6 +1025,7 @@ export const AppInfoResetsPanel: React.FC<{
 }> = ({
   onOpenOnboarding,
   onNavigateWidgets,
+  onNavigateDeveloper,
   onOpenClearDataConfirm,
   onOpenDemoDataConfirm,
   onCloseParent,
@@ -1095,6 +1160,52 @@ export const AppInfoResetsPanel: React.FC<{
             <span>Guided Tour</span>
           </button>
         </div>
+      </div>
+
+      {/* Compact Developer Preview Card (UI 18.1) */}
+      <div
+        id="settings-developer-preview-card"
+        className="p-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-12 aspect-[4/5] rounded-xl overflow-hidden border border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)] shrink-0">
+            <img
+              src={DEVELOPER_PROFILE.portraitUrl}
+              alt={DEVELOPER_PROFILE.portraitAlt}
+              width={48}
+              height={60}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover object-[45%_30%] block"
+            />
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--color-accent-primary)]">
+              {DEVELOPER_PROFILE.attributionLabel}
+            </p>
+            <p className="text-sm font-semibold font-heading text-[var(--color-text-primary)] truncate">
+              {DEVELOPER_PROFILE.name}
+            </p>
+            <p className="text-[11px] text-[var(--color-text-muted)] truncate">
+              {DEVELOPER_PROFILE.shortRole}
+            </p>
+          </div>
+        </div>
+
+        {onNavigateDeveloper && (
+          <button
+            id="settings-view-developer-btn"
+            type="button"
+            onClick={() => {
+              onCloseParent();
+              onNavigateDeveloper();
+            }}
+            className="min-h-[42px] px-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-hover)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+          >
+            <span>View Developer Profile</span>
+            <ChevronRight className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+          </button>
+        )}
       </div>
 
       {/* 5 Clearly Separated Reset Operations */}

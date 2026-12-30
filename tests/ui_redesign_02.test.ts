@@ -73,7 +73,8 @@ test('UI Redesign 02: route alias resolution works accurately across BottomNav a
 
 test('UI Redesign 02: MORE_MENU_GROUPS preserves every original secondary navigation item key', () => {
   const groupedKeys = new Set(MORE_MENU_GROUPS.flatMap((g) => g.items.map((i) => i.key)));
-  assert.equal(groupedKeys.size, 16, 'Expected all 16 secondary navigation modules in MORE_MENU_GROUPS');
+  assert.equal(groupedKeys.size, 17, 'Expected all 16 original secondary navigation modules plus Developer Profile in MORE_MENU_GROUPS');
+  assert.ok(groupedKeys.has('developer'), 'Expected Developer Profile entry in MORE_MENU_GROUPS');
 
   for (const item of SECONDARY_NAV_ITEMS) {
     assert.ok(
