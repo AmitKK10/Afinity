@@ -1,0 +1,85 @@
+{
+  "benchmarks": [
+    {
+      "txCount": 100,
+      "summaryMs": 0.45,
+      "monthlySeriesMs": 1.15,
+      "comparisonMs": 0.61,
+      "annualFyMs": 1.2,
+      "categoryDonutMs": 0.29,
+      "dailyHeatmapMs": 8.63,
+      "accountWiseMs": 0.45,
+      "csvMs": 0.98,
+      "pdf120RowsMs": 148.2,
+      "csvBytes": 11821,
+      "totalCalcMs": 12.78
+    },
+    {
+      "txCount": 1254,
+      "summaryMs": 0.52,
+      "monthlySeriesMs": 0.53,
+      "comparisonMs": 0.25,
+      "annualFyMs": 1.35,
+      "categoryDonutMs": 0.96,
+      "dailyHeatmapMs": 1.1,
+      "accountWiseMs": 0.66,
+      "csvMs": 6.78,
+      "pdf120RowsMs": 124.84,
+      "csvBytes": 146896,
+      "totalCalcMs": 5.36
+    },
+    {
+      "txCount": 5000,
+      "summaryMs": 1.33,
+      "monthlySeriesMs": 1.48,
+      "comparisonMs": 0.41,
+      "annualFyMs": 2.88,
+      "categoryDonutMs": 24.9,
+      "dailyHeatmapMs": 2.55,
+      "accountWiseMs": 2.31,
+      "csvMs": 4.21,
+      "pdf120RowsMs": null,
+      "csvBytes": 234214,
+      "totalCalcMs": 35.85
+    },
+    {
+      "txCount": 10000,
+      "summaryMs": 3.45,
+      "monthlySeriesMs": 1.19,
+      "comparisonMs": 0.88,
+      "annualFyMs": 8.35,
+      "categoryDonutMs": 2.19,
+      "dailyHeatmapMs": 2.59,
+      "accountWiseMs": 1.77,
+      "csvMs": 5.5,
+      "pdf120RowsMs": null,
+      "csvBytes": 234214,
+      "totalCalcMs": 20.42
+    },
+    {
+      "txCount": 50000,
+      "summaryMs": 6.38,
+      "monthlySeriesMs": 4.9,
+      "comparisonMs": 3.55,
+      "annualFyMs": 14.02,
+      "categoryDonutMs": 14.91,
+      "dailyHeatmapMs": 4.28,
+      "accountWiseMs": 6.39,
+      "csvMs": 4.05,
+      "pdf120RowsMs": null,
+      "csvBytes": 234214,
+      "totalCalcMs": 54.43
+    }
+  ],
+  "pdfCheck": {
+    "editorial": {
+      "bytes": 192235,
+      "pages": 5
+    },
+    "maskedFy": {
+      "bytes": 104657,
+      "pages": 4
+    },
+    "maskedLeakCheck": true
+  }
+}

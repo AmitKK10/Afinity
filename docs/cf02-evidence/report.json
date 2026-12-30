@@ -1,0 +1,60 @@
+{
+  "generatedAt": "2026-12-30T17:26:33.322Z",
+  "checks": {
+    "seed": {
+      "ok": true,
+      "count": 85
+    },
+    "dbCountBefore": 89,
+    "overviewDark": {
+      "bgBase": "#110f0d",
+      "noHorizontalOverflow": true
+    },
+    "overviewLight": {
+      "bgBase": "#f6f3ed",
+      "noHorizontalOverflow": true
+    },
+    "comparisonDesktop": {
+      "visible": true
+    },
+    "annualIndianFy": {
+      "visible": true
+    },
+    "explorerMobile": {
+      "noHorizontalOverflow": true
+    },
+    "reportStudioDesktop": {
+      "url": "http://127.0.0.1:3000/#/cashflow/reports"
+    },
+    "reportStudioLightMobile": {
+      "noHorizontalOverflow": true
+    },
+    "dbCountAfter": 89,
+    "dbNeutralityPassed": true
+  },
+  "notFoundUrls": [
+    "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+    "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+    "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+    "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+    "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS"
+  ],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": [],
+  "screenshots": [
+    "01_overview_dark_mobile.png",
+    "02_overview_light_mobile.png",
+    "03_comparison_dashboard_desktop.png",
+    "04_annual_indian_fy_desktop.png",
+    "05_explorer_donut_heatmap_mobile.png",
+    "06_customization_modal_desktop.png",
+    "07_report_studio_config_desktop.png",
+    "08_report_studio_preview_light_mobile.png"
+  ]
+}

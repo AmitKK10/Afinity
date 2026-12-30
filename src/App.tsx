@@ -368,6 +368,18 @@ function LayoutWrapper() {
                 path="/cashflow/analytics"
                 element={<CashflowPage initialTab="analytics" onToast={(msg) => showToast(msg)} />}
               />
+              <Route
+                path="/cashflow/comparison"
+                element={<CashflowPage initialTab="comparison" onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/cashflow/annual"
+                element={<CashflowPage initialTab="annual" onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/cashflow/reports"
+                element={<CashflowPage initialTab="reports" onToast={(msg) => showToast(msg)} />}
+              />
 
               {/* Financial Health & Smart Insights (Task 16) */}
               <Route path="/health" element={<FinancialHealthPage />} />

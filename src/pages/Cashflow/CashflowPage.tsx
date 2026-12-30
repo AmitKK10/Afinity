@@ -4,8 +4,11 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   BarChart3,
+  Calendar,
   CalendarClock,
   ChevronRight,
+  FileText,
+  GitCompare,
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
@@ -72,7 +75,10 @@ import { cn } from '../../utils/cn';
 
 // Lazy-load secondary views and heavy workflow modals so opening Cashflow never parses/mounts unused trees
 const CashflowAnalyticsView = lazy(() =>
-  import('../../components/cashflow/CashflowAnalyticsView').then((m) => ({ default: m.CashflowAnalyticsView }))
+  import('../../components/cashflow/intelligence/CashflowIntelligenceView').then((m) => ({ default: m.CashflowIntelligenceView }))
+);
+const CashflowReportStudio = lazy(() =>
+  import('../../components/cashflow/intelligence/CashflowReportStudio').then((m) => ({ default: m.CashflowReportStudio }))
 );
 const CashflowUpcomingView = lazy(() =>
   import('../../components/cashflow/CashflowUpcomingView').then((m) => ({ default: m.CashflowUpcomingView }))
@@ -134,7 +140,7 @@ const MoneyManagerReconciliationModal = lazy(() =>
 
 interface CashflowPageProps {
   onToast?: (message: string) => void;
-  initialTab?: 'transactions' | 'analytics' | 'upcoming';
+  initialTab?: 'transactions' | 'analytics' | 'comparison' | 'annual' | 'reports' | 'upcoming';
 }
 
 export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab }) => {
@@ -145,20 +151,42 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
   const urlTab =
     searchParams.get('tab') ||
     searchParams.get('view') ||
-    (location.pathname.includes('/analytics')
+    (location.pathname.includes('/comparison')
+      ? 'comparison'
+      : location.pathname.includes('/annual')
+      ? 'annual'
+      : location.pathname.includes('/reports')
+      ? 'reports'
+      : location.pathname.includes('/analytics')
       ? 'analytics'
       : location.pathname.includes('/upcoming')
       ? 'upcoming'
       : null);
 
-  const [activeTab, setActiveTab] = useState<'transactions' | 'analytics' | 'upcoming'>(() => {
-    if (urlTab === 'upcoming' || initialTab === 'upcoming') return 'upcoming';
-    if (urlTab === 'analytics' || initialTab === 'analytics') return 'analytics';
+  type CashflowTabId = 'transactions' | 'analytics' | 'comparison' | 'annual' | 'reports' | 'upcoming';
+
+  const [activeTab, setActiveTab] = useState<CashflowTabId>(() => {
+    const candidate = urlTab || initialTab;
+    if (
+      candidate === 'upcoming' ||
+      candidate === 'analytics' ||
+      candidate === 'comparison' ||
+      candidate === 'annual' ||
+      candidate === 'reports'
+    ) {
+      return candidate;
+    }
     return 'transactions';
   });
 
   useEffect(() => {
-    if (location.pathname.includes('/upcoming') || initialTab === 'upcoming') {
+    if (location.pathname.includes('/comparison') || initialTab === 'comparison') {
+      setActiveTab('comparison');
+    } else if (location.pathname.includes('/annual') || initialTab === 'annual') {
+      setActiveTab('annual');
+    } else if (location.pathname.includes('/reports') || initialTab === 'reports') {
+      setActiveTab('reports');
+    } else if (location.pathname.includes('/upcoming') || initialTab === 'upcoming') {
       setActiveTab('upcoming');
     } else if (location.pathname.includes('/analytics') || initialTab === 'analytics') {
       setActiveTab('analytics');
@@ -982,17 +1010,20 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         aria-label="Cashflow sections"
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 min-w-0"
       >
-        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] w-full sm:w-auto max-w-full">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] w-full sm:w-auto max-w-full">
           {(
             [
               { id: 'transactions', label: 'Ledger', fullLabel: 'Transactions', icon: ArrowLeftRight },
+              { id: 'analytics', label: 'Analytics', fullLabel: 'Analytics', icon: BarChart3 },
+              { id: 'comparison', label: 'Compare', fullLabel: 'Comparison', icon: GitCompare },
+              { id: 'annual', label: 'Annual', fullLabel: 'Annual', icon: Calendar },
+              { id: 'reports', label: 'Reports', fullLabel: 'Reports', icon: FileText },
               {
                 id: 'upcoming',
                 label: 'Upcoming',
                 fullLabel: `Upcoming${pendingUpcomingOccurrences.length > 0 ? ` (${pendingUpcomingOccurrences.length})` : ''}`,
                 icon: CalendarClock,
               },
-              { id: 'analytics', label: 'Analytics', fullLabel: 'Analytics', icon: BarChart3 },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -1004,7 +1035,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                 id={`cashflow-view-${tab.id}-btn`}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'min-h-[40px] px-3 sm:px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap min-w-0',
+                  'min-h-[38px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0',
                   active
                     ? 'shadow-sm'
                     : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
@@ -1019,8 +1050,8 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                 }
               >
                 <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--color-accent-primary)]" />
-                <span className="sm:hidden truncate">{tab.label}</span>
-                <span className="hidden sm:inline truncate">{tab.fullLabel}</span>
+                <span className="sm:hidden">{tab.label}</span>
+                <span className="hidden sm:inline">{tab.fullLabel}</span>
               </button>
             );
           })}
@@ -1042,10 +1073,19 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
         </div>
       </nav>
 
-      {activeTab === 'analytics' ? (
+      {activeTab === 'analytics' || activeTab === 'comparison' || activeTab === 'annual' ? (
         <ErrorBoundary compact fallbackTitle="Cashflow analytics unavailable">
           <Suspense fallback={<PageSkeleton />}>
-            <CashflowAnalyticsView />
+            <CashflowAnalyticsView
+              initialFocus={activeTab === 'comparison' ? 'comparison' : activeTab === 'annual' ? 'annual' : 'overview'}
+              onOpenReports={() => setActiveTab('reports')}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      ) : activeTab === 'reports' ? (
+        <ErrorBoundary compact fallbackTitle="Cashflow report studio unavailable">
+          <Suspense fallback={<PageSkeleton />}>
+            <CashflowReportStudio onToast={onToast} />
           </Suspense>
         </ErrorBoundary>
       ) : activeTab === 'upcoming' ? (
