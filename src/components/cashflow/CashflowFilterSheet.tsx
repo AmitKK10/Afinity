@@ -210,6 +210,34 @@ export const CashflowFilterSheet: React.FC<CashflowFilterSheetProps> = ({
               className={inputClass}
             />
           </label>
+
+          {/* From Date */}
+          <label className="space-y-1.5 block">
+            <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+              From Date
+            </span>
+            <input
+              type="date"
+              aria-label="Filter from date"
+              value={criteria.startDate || ''}
+              onChange={(e) => onUpdate({ startDate: e.target.value })}
+              className={inputClass}
+            />
+          </label>
+
+          {/* To Date */}
+          <label className="space-y-1.5 block">
+            <span className="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+              To Date
+            </span>
+            <input
+              type="date"
+              aria-label="Filter to date"
+              value={criteria.endDate || ''}
+              onChange={(e) => onUpdate({ endDate: e.target.value })}
+              className={inputClass}
+            />
+          </label>
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-3 border-t border-[var(--color-divider)]">

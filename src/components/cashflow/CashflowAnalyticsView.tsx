@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   TrendingUp,
   TrendingDown,
@@ -68,6 +69,7 @@ import { cn } from '../../utils/cn';
 import { TransactionAuditInspectorModal } from './TransactionAuditInspectorModal';
 
 export const CashflowAnalyticsView: React.FC = () => {
+  const navigate = useNavigate();
   const {
     cashflowTransactions = [],
     transactionCategories = [],
@@ -106,12 +108,27 @@ export const CashflowAnalyticsView: React.FC = () => {
   // Drilldown category state
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
 
-  // Audit trail search & filter state
+  // Audit trail search, filter & pagination state
   const [auditSearchQuery, setAuditSearchQuery] = useState<string>('');
   const [auditTypeFilter, setAuditTypeFilter] = useState<string>('ALL');
+  const AUDIT_PAGE_SIZE = 25;
+  const [auditVisibleLimit, setAuditVisibleLimit] = useState<number>(AUDIT_PAGE_SIZE);
 
   // Inspection modal state
   const [inspectingTx, setInspectingTx] = useState<CashflowTransaction | null>(null);
+
+  useEffect(() => {
+    setAuditVisibleLimit(AUDIT_PAGE_SIZE);
+  }, [auditSearchQuery, auditTypeFilter, periodMode, customStartDate, customEndDate]);
+
+  const openLedgerDrilldown = (params: Record<string, string | undefined>) => {
+    const qs = new URLSearchParams();
+    qs.set('from', 'analytics');
+    Object.entries(params).forEach(([k, v]) => {
+      if (v && v.trim() !== '') qs.set(k, v);
+    });
+    navigate(`/cashflow?${qs.toString()}`);
+  };
 
   const monthNames = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -1334,14 +1351,40 @@ export const CashflowAnalyticsView: React.FC = () => {
 
                   {isExpanded && (
                     <div className="px-3.5 sm:px-4 pb-4 pt-3 border-t border-[var(--color-divider)] bg-[var(--color-bg-subtle)] space-y-2.5">
-                      <div className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
-                        Subcategory Breakdown
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+                          Subcategory Breakdown
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openLedgerDrilldown({
+                              type: 'EXPENSE',
+                              category: cat.categoryName,
+                              start: periodMode === 'all' ? undefined : startDate,
+                              end: periodMode === 'all' ? undefined : endDate,
+                            })
+                          }
+                          className="text-[11px] font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer"
+                        >
+                          View in Ledger →
+                        </button>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {cat.subcategories.map((sub) => (
-                          <div
+                          <button
+                            type="button"
                             key={sub.subcategoryId}
-                            className="p-3 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2 text-xs"
+                            onClick={() =>
+                              openLedgerDrilldown({
+                                type: 'EXPENSE',
+                                category: cat.categoryName,
+                                subcategory: sub.subcategoryName,
+                                start: periodMode === 'all' ? undefined : startDate,
+                                end: periodMode === 'all' ? undefined : endDate,
+                              })
+                            }
+                            className="p-3 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] hover:border-[var(--color-accent-primary)] flex items-center justify-between gap-2 text-xs text-left cursor-pointer transition-colors"
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="font-semibold text-[var(--color-text-primary)] truncate">
@@ -1359,7 +1402,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                                 {sub.count} tx{sub.count === 1 ? '' : 's'}
                               </div>
                             </div>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -1777,21 +1820,35 @@ export const CashflowAnalyticsView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {monthlyTrends.map((m) => (
-                <div key={m.monthKey} className={cn(nestedCardClass, 'p-3 space-y-1 text-xs af-tabular-num')}>
-                  <div className="font-semibold text-[var(--color-text-primary)]">{m.label}</div>
-                  <div className="text-[var(--color-positive)] text-[11px]">+{formatRupee(m.income)}</div>
-                  <div className="text-[var(--color-negative)] text-[11px]">−{formatRupee(m.expenses)}</div>
-                  <div
-                    className={cn(
-                      'text-[11px] font-semibold pt-1 border-t border-[var(--color-divider)]',
-                      m.net >= 0 ? 'text-[var(--color-accent-primary)]' : 'text-[var(--color-warning)]'
-                    )}
+              {monthlyTrends.map((m) => {
+                const [yrStr, moStr] = m.monthKey.split('-');
+                const yr = Number(yrStr);
+                const mo = Number(moStr);
+                const lastDay = yr && mo ? new Date(yr, mo, 0).getDate() : 31;
+                const mStart = `${m.monthKey}-01`;
+                const mEnd = `${m.monthKey}-${String(lastDay).padStart(2, '0')}`;
+                return (
+                  <button
+                    type="button"
+                    key={m.monthKey}
+                    onClick={() => openLedgerDrilldown({ start: mStart, end: mEnd })}
+                    title={`Open ${m.label} transactions in Ledger`}
+                    className={cn(nestedCardClass, 'p-3 space-y-1 text-xs af-tabular-num text-left hover:border-[var(--color-accent-primary)] cursor-pointer transition-colors')}
                   >
-                    Net: {m.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.net))}
-                  </div>
-                </div>
-              ))}
+                    <div className="font-semibold text-[var(--color-text-primary)]">{m.label}</div>
+                    <div className="text-[var(--color-positive)] text-[11px]">+{formatRupee(m.income)}</div>
+                    <div className="text-[var(--color-negative)] text-[11px]">−{formatRupee(m.expenses)}</div>
+                    <div
+                      className={cn(
+                        'text-[11px] font-semibold pt-1 border-t border-[var(--color-divider)]',
+                        m.net >= 0 ? 'text-[var(--color-accent-primary)]' : 'text-[var(--color-warning)]'
+                      )}
+                    >
+                      Net: {m.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.net))}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1820,9 +1877,12 @@ export const CashflowAnalyticsView: React.FC = () => {
               </div>
             )}
             <div>
-              <span className="text-[var(--color-text-muted)]">Daily Avg: </span>
+              <span className="text-[var(--color-text-muted)]">Avg / Active Day: </span>
               <span className="text-[var(--color-accent-primary)] font-semibold">
                 {formatRupee(dailyAverageExpense)}
+              </span>
+              <span className="text-[10.5px] text-[var(--color-text-dim)] ml-1">
+                ({dailySpendingTrend.length} spend day{dailySpendingTrend.length === 1 ? '' : 's'})
               </span>
             </div>
           </div>
@@ -1887,7 +1947,13 @@ export const CashflowAnalyticsView: React.FC = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
               {dailySpendingTrend.map((d) => (
-                <div key={d.date} className={cn(nestedCardClass, 'p-2.5 text-xs af-tabular-num space-y-0.5')}>
+                <button
+                  type="button"
+                  key={d.date}
+                  onClick={() => openLedgerDrilldown({ start: d.date, end: d.date })}
+                  title={`Open transactions on ${d.date}`}
+                  className={cn(nestedCardClass, 'p-2.5 text-xs af-tabular-num space-y-0.5 text-left hover:border-[var(--color-accent-primary)] cursor-pointer transition-colors')}
+                >
                   <div className="text-[10.5px] text-[var(--color-text-muted)]">{d.displayDate}</div>
                   <div className="font-semibold text-[var(--color-text-primary)]">{formatRupee(d.expenses)}</div>
                   {d.refunds > 0 && (
@@ -1896,9 +1962,12 @@ export const CashflowAnalyticsView: React.FC = () => {
                   {d.cashback > 0 && (
                     <div className="text-[10px] text-[var(--color-info)]">−{formatRupee(d.cashback)} cb</div>
                   )}
-                </div>
+                </button>
               ))}
             </div>
+            <p className="text-[11px] text-[var(--color-text-dim)]">
+              Days with no recorded expenses are omitted rather than shown as ₹0 spending. Tap any date tile to view that day&apos;s entries in the Ledger.
+            </p>
           </div>
         )}
       </section>
@@ -1911,7 +1980,7 @@ export const CashflowAnalyticsView: React.FC = () => {
             <span>Payment Source Analysis</span>
           </h2>
           <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-            Accounts funding purchases (Credit Card bill settlements excluded from expense count)
+            Recorded cashflow by funding source (Credit Card bill settlements excluded from expense count; historical cashflow does not represent live bank balance).
           </p>
         </div>
 
@@ -1948,12 +2017,26 @@ export const CashflowAnalyticsView: React.FC = () => {
 
                 <div className="pt-2.5 border-t border-[var(--color-divider)] space-y-1.5">
                   {src.entities.map((e, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-2 text-xs af-tabular-num">
-                      <span className="text-[var(--color-text-secondary)] truncate">{e.name}</span>
-                      <span className="text-[var(--color-text-primary)] font-medium shrink-0">
-                        {formatRupee(e.amount)}
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={() =>
+                        openLedgerDrilldown({
+                          type: 'EXPENSE',
+                          account: e.name,
+                          start: periodMode === 'all' ? undefined : startDate,
+                          end: periodMode === 'all' ? undefined : endDate,
+                        })
+                      }
+                      className="w-full flex items-center justify-between gap-2 text-xs af-tabular-num hover:text-[var(--color-accent-primary)] cursor-pointer text-left transition-colors"
+                    >
+                      <span className="text-[var(--color-text-secondary)] hover:text-[var(--color-accent-primary)] truncate">
+                        {e.name}
                       </span>
-                    </div>
+                      <span className="text-[var(--color-text-primary)] font-medium shrink-0">
+                        {formatRupee(e.amount)} →
+                      </span>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -2122,8 +2205,9 @@ export const CashflowAnalyticsView: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
-            {filteredAuditTransactions.map((tx) => (
+          <div className="space-y-2.5">
+          <div className="space-y-2">
+            {filteredAuditTransactions.slice(0, auditVisibleLimit).map((tx) => (
               <div
                 key={tx.id}
                 className={cn(
@@ -2239,6 +2323,33 @@ export const CashflowAnalyticsView: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+          {filteredAuditTransactions.length > AUDIT_PAGE_SIZE && (
+            <div className="pt-3 border-t border-[var(--color-divider)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)] af-tabular-num">
+              <span>
+                Showing <strong className="text-[var(--color-text-primary)]">{Math.min(auditVisibleLimit, filteredAuditTransactions.length).toLocaleString('en-IN')}</strong> of{' '}
+                <strong className="text-[var(--color-text-primary)]">{filteredAuditTransactions.length.toLocaleString('en-IN')}</strong> records
+              </span>
+              {auditVisibleLimit < filteredAuditTransactions.length ? (
+                <button
+                  type="button"
+                  id="audit-trail-load-more-btn"
+                  onClick={() => setAuditVisibleLimit((prev) => prev + AUDIT_PAGE_SIZE)}
+                  className="af-btn-secondary min-h-[36px] px-3 rounded-lg text-xs font-semibold cursor-pointer"
+                >
+                  Show {Math.min(AUDIT_PAGE_SIZE, filteredAuditTransactions.length - auditVisibleLimit)} more
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuditVisibleLimit(AUDIT_PAGE_SIZE)}
+                  className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer"
+                >
+                  Collapse to {AUDIT_PAGE_SIZE}
+                </button>
+              )}
+            </div>
+          )}
           </div>
         )}
       </section>

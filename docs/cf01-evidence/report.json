@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "seeded": {
+      "ok": true,
+      "count": 34,
+      "todayStr": "2026-12-28",
+      "prevYm": "2026-11"
+    },
+    "ledgerTopYMobile": 429,
+    "defaultModeIsJournal": true,
+    "ledgerHeaderMatches": "Transaction Ledger\n(37)",
+    "dailyTotalShowsFullCount": true,
+    "reconcileBtnText": "Reconcile (18)",
+    "monthPickerOpens": true,
+    "globalSearchSummaryVisible": true,
+    "searchHighlightMarkCount": 4,
+    "filterSheetDateInputs": true,
+    "rowMenuOpens": true,
+    "inspectorCopyDetailsVisible": true,
+    "inspectorCopyAmountVisible": true,
+    "inspectorFindSimilarVisible": true,
+    "analyticsAuditLoadMoreVisible": true,
+    "returnAnalyticsBannerVisible": true
+  },
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "overflows": {
+    "mobileDark": false,
+    "mobileLight": false,
+    "desktopDark": false,
+    "analyticsDesktop": false
+  },
+  "screenshots": [
+    "01_cashflow_journal_dark_mobile.png",
+    "02_cashflow_month_picker_mobile.png",
+    "03_cashflow_search_all_mobile.png",
+    "04_cashflow_filter_sheet_mobile.png",
+    "05_cashflow_row_menu_mobile.png",
+    "06_cashflow_detail_sheet_mobile.png",
+    "07_cashflow_journal_light_mobile.png",
+    "08_cashflow_journal_desktop.png",
+    "09_cashflow_analytics_drilldown_desktop.png",
+    "10_cashflow_drilldown_return_desktop.png"
+  ]
+}

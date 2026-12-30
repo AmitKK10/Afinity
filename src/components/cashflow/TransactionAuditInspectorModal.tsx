@@ -5,11 +5,14 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCopy,
   Coins,
   Copy,
   Gift,
+  Hash,
   Pencil,
   RotateCcw,
+  SearchCode,
   ShieldCheck,
   Target,
   Trash2,
@@ -33,6 +36,9 @@ interface TransactionAuditInspectorModalProps {
   balanceHistory?: BalanceHistoryRecord[];
   khatabookEntries?: KhatabookEntry[];
   onCopyTransaction?: (tx: CashflowTransaction) => void;
+  onCopyDetails?: (tx: CashflowTransaction) => void;
+  onCopyAmount?: (tx: CashflowTransaction) => void;
+  onFindSimilar?: (tx: CashflowTransaction) => void;
   onRefundTransaction?: (tx: CashflowTransaction) => void;
   onEditTrackingOnly?: (tx: CashflowTransaction) => void;
   onDeleteTrackingOnly?: (tx: CashflowTransaction) => void;
@@ -46,6 +52,9 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
   balanceHistory = [],
   khatabookEntries = [],
   onCopyTransaction,
+  onCopyDetails,
+  onCopyAmount,
+  onFindSimilar,
   onRefundTransaction,
   onEditTrackingOnly,
   onDeleteTrackingOnly,
@@ -288,64 +297,108 @@ export const TransactionAuditInspectorModal: React.FC<TransactionAuditInspectorM
         </div>
 
         {/* Contextual Actions Row */}
-        <div className="flex flex-wrap gap-2">
-          {onCopyTransaction && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onCopyTransaction(transaction);
-              }}
-              className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Copy as New Entry</span>
-            </button>
-          )}
-          {canRefund && onRefundTransaction && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onRefundTransaction(transaction);
-              }}
-              className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--color-positive)' }} />
-              <span>Record Refund</span>
-            </button>
-          )}
-          {isTrackingOnly && onEditTrackingOnly && (
-            <button
-              type="button"
-              id="inspector-edit-tracking-btn"
-              onClick={() => {
-                onClose();
-                onEditTrackingOnly(transaction);
-              }}
-              className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-              <span>Edit Tracking-Only</span>
-            </button>
-          )}
-          {isTrackingOnly && onDeleteTrackingOnly && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onDeleteTrackingOnly(transaction);
-              }}
-              className="min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--color-negative-soft)',
-                borderColor: 'var(--color-negative-border)',
-                color: 'var(--color-negative)',
-              }}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete Tracking-Only</span>
-            </button>
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap gap-2">
+            {onCopyDetails && (
+              <button
+                type="button"
+                id="inspector-copy-details-btn"
+                onClick={() => onCopyDetails(transaction)}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ClipboardCopy className="w-3.5 h-3.5" />
+                <span>Copy Details</span>
+              </button>
+            )}
+            {onCopyAmount && (
+              <button
+                type="button"
+                id="inspector-copy-amount-btn"
+                onClick={() => onCopyAmount(transaction)}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Hash className="w-3.5 h-3.5" />
+                <span>Copy Amount</span>
+              </button>
+            )}
+            {onFindSimilar && (
+              <button
+                type="button"
+                id="inspector-find-similar-btn"
+                onClick={() => {
+                  onClose();
+                  onFindSimilar(transaction);
+                }}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <SearchCode className="w-3.5 h-3.5" />
+                <span>Find Similar</span>
+              </button>
+            )}
+            {onCopyTransaction && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onCopyTransaction(transaction);
+                }}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Duplicate</span>
+              </button>
+            )}
+            {canRefund && onRefundTransaction && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRefundTransaction(transaction);
+                }}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" style={{ color: 'var(--color-positive)' }} />
+                <span>Record Refund</span>
+              </button>
+            )}
+            {isTrackingOnly && onEditTrackingOnly && (
+              <button
+                type="button"
+                id="inspector-edit-tracking-btn"
+                onClick={() => {
+                  onClose();
+                  onEditTrackingOnly(transaction);
+                }}
+                className="af-btn-secondary min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                <span>Edit Transaction</span>
+              </button>
+            )}
+            {isTrackingOnly && onDeleteTrackingOnly && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onDeleteTrackingOnly(transaction);
+                }}
+                className="min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--color-negative-soft)',
+                  borderColor: 'var(--color-negative-border)',
+                  color: 'var(--color-negative)',
+                }}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
+          {!isTrackingOnly && (
+            <p className="text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+              Direct field editing is restricted on Linked Accounting records to protect live bank, wallet, and credit card balances.
+              {canRefund ? ' Use Record Refund to adjust this outflow safely.' : ' Use authoritative reversal workflows if adjustments are required.'}
+            </p>
           )}
         </div>
 

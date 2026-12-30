@@ -1,6 +1,7 @@
-import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   BarChart3,
   CalendarClock,
@@ -13,17 +14,26 @@ import { Modal } from '../../components/ui/Modal';
 import { PageSkeleton } from '../../components/ui/PageState';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { repository } from '../../services/repository';
-import { formatFinancialDate, formatRupee } from '../../utils/formatters';
+import { formatFinancialDate, formatRupee, getGlobalDisplayPreferences } from '../../utils/formatters';
 import { formatLocalDateFull } from '../../utils/financialHorizon';
 import {
+  clearRecentCashflowSearches,
   computeCashflowOverview,
   computeCategorySpendingDistribution,
+  computeDailyTotalsMap,
+  copyTextSafely,
   exportCashflowTransactionsCsv,
   extractCashflowFacets,
   filterCashflowTransactions,
+  findSimilarTransactions,
+  formatTransactionAmountText,
+  formatTransactionSummaryText,
+  getAvailableCashflowYears,
   loadCashflowDisplayMode,
+  loadRecentCashflowSearches,
   resolvePeriodDateRange,
   saveCashflowDisplayMode,
+  saveRecentCashflowSearch,
   sortCashflowTransactions,
   toLocalDateKey,
   type CashflowDisplayMode,
@@ -152,11 +162,14 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       setActiveTab('upcoming');
     } else if (location.pathname.includes('/analytics') || initialTab === 'analytics') {
       setActiveTab('analytics');
+    } else if (location.pathname === '/cashflow' && !urlTab) {
+      setActiveTab('transactions');
     }
-  }, [location.pathname, initialTab]);
+  }, [location.pathname, initialTab, urlTab]);
 
   const {
     cashflowTransactions,
+    transactionCategories,
     khatabookEntries,
     auditEvents,
     balanceHistory,
@@ -173,34 +186,96 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     refreshAllData,
   } = useFinancialData();
 
-  // Persisted Ledger Display Mode (4 modes)
+  const isPrivacyMode = Boolean(getGlobalDisplayPreferences().privacyMode);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Persisted Ledger Display Mode (4 modes — defaults to Daily Journal for fresh preferences)
   const [displayMode, setDisplayMode] = useState<CashflowDisplayMode>(() => loadCashflowDisplayMode());
   const handleDisplayModeChange = useCallback((mode: CashflowDisplayMode) => {
     setDisplayMode(mode);
     saveCashflowDisplayMode(mode);
   }, []);
 
+  // Compact header: monthly insights collapsed by default so Daily Ledger sits near the top
+  const [isDetailsExpanded, setIsDetailsExpanded] = useState<boolean>(false);
+
   // Reporting Period State
-  const [periodPreset, setPeriodPreset] = useState<CashflowPeriodPreset>('this_month');
+  const [periodPreset, setPeriodPreset] = useState<CashflowPeriodPreset>(() => {
+    const startParam = searchParams.get('start');
+    const endParam = searchParams.get('end');
+    if (startParam || endParam) return 'custom';
+    return 'this_month';
+  });
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-  const [customStartDate, setCustomStartDate] = useState<string>('');
-  const [customEndDate, setCustomEndDate] = useState<string>('');
+  const [customStartDate, setCustomStartDate] = useState<string>(() => searchParams.get('start') || '');
+  const [customEndDate, setCustomEndDate] = useState<string>(() => searchParams.get('end') || '');
 
   // Actual vs Upcoming toggle within Ledger
   const [transactionFilter, setTransactionFilter] = useState<'actual' | 'upcoming'>('actual');
 
-  // Search, Filters & Sorting
+  // Search, Scope, Recent Searches, Filters & Sorting
   const [searchQuery, setSearchQuery] = useState<string>(() => searchParams.get('search') || '');
+  const [searchScope, setSearchScope] = useState<'period' | 'all'>('period');
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentCashflowSearches());
+  const previousScopePresetRef = useRef<{ preset: CashflowPeriodPreset; start: string; end: string } | null>(null);
+
   const [sourceFilter, setSourceFilter] = useState<CashflowSourceFilter>('ALL');
-  const [typeFilter, setTypeFilter] = useState<CashflowFilterCriteria['typeFilter']>('ALL');
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [subcategoryFilter, setSubcategoryFilter] = useState<string>('ALL');
-  const [accountFilter, setAccountFilter] = useState<string>('ALL');
+  const [typeFilter, setTypeFilter] = useState<CashflowFilterCriteria['typeFilter']>(() => {
+    const t = searchParams.get('type');
+    if (t === 'INCOME' || t === 'EXPENSE' || t === 'TRANSFER' || t === 'CARD_PAYMENT' || t === 'INVESTMENT' || t === 'REFUNDED' || t === 'CASHBACK' || t === 'SMART_SPLIT') {
+      return t;
+    }
+    return 'ALL';
+  });
+  const [categoryFilter, setCategoryFilter] = useState<string>(() => searchParams.get('category') || 'ALL');
+  const [subcategoryFilter, setSubcategoryFilter] = useState<string>(() => searchParams.get('subcategory') || 'ALL');
+  const [accountFilter, setAccountFilter] = useState<string>(() => searchParams.get('account') || 'ALL');
   const [batchFilter, setBatchFilter] = useState<string>('ALL');
   const [minAmount, setMinAmount] = useState<string>('');
   const [maxAmount, setMaxAmount] = useState<string>('');
   const [sortBy, setSortBy] = useState<CashflowSortOption>('newest');
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState<boolean>(false);
+
+  // Drill-down from Cashflow Analytics & Similar Transactions state
+  const [fromAnalytics, setFromAnalytics] = useState<boolean>(() => searchParams.get('from') === 'analytics');
+  const [similarContext, setSimilarContext] = useState<{ label: string; ids: Set<string>; count: number } | null>(null);
+
+  // Sync URL query params when navigating from Cashflow Analytics drill-downs
+  useEffect(() => {
+    const fromParam = searchParams.get('from');
+    const qCat = searchParams.get('category');
+    const qSub = searchParams.get('subcategory');
+    const qAcc = searchParams.get('account');
+    const qType = searchParams.get('type');
+    const qStart = searchParams.get('start');
+    const qEnd = searchParams.get('end');
+    const qSearch = searchParams.get('search');
+    if (!fromParam && !qCat && !qSub && !qAcc && !qType && !qStart && !qEnd && !qSearch) return;
+    setFromAnalytics(fromParam === 'analytics');
+    if (qCat) setCategoryFilter(qCat);
+    if (qSub) setSubcategoryFilter(qSub);
+    if (qAcc) setAccountFilter(qAcc);
+    if (
+      qType === 'INCOME' ||
+      qType === 'EXPENSE' ||
+      qType === 'TRANSFER' ||
+      qType === 'CARD_PAYMENT' ||
+      qType === 'INVESTMENT' ||
+      qType === 'REFUNDED' ||
+      qType === 'CASHBACK' ||
+      qType === 'SMART_SPLIT'
+    ) {
+      setTypeFilter(qType);
+    }
+    if (qSearch !== null) setSearchQuery(qSearch);
+    if (qStart || qEnd) {
+      setPeriodPreset('custom');
+      setCustomStartDate(qStart || '');
+      setCustomEndDate(qEnd || '');
+    }
+    setActiveTab('transactions');
+    setTransactionFilter('actual');
+  }, [searchParams]);
 
   // Modal States
   const [isAddExpenseModalOpen, setIsAddExpenseModalOpen] = useState(false);
@@ -290,6 +365,119 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     setSelectedDate(new Date());
   };
 
+  const availableYears = useMemo(
+    () => getAvailableCashflowYears(cashflowTransactions || [], todayRef.getFullYear()),
+    [cashflowTransactions, todayRef]
+  );
+
+  const handleSelectMonthYear = useCallback((year: number, monthIndex: number) => {
+    setSearchScope('period');
+    setPeriodPreset('this_month');
+    setSelectedDate(new Date(year, monthIndex, 1));
+  }, []);
+
+  const handleSearchScopeChange = useCallback(
+    (nextScope: 'period' | 'all') => {
+      if (nextScope === 'all' && searchScope === 'period') {
+        previousScopePresetRef.current = {
+          preset: periodPreset,
+          start: customStartDate,
+          end: customEndDate,
+        };
+      } else if (nextScope === 'period' && previousScopePresetRef.current) {
+        const prev = previousScopePresetRef.current;
+        setPeriodPreset(prev.preset);
+        setCustomStartDate(prev.start);
+        setCustomEndDate(prev.end);
+        previousScopePresetRef.current = null;
+      }
+      setSearchScope(nextScope);
+    },
+    [searchScope, periodPreset, customStartDate, customEndDate]
+  );
+
+  const handleSaveRecentSearch = useCallback(
+    (query: string) => {
+      const next = saveRecentCashflowSearch(query, isPrivacyMode);
+      setRecentSearches(next);
+    },
+    [isPrivacyMode]
+  );
+
+  const handleClearRecentSearches = useCallback(() => {
+    clearRecentCashflowSearches();
+    setRecentSearches([]);
+  }, []);
+
+  const handleFocusSearch = useCallback(() => {
+    setActiveTab('transactions');
+    setTransactionFilter('actual');
+    setTimeout(() => {
+      searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      searchInputRef.current?.focus();
+    }, 60);
+  }, []);
+
+  const handleCopyDetails = useCallback(
+    async (tx: CashflowTransaction) => {
+      const text = formatTransactionSummaryText(tx, { privacyMode: isPrivacyMode });
+      const ok = await copyTextSafely(text);
+      onToast?.(
+        ok
+          ? isPrivacyMode
+            ? 'Copied redacted transaction summary (Privacy Mode).'
+            : 'Transaction details copied to clipboard.'
+          : 'Unable to copy to clipboard.'
+      );
+    },
+    [isPrivacyMode, onToast]
+  );
+
+  const handleCopyAmount = useCallback(
+    async (tx: CashflowTransaction) => {
+      const text = formatTransactionAmountText(tx, { privacyMode: isPrivacyMode });
+      const ok = await copyTextSafely(text);
+      onToast?.(
+        ok
+          ? isPrivacyMode
+            ? 'Copied masked amount (Privacy Mode).'
+            : `Copied ${text}.`
+          : 'Unable to copy amount.'
+      );
+    },
+    [isPrivacyMode, onToast]
+  );
+
+  const handleCopyMultipleDetails = useCallback(
+    async (text: string, count: number) => {
+      const ok = await copyTextSafely(text);
+      onToast?.(
+        ok
+          ? `Copied details for ${count} transaction${count === 1 ? '' : 's'}.`
+          : 'Unable to copy selected details.'
+      );
+    },
+    [onToast]
+  );
+
+  const handleFindSimilar = useCallback(
+    (tx: CashflowTransaction) => {
+      const result = findSimilarTransactions(tx, cashflowTransactions || []);
+      setSimilarContext({
+        label: result.queryHint || tx.categoryName || 'Transaction',
+        ids: new Set(result.matches.map((m) => m.id)),
+        count: result.matches.length,
+      });
+      handleSearchScopeChange('all');
+      setActiveTab('transactions');
+      setTransactionFilter('actual');
+      onToast?.(
+        `Found ${result.matches.length.toLocaleString('en-IN')} similar transaction${result.matches.length === 1 ? '' : 's'}.`
+      );
+    },
+    [cashflowTransactions, handleSearchScopeChange, onToast]
+  );
+
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
     setSourceFilter('ALL');
@@ -300,7 +488,9 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     setBatchFilter('ALL');
     setMinAmount('');
     setMaxAmount('');
-  }, []);
+    setSimilarContext(null);
+    if (searchScope === 'all') handleSearchScopeChange('period');
+  }, [searchScope, handleSearchScopeChange]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -335,11 +525,11 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     }));
   }, [settings?.moneyManagerImportBatches]);
 
-  // Filter & Sort transactions
+  // Filter & Sort transactions (respects global All Time search scope and Find Similar)
   const filterCriteria: CashflowFilterCriteria = useMemo(
     () => ({
-      startDate: dateRange.startDate,
-      endDate: dateRange.endDate,
+      startDate: searchScope === 'all' ? '' : dateRange.startDate,
+      endDate: searchScope === 'all' ? '' : dateRange.endDate,
       sourceFilter,
       typeFilter,
       categoryFilter,
@@ -351,6 +541,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       searchQuery: deferredSearchQuery,
     }),
     [
+      searchScope,
       dateRange.startDate,
       dateRange.endDate,
       sourceFilter,
@@ -365,15 +556,36 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
     ]
   );
 
-  const filteredTransactions = useMemo(
-    () => filterCashflowTransactions(cashflowTransactions || [], filterCriteria),
-    [cashflowTransactions, filterCriteria]
-  );
+  const filteredTransactions = useMemo(() => {
+    const base = filterCashflowTransactions(cashflowTransactions || [], filterCriteria);
+    if (similarContext) {
+      return base.filter((tx) => similarContext.ids.has(tx.id));
+    }
+    return base;
+  }, [cashflowTransactions, filterCriteria, similarContext]);
 
   const sortedTransactions = useMemo(
     () => sortCashflowTransactions(filteredTransactions, sortBy),
     [filteredTransactions, sortBy]
   );
+
+  // Full-period/full-filtered daily totals independent of pagination slices
+  const fullDailyTotalsMap = useMemo(
+    () => computeDailyTotalsMap(sortedTransactions),
+    [sortedTransactions]
+  );
+
+  const dateRangeSummary = useMemo(() => {
+    if (sortedTransactions.length === 0) return null;
+    let minDate = String(sortedTransactions[0].date || '').slice(0, 10);
+    let maxDate = minDate;
+    for (let i = 1; i < sortedTransactions.length; i++) {
+      const d = String(sortedTransactions[i].date || '').slice(0, 10);
+      if (d && d < minDate) minDate = d;
+      if (d && d > maxDate) maxDate = d;
+    }
+    return minDate && maxDate ? { minDate, maxDate } : null;
+  }, [sortedTransactions]);
 
   // Overview stats for active period & previous month comparison
   const overview = useMemo(
@@ -851,21 +1063,69 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           </Suspense>
         </ErrorBoundary>
       ) : (
-        <div className="space-y-5 min-w-0">
-          {/* 1. Flagship Cashflow Command Center Hero */}
+        <div className="space-y-4 min-w-0">
+          {fromAnalytics && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border border-[var(--color-border-strong)] bg-[var(--color-accent-primary-soft)] text-xs">
+              <button
+                type="button"
+                id="cashflow-return-analytics-btn"
+                onClick={() => {
+                  setFromAnalytics(false);
+                  navigate('/cashflow/analytics');
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Return to Cashflow Analytics</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFromAnalytics(false);
+                  handleResetFilters();
+                }}
+                className="text-[11px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] cursor-pointer"
+              >
+                Clear drill-down
+              </button>
+            </div>
+          )}
+
+          {/* 1. Compact Cashflow Header & Month/Year Navigator */}
           <CashflowHero
             overview={overview}
             periodPreset={periodPreset}
+            selectedDate={selectedDate}
+            availableYears={availableYears}
             dateRange={dateRange}
             customStartDate={customStartDate}
             customEndDate={customEndDate}
             defaultRecordingMode={defaultRecordingMode}
             mmImportedCount={mmImportedCount}
             hasActiveTransactions={sortedTransactions.length > 0}
-            onPeriodPresetChange={setPeriodPreset}
-            onPrevMonth={handlePrevMonth}
-            onNextMonth={handleNextMonth}
-            onResetCurrentMonth={handleResetCurrentMonth}
+            activeFilterCount={activeFilterCount}
+            hasSearchQuery={Boolean(searchQuery.trim())}
+            isDetailsExpanded={isDetailsExpanded}
+            onToggleDetails={() => setIsDetailsExpanded((prev) => !prev)}
+            onFocusSearch={handleFocusSearch}
+            onOpenFilters={() => setIsFilterSheetOpen(true)}
+            onPeriodPresetChange={(preset) => {
+              if (searchScope === 'all') setSearchScope('period');
+              setPeriodPreset(preset);
+            }}
+            onSelectMonthYear={handleSelectMonthYear}
+            onPrevMonth={() => {
+              if (searchScope === 'all') setSearchScope('period');
+              handlePrevMonth();
+            }}
+            onNextMonth={() => {
+              if (searchScope === 'all') setSearchScope('period');
+              handleNextMonth();
+            }}
+            onResetCurrentMonth={() => {
+              if (searchScope === 'all') setSearchScope('period');
+              handleResetCurrentMonth();
+            }}
             onCustomStartChange={setCustomStartDate}
             onCustomEndChange={setCustomEndDate}
             onToggleRecordingMode={handleToggleDefaultRecordingMode}
@@ -883,15 +1143,17 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
             onOpenCategories={() => navigate('/categories')}
           />
 
-          {/* 2. Monthly / Period Overview */}
-          <CashflowMonthlyOverview
-            overview={overview}
-            previousOverview={previousOverview}
-            periodLabel={dateRange.label}
-            previousPeriodLabel={previousMonthRange?.label || null}
-            isIncompleteCurrentMonth={dateRange.isIncompleteCurrentMonth}
-            onSelectTransaction={handleSelectTxById}
-          />
+          {/* 2. Collapsible Monthly / Period Overview (keeps Daily Ledger near top by default) */}
+          {isDetailsExpanded && (
+            <CashflowMonthlyOverview
+              overview={overview}
+              previousOverview={previousOverview}
+              periodLabel={dateRange.label}
+              previousPeriodLabel={previousMonthRange?.label || null}
+              isIncompleteCurrentMonth={dateRange.isIncompleteCurrentMonth}
+              onSelectTransaction={handleSelectTxById}
+            />
+          )}
 
           {/* 3. Main Workspace: Transaction Ledger + Spending Distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
@@ -900,21 +1162,43 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
                 transactions={sortedTransactions}
                 occurrences={periodOccurrences}
                 khatabookEntries={khatabookEntries || []}
+                categories={transactionCategories || []}
+                fullDailyTotalsMap={fullDailyTotalsMap}
+                filteredOverview={overview}
+                dateRangeSummary={dateRangeSummary}
                 transactionFilter={transactionFilter}
                 displayMode={displayMode}
                 searchQuery={searchQuery}
+                searchScope={searchScope}
                 sourceFilter={sourceFilter}
                 sortBy={sortBy}
                 activeFilterCount={activeFilterCount}
-                periodLabel={dateRange.label}
+                periodLabel={searchScope === 'all' ? 'All Time' : dateRange.label}
+                isFiltered={activeFilterCount > 0}
+                isPrivacyMode={isPrivacyMode}
+                recentSearches={recentSearches}
+                similarContext={similarContext ? { label: similarContext.label, count: similarContext.count } : null}
+                searchInputRef={searchInputRef}
                 onTransactionFilterChange={setTransactionFilter}
                 onDisplayModeChange={handleDisplayModeChange}
                 onSearchChange={setSearchQuery}
+                onSearchScopeChange={handleSearchScopeChange}
+                onSaveRecentSearch={handleSaveRecentSearch}
+                onClearRecentSearches={handleClearRecentSearches}
+                onClearSimilar={() => {
+                  setSimilarContext(null);
+                  if (searchScope === 'all') handleSearchScopeChange('period');
+                }}
                 onSourceFilterChange={setSourceFilter}
                 onSortChange={setSortBy}
                 onOpenFilterSheet={() => setIsFilterSheetOpen(true)}
                 onResetFilters={handleResetFilters}
                 onCopyTransaction={handleCopyTransaction}
+                onCopyDetails={handleCopyDetails}
+                onCopyAmount={handleCopyAmount}
+                onCopyMultipleDetails={handleCopyMultipleDetails}
+                onFindSimilar={handleFindSimilar}
+                onEditTrackingOnly={(tx) => setEditingTrackingTx(tx)}
                 onRefundTransaction={(tx) => setRefundingTransaction(tx)}
                 onInspectTransaction={(tx) => setInspectingTransaction(tx)}
                 onDeleteTrackingOnlyTransaction={(tx) => setDeletingTx(tx)}
@@ -1051,6 +1335,16 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
               if (patch.batchFilter !== undefined) setBatchFilter(patch.batchFilter);
               if (patch.minAmount !== undefined) setMinAmount(patch.minAmount);
               if (patch.maxAmount !== undefined) setMaxAmount(patch.maxAmount);
+              if (patch.startDate !== undefined) {
+                setPeriodPreset('custom');
+                setSearchScope('period');
+                setCustomStartDate(patch.startDate);
+              }
+              if (patch.endDate !== undefined) {
+                setPeriodPreset('custom');
+                setSearchScope('period');
+                setCustomEndDate(patch.endDate);
+              }
             }}
             onReset={handleResetFilters}
           />
@@ -1228,6 +1522,9 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
             balanceHistory={balanceHistory}
             khatabookEntries={khatabookEntries}
             onCopyTransaction={handleCopyTransaction}
+            onCopyDetails={handleCopyDetails}
+            onCopyAmount={handleCopyAmount}
+            onFindSimilar={handleFindSimilar}
             onRefundTransaction={(tx) => setRefundingTransaction(tx)}
             onEditTrackingOnly={(tx) => setEditingTrackingTx(tx)}
             onDeleteTrackingOnly={(tx) => setDeletingTx(tx)}

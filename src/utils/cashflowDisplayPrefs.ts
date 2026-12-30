@@ -64,10 +64,13 @@ export function sanitizeCashflowDisplayMode(value: unknown): CashflowDisplayMode
 
 export function loadCashflowDisplayMode(): CashflowDisplayMode {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return 'editorial';
-    return sanitizeCashflowDisplayMode(window.localStorage.getItem(CASHFLOW_DISPLAY_MODE_KEY));
+    if (typeof window === 'undefined' || !window.localStorage) return 'journal';
+    const raw = window.localStorage.getItem(CASHFLOW_DISPLAY_MODE_KEY);
+    // CF 01: Offer Daily Journal as recommended default for fresh preferences while preserving saved choices
+    if (raw === null) return 'journal';
+    return sanitizeCashflowDisplayMode(raw);
   } catch {
-    return 'editorial';
+    return 'journal';
   }
 }
 
@@ -115,12 +118,12 @@ export interface CashflowDateRange {
   isIncompleteCurrentMonth: boolean;
 }
 
-const MONTH_NAMES = [
+export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-const SHORT_MONTH_NAMES = [
+export const SHORT_MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
@@ -131,21 +134,38 @@ export function formatShortLocalDate(dateKey: string): string {
   return `${dt.getDate()} ${SHORT_MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}`;
 }
 
-export function formatDayHeading(dateKey: string, refDate: Date = new Date()): { title: string; subtitle: string } {
+export function formatDayHeading(
+  dateKey: string,
+  refDate: Date = new Date()
+): { title: string; subtitle: string; relativeTag?: 'Today' | 'Yesterday'; weekday: string } {
   const dt = parseLocalDateKey(dateKey);
-  if (!dt) return { title: dateKey, subtitle: '' };
+  if (!dt) return { title: dateKey, subtitle: '', weekday: '' };
   const todayKey = toLocalDateKey(refDate);
   const yesterday = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - 1);
   const yesterdayKey = toLocalDateKey(yesterday);
-  const formatted = dt.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+  const fullFormatted = `${dt.getDate()} ${MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}`;
   const weekday = dt.toLocaleDateString('en-IN', { weekday: 'long' });
-  if (dateKey === todayKey) return { title: 'Today', subtitle: `${weekday}, ${formatted}` };
-  if (dateKey === yesterdayKey) return { title: 'Yesterday', subtitle: `${weekday}, ${formatted}` };
-  return { title: formatted, subtitle: weekday };
+  if (dateKey === todayKey) {
+    return { title: fullFormatted, subtitle: weekday, relativeTag: 'Today', weekday };
+  }
+  if (dateKey === yesterdayKey) {
+    return { title: fullFormatted, subtitle: weekday, relativeTag: 'Yesterday', weekday };
+  }
+  return { title: fullFormatted, subtitle: weekday, weekday };
+}
+
+/** Collect distinct years present in transactions plus current year for the Month & Year picker. */
+export function getAvailableCashflowYears(
+  transactions: CashflowTransaction[],
+  refYear: number = new Date().getFullYear()
+): number[] {
+  const years = new Set<number>([refYear - 1, refYear, refYear + 1]);
+  for (let i = 0; i < (transactions || []).length; i++) {
+    const raw = String(transactions[i]?.date || '').slice(0, 4);
+    const y = Number(raw);
+    if (Number.isInteger(y) && y >= 2000 && y <= 2100) years.add(y);
+  }
+  return Array.from(years).sort((a, b) => b - a);
 }
 
 export function resolvePeriodDateRange(
@@ -311,11 +331,19 @@ export interface CashflowFilterCriteria {
   searchQuery: string;
 }
 
+export function tokenizeSearchQuery(query: string): string[] {
+  return String(query || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 export function filterCashflowTransactions(
   transactions: CashflowTransaction[],
   criteria: CashflowFilterCriteria
 ): CashflowTransaction[] {
-  const q = criteria.searchQuery.trim().toLowerCase();
+  const tokens = tokenizeSearchQuery(criteria.searchQuery);
   const minVal = criteria.minAmount !== undefined && criteria.minAmount !== '' ? Number(criteria.minAmount) : null;
   const maxVal = criteria.maxAmount !== undefined && criteria.maxAmount !== '' ? Number(criteria.maxAmount) : null;
   const hasMin = minVal !== null && Number.isFinite(minVal);
@@ -365,14 +393,20 @@ export function filterCashflowTransactions(
     if (hasMin && amt < (minVal as number)) return false;
     if (hasMax && amt > (maxVal as number)) return false;
 
-    if (q) {
+    if (tokens.length > 0) {
+      const monthIdx = txDate.length >= 7 ? Number(txDate.slice(5, 7)) - 1 : -1;
+      const monthLabel = monthIdx >= 0 && monthIdx < 12 ? MONTH_NAMES[monthIdx] : '';
+      const amtStr = Number.isFinite(amt) ? `${amt} ${roundPaise(amt).toFixed(2)}` : '';
       const haystack = [
+        tx.id,
         tx.description,
         tx.merchant,
         tx.notes,
         tx.sourceNote,
         tx.categoryName,
         tx.subcategoryName,
+        tx.sourceCategoryName,
+        tx.sourceSubcategoryName,
         tx.paymentSourceName,
         tx.destinationName,
         tx.sourceAccountName,
@@ -381,12 +415,19 @@ export function filterCashflowTransactions(
         tx.sourceTransactionId,
         tx.importBatchId,
         tx.type,
-        tx.date,
+        tx.type === 'CARD_PAYMENT' ? 'card payment credit bill' : '',
+        tx.source === 'MONEY_MANAGER' ? 'money manager import' : 'native afinity',
+        tx.balanceImpactMode === 'TRACKING_ONLY' ? 'tracking only' : 'linked accounting',
+        txDate,
+        monthLabel,
+        amtStr,
       ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      if (!haystack.includes(q)) return false;
+      for (let t = 0; t < tokens.length; t++) {
+        if (!haystack.includes(tokens[t])) return false;
+      }
     }
 
     return true;
@@ -688,7 +729,10 @@ export interface DailyTransactionGroup {
   transactions: CashflowTransaction[];
 }
 
-export function groupTransactionsByDay(transactions: CashflowTransaction[]): DailyTransactionGroup[] {
+export function groupTransactionsByDay(
+  transactions: CashflowTransaction[],
+  direction: 'newest' | 'oldest' = 'newest'
+): DailyTransactionGroup[] {
   const map = new Map<string, DailyTransactionGroup>();
   for (const tx of transactions) {
     const key = String(tx.date || '').slice(0, 10) || 'Unknown';
@@ -717,7 +761,49 @@ export function groupTransactionsByDay(transactions: CashflowTransaction[]): Dai
     grp.count += 1;
     grp.transactions.push(tx);
   }
-  return Array.from(map.values()).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+  return Array.from(map.values()).sort((a, b) =>
+    direction === 'oldest'
+      ? a.dateKey.localeCompare(b.dateKey)
+      : b.dateKey.localeCompare(a.dateKey)
+  );
+}
+
+export interface DailyTotalsSummary {
+  incomeTotal: number;
+  expenseTotal: number;
+  netCashflow: number;
+  transferTotal: number;
+  count: number;
+}
+
+/**
+ * Computes exact per-day totals across ALL matching transactions so day headings
+ * stay mathematically accurate even when pagination slices rows across a date boundary.
+ */
+export function computeDailyTotalsMap(
+  transactions: CashflowTransaction[]
+): Map<string, DailyTotalsSummary> {
+  const map = new Map<string, DailyTotalsSummary>();
+  for (let i = 0; i < (transactions || []).length; i++) {
+    const tx = transactions[i];
+    const key = String(tx.date || '').slice(0, 10) || 'Unknown';
+    let entry = map.get(key);
+    if (!entry) {
+      entry = { incomeTotal: 0, expenseTotal: 0, netCashflow: 0, transferTotal: 0, count: 0 };
+      map.set(key, entry);
+    }
+    const amt = Number(tx.amount || 0);
+    if (tx.type === 'INCOME') {
+      entry.incomeTotal = roundPaise(entry.incomeTotal + amt);
+    } else if (tx.type === 'EXPENSE') {
+      entry.expenseTotal = roundPaise(entry.expenseTotal + amt);
+    } else if (tx.type === 'TRANSFER' || tx.type === 'CARD_PAYMENT' || tx.type === 'INVESTMENT') {
+      entry.transferTotal = roundPaise(entry.transferTotal + amt);
+    }
+    entry.netCashflow = roundPaise(entry.incomeTotal - entry.expenseTotal);
+    entry.count += 1;
+  }
+  return map;
 }
 
 export interface CategoryTransactionGroup {
@@ -879,4 +965,190 @@ export function getTransactionVisualMeta(tx: CashflowTransaction): TransactionVi
         signPrefix: '−',
       };
   }
+}
+
+/* ============================================================================
+ * CF 01 — Recent Search History (Privacy Mode safe), Copy Details, Find Similar
+ * ============================================================================ */
+
+export const CASHFLOW_RECENT_SEARCHES_KEY = 'afinity_cashflow_recent_searches';
+const MAX_RECENT_SEARCHES = 8;
+
+export function loadRecentCashflowSearches(): string[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(CASHFLOW_RECENT_SEARCHES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, MAX_RECENT_SEARCHES);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentCashflowSearch(query: string, privacyMode: boolean): string[] {
+  const cleaned = String(query || '').trim();
+  if (!cleaned || cleaned.length < 2 || privacyMode) {
+    return loadRecentCashflowSearches();
+  }
+  const existing = loadRecentCashflowSearches().filter(
+    (q) => q.toLowerCase() !== cleaned.toLowerCase()
+  );
+  const next = [cleaned, ...existing].slice(0, MAX_RECENT_SEARCHES);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(CASHFLOW_RECENT_SEARCHES_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota / private browsing errors
+  }
+  return next;
+}
+
+export function clearRecentCashflowSearches(): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(CASHFLOW_RECENT_SEARCHES_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Formats a readable plain-text summary for Copy Details without altering financial records.
+ * Strictly masks amounts and skips sensitive notes when Privacy Mode is enabled.
+ */
+export function formatTransactionSummaryText(
+  tx: CashflowTransaction,
+  options?: { privacyMode?: boolean }
+): string {
+  const privacyMode = Boolean(options?.privacyMode);
+  const meta = getTransactionVisualMeta(tx);
+  const title =
+    tx.type === 'TRANSFER'
+      ? tx.description || `${tx.sourceAccountName || tx.paymentSourceName || 'Account'} → ${tx.sourceToAccountName || tx.destinationName || 'Account'}`
+      : tx.type === 'CARD_PAYMENT'
+      ? tx.description || `Payment to ${tx.destinationName || 'Credit Card'}`
+      : tx.description || tx.merchant || tx.subcategoryName || tx.categoryName || 'Transaction';
+
+  const dt = parseLocalDateKey(tx.date);
+  const dateLabel = dt ? `${dt.getDate()} ${MONTH_NAMES[dt.getMonth()]} ${dt.getFullYear()}` : tx.date;
+  const amountStr = privacyMode
+    ? '₹••••• (Privacy Mode)'
+    : `₹${roundPaise(Number(tx.amount || 0)).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+  const accountLabel =
+    tx.type === 'TRANSFER' || tx.type === 'CARD_PAYMENT' || tx.type === 'INVESTMENT'
+      ? `${tx.sourceAccountName || tx.paymentSourceName || 'Account'} → ${tx.sourceToAccountName || tx.destinationName || 'Account'}`
+      : tx.sourceAccountName || tx.paymentSourceName || '—';
+
+  const lines = [
+    `Transaction: ${privacyMode ? 'Hidden (Privacy Mode)' : title}`,
+    `Type: ${meta.label}`,
+    `Amount: ${amountStr}`,
+    `Date: ${dateLabel}${tx.sourceTime ? ` · ${tx.sourceTime.slice(0, 5)}` : ''}`,
+  ];
+  if (tx.categoryName) lines.push(`Category: ${tx.categoryName}`);
+  if (tx.subcategoryName) lines.push(`Subcategory: ${tx.subcategoryName}`);
+  lines.push(`Account: ${accountLabel}`);
+  lines.push(
+    `Accounting mode: ${tx.balanceImpactMode === 'TRACKING_ONLY' ? 'Tracking Only' : 'Linked Accounting'}`
+  );
+  if (tx.source === 'MONEY_MANAGER') lines.push('Source: Money Manager Import');
+  const noteText = tx.notes || tx.sourceNote;
+  if (noteText && !privacyMode) lines.push(`Notes: ${noteText}`);
+  return lines.join('\n');
+}
+
+export function formatTransactionAmountText(
+  tx: CashflowTransaction,
+  options?: { privacyMode?: boolean }
+): string {
+  if (options?.privacyMode) return '₹•••••';
+  return `₹${roundPaise(Number(tx.amount || 0)).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export async function copyTextSafely(text: string): Promise<boolean> {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to legacy textarea copy attempt
+  }
+  try {
+    if (typeof document !== 'undefined') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', 'true');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return ok;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export interface SimilarTransactionsResult {
+  queryHint: string;
+  criteriaLabels: string[];
+  matches: CashflowTransaction[];
+}
+
+/**
+ * Finds related transactions sharing description/merchant, category, subcategory, or account.
+ * Strictly read-only — never merges or modifies records.
+ */
+export function findSimilarTransactions(
+  target: CashflowTransaction,
+  allTransactions: CashflowTransaction[]
+): SimilarTransactionsResult {
+  const targetTitle = (target.description || target.merchant || '').trim().toLowerCase();
+  const targetCat = (target.categoryName || '').trim().toLowerCase();
+  const targetSub = (target.subcategoryName || '').trim().toLowerCase();
+  const targetAcc = (target.sourceAccountName || target.paymentSourceName || '').trim().toLowerCase();
+
+  const criteriaLabels: string[] = [];
+  if (targetTitle) criteriaLabels.push(`Description "${target.description || target.merchant}"`);
+  if (targetCat) criteriaLabels.push(`Category "${target.categoryName}"`);
+  if (targetSub) criteriaLabels.push(`Subcategory "${target.subcategoryName}"`);
+  if (targetAcc) criteriaLabels.push(`Account "${target.sourceAccountName || target.paymentSourceName}"`);
+
+  const matches = (allTransactions || []).filter((candidate) => {
+    if (candidate.id === target.id) return false;
+    const candTitle = (candidate.description || candidate.merchant || '').trim().toLowerCase();
+    const candCat = (candidate.categoryName || '').trim().toLowerCase();
+    const candSub = (candidate.subcategoryName || '').trim().toLowerCase();
+    const candAcc = (candidate.sourceAccountName || candidate.paymentSourceName || '').trim().toLowerCase();
+
+    if (targetTitle && candTitle && (candTitle === targetTitle || candTitle.includes(targetTitle) || targetTitle.includes(candTitle))) {
+      return true;
+    }
+    if (targetCat && targetSub && candCat === targetCat && candSub === targetSub) {
+      return true;
+    }
+    if (targetCat && targetAcc && candCat === targetCat && candAcc === targetAcc) {
+      return true;
+    }
+    return false;
+  });
+
+  const queryHint = target.description || target.merchant || target.subcategoryName || target.categoryName || '';
+  return { queryHint, criteriaLabels, matches };
 }
