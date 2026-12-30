@@ -214,24 +214,24 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
           : 'Protect your financial vault when backgrounded or switched'
       }
     >
-      <div className="space-y-5 py-2 text-slate-200">
+      <div className="space-y-5 py-2 text-[var(--color-text-primary)]">
         {step !== 'options' ? (
           <div className="flex flex-col items-center text-center space-y-4">
             {/* Header Icon */}
-            <div className="p-3 rounded-2xl bg-cyan-950/60 border border-cyan-800/50 text-cyan-400">
+            <div className="p-3 rounded-2xl bg-[var(--color-accent-primary-soft)] border border-[var(--color-accent-primary)]/30 text-[var(--color-accent-primary)]">
               <KeyRound className="w-6 h-6" />
             </div>
 
             {/* Step Heading */}
             <div>
-              <h4 className="text-base font-bold text-white font-heading">
+              <h4 className="text-base font-bold text-[var(--color-text-primary)] font-heading">
                 {step === 'verify_current'
                   ? 'Enter Current Passcode'
                   : step === 'enter_new'
                   ? 'Choose New Passcode'
                   : 'Confirm New Passcode'}
               </h4>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
                 {step === 'verify_current'
                   ? 'Enter your existing PIN to continue'
                   : step === 'enter_new'
@@ -242,7 +242,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
 
             {/* Length Switcher if entering new PIN */}
             {step === 'enter_new' && mode === 'setup' && (
-              <div className="flex items-center gap-2 bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-xs">
+              <div className="flex items-center gap-1.5 bg-[var(--color-bg-subtle)] p-1 rounded-xl border border-[var(--color-border-default)] text-xs">
                 <button
                   type="button"
                   onClick={() => {
@@ -252,8 +252,8 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                   className={cn(
                     'px-3 py-1 rounded-lg font-bold transition-all cursor-pointer',
                     pinLength === 4
-                      ? 'bg-cyan-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] shadow-sm'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                   )}
                 >
                   4 Digits
@@ -267,8 +267,8 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                   className={cn(
                     'px-3 py-1 rounded-lg font-bold transition-all cursor-pointer',
                     pinLength === 6
-                      ? 'bg-cyan-600 text-white shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] shadow-sm'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                   )}
                 >
                   6 Digits
@@ -286,8 +286,8 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                     className={cn(
                       'w-4 h-4 rounded-full border-2 transition-all duration-150',
                       isFilled
-                        ? 'bg-cyan-400 border-cyan-400 shadow-md shadow-cyan-500/40 scale-110'
-                        : 'border-slate-700 bg-slate-900/60'
+                        ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)] scale-110'
+                        : 'border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)]'
                     )}
                   />
                 );
@@ -297,7 +297,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
             {/* Error Feedback */}
             <div className="h-5 flex items-center justify-center">
               {errorMsg ? (
-                <span className="text-xs font-bold text-rose-400 flex items-center gap-1.5 animate-pulse">
+                <span className="text-xs font-bold text-[var(--color-negative)] flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5" />
                   <span>{errorMsg}</span>
                 </span>
@@ -312,7 +312,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                   type="button"
                   onClick={() => handleDigitInput(d)}
                   disabled={isSubmitting}
-                  className="h-12 sm:h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-950 border border-slate-800 hover:border-slate-700 text-lg font-bold font-mono text-white flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
+                  className="h-12 sm:h-14 rounded-2xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] text-lg font-bold font-mono text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
                 >
                   {d}
                 </button>
@@ -322,7 +322,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                 type="button"
                 onClick={() => handleDigitInput('0')}
                 disabled={isSubmitting}
-                className="h-12 sm:h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-950 border border-slate-800 hover:border-slate-700 text-lg font-bold font-mono text-white flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
+                className="h-12 sm:h-14 rounded-2xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] text-lg font-bold font-mono text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
               >
                 0
               </button>
@@ -330,7 +330,8 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                 type="button"
                 onClick={handleBackspace}
                 disabled={isSubmitting || activePinValue.length === 0}
-                className="h-12 sm:h-14 rounded-2xl bg-slate-900/50 hover:bg-slate-800 border border-slate-800/80 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer active:scale-95 transition-all disabled:opacity-30"
+                aria-label="Delete digit"
+                className="h-12 sm:h-14 rounded-2xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer active:scale-95 transition-all disabled:opacity-30"
               >
                 <Delete className="w-5 h-5" />
               </button>
@@ -339,18 +340,18 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
         ) : (
           /* Step 3: Options & Auto-Lock Configuration */
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-800/50 flex items-center gap-3 text-emerald-300">
+            <div className="p-4 rounded-2xl bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] flex items-center gap-3 text-[var(--color-positive)]">
               <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
               <div className="text-xs">
-                <span className="font-bold text-white block">PIN Configured</span>
-                <span>Your {pinLength}-digit passcode has been confirmed. Customize auto-lock triggers below.</span>
+                <span className="font-bold text-[var(--color-text-primary)] block">PIN Configured</span>
+                <span className="text-[var(--color-text-secondary)]">Your {pinLength}-digit passcode has been confirmed. Customize auto-lock triggers below.</span>
               </div>
             </div>
 
             {/* Auto-Lock Trigger Options */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-blue-400" />
+              <label className="text-xs font-bold text-[var(--color-text-secondary)] uppercase tracking-wider font-heading flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                 <span>Auto-Lock on Background / App Switch</span>
               </label>
 
@@ -370,12 +371,12 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                       className={cn(
                         'p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col',
                         isSelected
-                          ? 'bg-cyan-950/50 border-cyan-500/80 text-white shadow-inner'
-                          : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700'
+                          ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)] text-[var(--color-text-primary)]'
+                          : 'bg-[var(--color-bg-surface)] border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]'
                       )}
                     >
-                      <span className="text-xs font-bold font-heading">{opt.label}</span>
-                      <span className="text-[10px] text-slate-400 mt-0.5">{opt.desc}</span>
+                      <span className="text-xs font-bold font-heading text-[var(--color-text-primary)]">{opt.label}</span>
+                      <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{opt.desc}</span>
                     </button>
                   );
                 })}
@@ -384,19 +385,19 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
 
             {/* Biometric Toggle if supported */}
             {biometricAvailable && (
-              <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+              <div className="p-3.5 rounded-2xl bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <Fingerprint className="w-5 h-5 text-cyan-400" />
+                  <Fingerprint className="w-5 h-5 text-[var(--color-accent-primary)]" />
                   <div>
-                    <span className="text-xs font-bold text-white block">Biometric Fast Unlock</span>
-                    <span className="text-[11px] text-slate-400">Unlock via Face ID, Touch ID, or Windows Hello</span>
+                    <span className="text-xs font-bold text-[var(--color-text-primary)] block">Biometric Fast Unlock</span>
+                    <span className="text-[11px] text-[var(--color-text-muted)]">Unlock via Face ID, Touch ID, or Windows Hello</span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={biometricOn}
                   onChange={(e) => setBiometricOn(e.target.checked)}
-                  className="w-4 h-4 accent-cyan-500 rounded cursor-pointer"
+                  className="w-4 h-4 accent-[var(--color-accent-primary)] rounded cursor-pointer"
                 />
               </div>
             )}
@@ -406,7 +407,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStep('enter_new')}
-                className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer"
+                className="py-2.5 px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] font-bold text-xs cursor-pointer"
               >
                 Back
               </button>
@@ -414,7 +415,7 @@ export const PasscodeSetupModal: React.FC<PasscodeSetupModalProps> = ({
                 type="button"
                 onClick={handleFinalSetup}
                 disabled={isSubmitting}
-                className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-2 cursor-pointer"
+                className="af-btn-primary flex-1 py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{isSubmitting ? 'Activating Lock...' : 'Activate Passcode Protection'}</span>

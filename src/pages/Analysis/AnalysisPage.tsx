@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Camera, ChevronDown, ChevronRight, Scale, Sparkles } from 'lucide-react';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import type { FinancialSnapshot, SnapshotLabel, SnapshotType } from '../../types';
@@ -88,6 +88,16 @@ const CompareSnapshotsModal = lazy(() =>
     default: m.CompareSnapshotsModal,
   }))
 );
+const SnapshotBrowser = lazy(() =>
+  import('../../components/analysis/SnapshotBrowser').then((m) => ({
+    default: m.SnapshotBrowser,
+  }))
+);
+const HistoricalMilestonesCard = lazy(() =>
+  import('../../components/analysis/HistoricalMilestonesCard').then((m) => ({
+    default: m.HistoricalMilestonesCard,
+  }))
+);
 
 const SectionLoadingFallback: React.FC = () => (
   <div className="p-6 text-xs text-[var(--color-text-muted)] text-center">
@@ -97,6 +107,8 @@ const SectionLoadingFallback: React.FC = () => (
 
 export const AnalysisPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isWealthArchiveRoute = location.pathname === '/snapshots';
   const {
     bankAccounts,
     fixedDeposits,
@@ -376,7 +388,62 @@ export const AnalysisPage: React.FC = () => {
 
   return (
     <div id="afinity-analysis-page" data-ui-v2="true" className="space-y-4 sm:space-y-5 min-w-0">
+      {/* Dedicated Flagship Wealth Archive Header & Browser on /snapshots */}
+      {isWealthArchiveRoute && (
+        <section
+          id="afinity-wealth-archive-view"
+          className="space-y-4 sm:space-y-5"
+        >
+          <div className="rounded-3xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] p-5 sm:p-7 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="space-y-2 max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--color-accent-primary-hover)]">
+                Historical Ledger · Point-in-Time Checkpoints
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-semibold font-heading tracking-tight text-[var(--color-text-primary)]">
+                Wealth Archive
+              </h2>
+              <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">
+                Browse, compare, and preserve balance-sheet snapshots across time. Archived checkpoints are immutable reference points and never modify your live accounts.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomCompareSnapA(null);
+                  setCustomCompareSnapB(null);
+                  setIsCompareModalOpen(true);
+                }}
+                className="min-h-[44px] px-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] hover:border-[var(--color-accent-primary)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Scale className="w-4 h-4" />
+                <span>Compare Snapshots</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsTakeSnapshotOpen(true)}
+                className="af-btn-primary min-h-[44px] px-5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="w-4 h-4" />
+                <span>Capture Snapshot</span>
+              </button>
+            </div>
+          </div>
+
+          <Suspense fallback={<SectionLoadingFallback />}>
+            <HistoricalMilestonesCard snapshots={snapshots} currentNetWorth={netWorth} />
+            <SnapshotBrowser
+              snapshots={snapshots}
+              onTakeSnapshot={() => setIsTakeSnapshotOpen(true)}
+              onCompareTwoSnapshots={handleOpenManualComparison}
+              onDeleteSnapshot={deleteSnapshot}
+            />
+          </Suspense>
+        </section>
+      )}
+
       {/* Flagship Financial Intelligence Hero + Global Period + Scope + Insights */}
+      {!isWealthArchiveRoute && (
       <IntelligenceHero
         data={intelligence}
         customStart={customStart}
@@ -402,8 +469,10 @@ export const AnalysisPage: React.FC = () => {
         }}
         onJumpToSection={jumpToSection}
       />
+      )}
 
       {/* Compact Section Jump Strip */}
+      {!isWealthArchiveRoute && (
       <nav
         aria-label="Financial Intelligence sections"
         className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 min-w-0"
@@ -440,8 +509,10 @@ export const AnalysisPage: React.FC = () => {
           {allExpanded ? 'Collapse' : 'Expand All'}
         </button>
       </nav>
+      )}
 
       {/* 12 Progressive / Lazily Mounted Intelligence Sections */}
+      {!isWealthArchiveRoute && (
       <div className="space-y-3.5 min-w-0">
         {INTELLIGENCE_SECTION_ORDER.map((sec) => {
           const isOpen = expandedSections[sec.id];
@@ -498,6 +569,7 @@ export const AnalysisPage: React.FC = () => {
           );
         })}
       </div>
+      )}
 
       {/* Conditionally Lazy-Mounted Modals */}
       <Suspense fallback={null}>

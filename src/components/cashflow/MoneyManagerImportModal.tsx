@@ -752,7 +752,7 @@ export const MoneyManagerImportModal: React.FC<MoneyManagerImportModalProps> = (
                         r.resolvedType === 'INCOME'
                           ? 'text-emerald-400'
                           : r.resolvedType === 'TRANSFER'
-                          ? 'text-cyan-400'
+                          ? 'text-[var(--color-info)]'
                           : 'text-rose-400'
                       )}
                     >

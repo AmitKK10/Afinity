@@ -124,7 +124,7 @@ export const MORE_MENU_GROUPS: ReadonlyArray<ModuleLauncherGroup> = [
     title: 'Money Management',
     items: [
       { key: 'cashflow', label: 'Cashflow Overview', desc: 'Income, expenses & movement', iconName: 'ArrowLeftRight', tone: 'accent', route: '/cashflow' },
-      { key: 'categories', label: 'Cashflow Categories', desc: 'Organize income & expense tags', iconName: 'Tags', tone: 'info', modalKey: 'categories' },
+      { key: 'categories', label: 'Category Library', desc: 'Organize income & expense tags', iconName: 'Tags', tone: 'info', route: '/categories' },
       { key: 'cash', label: 'Cash & Denominations', desc: 'Physical notes & locker vault', iconName: 'Banknote', tone: 'warning', route: '/cash-denominations' },
     ],
   },
@@ -150,7 +150,7 @@ export const MORE_MENU_GROUPS: ReadonlyArray<ModuleLauncherGroup> = [
     title: 'Analysis & Financial Health',
     items: [
       { key: 'health', label: 'Financial Health', desc: 'Runway, savings rate & insights', iconName: 'ShieldCheck', tone: 'positive', route: '/health' },
-      { key: 'snapshots', label: 'Historical Snapshots', desc: 'Time-travel net-worth logs', iconName: 'History', tone: 'info', route: '/analysis' },
+      { key: 'snapshots', label: 'Wealth Archive', desc: 'Historical net-worth snapshots', iconName: 'History', tone: 'info', route: '/snapshots' },
       { key: 'integrity', label: 'Data Integrity Audit', desc: 'Cross-ledger consistency check', iconName: 'ShieldAlert', tone: 'warning', route: '/integrity' },
     ],
   },
@@ -158,11 +158,11 @@ export const MORE_MENU_GROUPS: ReadonlyArray<ModuleLauncherGroup> = [
     id: 'settings_tools',
     title: 'Settings & Tools',
     items: [
-      { key: 'pdf_export', label: 'PDF Statements', desc: 'Print-ready reports & totals', iconName: 'FileText', tone: 'accent', modalKey: 'pdf_export' },
-      { key: 'widgets', label: 'Android Home Widgets', desc: 'Home-screen balance widgets', iconName: 'Smartphone', tone: 'info', route: '/widgets' },
+      { key: 'pdf_export', label: 'Report Studio (PDF)', desc: 'Unencrypted print-ready statements', iconName: 'FileText', tone: 'accent', modalKey: 'pdf_export' },
+      { key: 'widgets', label: 'Widget Gallery', desc: 'Native companion & PWA preview', iconName: 'Smartphone', tone: 'info', route: '/widgets' },
       { key: 'import_data', label: 'Import Financial Data', desc: 'JSON backups & CSV ledgers', iconName: 'UploadCloud', tone: 'accent', modalKey: 'import_data' },
-      { key: 'backup', label: 'Backup & Restore', desc: 'Export encrypted local snapshots', iconName: 'Database', tone: 'info', modalKey: 'backup' },
-      { key: 'settings', label: 'Preferences & Security', desc: 'Themes, layout & vault lock', iconName: 'Settings', tone: 'neutral', modalKey: 'settings' },
+      { key: 'backup', label: 'Vault Recovery Center', desc: 'Unencrypted JSON snapshots & SHA-256', iconName: 'Database', tone: 'info', modalKey: 'backup' },
+      { key: 'settings', label: 'Personalization Atelier', desc: 'Themes, layout, data & vault lock', iconName: 'Settings', tone: 'neutral', modalKey: 'settings' },
     ],
   },
 ];
@@ -241,14 +241,15 @@ export function getPageMeta(pathname: string): { title: string; shortTitle: stri
       return { title: 'Credit Cards & Limits', shortTitle: 'Credit Cards', subtitle: 'Outstanding dues, billing cycles & shared limit pools' };
     case '/analysis':
     case '/analytics':
+      return { title: 'Financial Intelligence Center', shortTitle: 'Analytics', subtitle: 'Statements, trends, allocation & wealth archive' };
     case '/snapshots':
-      return { title: 'Portfolio Analytics', shortTitle: 'Analytics', subtitle: 'Historical snapshots, trajectory & solvency' };
+      return { title: 'Wealth Archive', shortTitle: 'Archive', subtitle: 'Historical snapshots, milestones & comparisons' };
     case '/widgets':
     case '/android-widgets':
-      return { title: 'Android Home Screen Widgets', shortTitle: 'Widgets', subtitle: 'Live native widget companion & deep-link hub' };
+      return { title: 'Widget Gallery', shortTitle: 'Widgets', subtitle: 'Native Android companion & web preview bridge' };
     case '/categories':
     case '/money-categories':
-      return { title: 'Cashflow Categories', shortTitle: 'Categories', subtitle: 'Manage income & expense categories for Cashflow' };
+      return { title: 'Category Library', shortTitle: 'Categories', subtitle: 'Income, expense & transfer taxonomy studio' };
     case '/cashflow':
       return { title: 'Cashflow Ledger', shortTitle: 'Cashflow', subtitle: 'Track your income, expenses & money movement' };
     case '/cashflow/upcoming':

@@ -1,7 +1,15 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, TrendingUp, Building2, CreditCard, CheckCircle2, AlertTriangle, AlertCircle } from 'lucide-react';
-import { AfinityWidgetSnapshot } from '../../types/widget';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Shield,
+  TrendingUp,
+} from 'lucide-react';
+import type { AfinityWidgetSnapshot } from '../../types/widget';
 
 interface MediumWidgetViewProps {
   snapshot: AfinityWidgetSnapshot;
@@ -17,15 +25,14 @@ export const MediumWidgetView: React.FC<MediumWidgetViewProps> = ({
   const navigate = useNavigate();
 
   const handleRoute = (route: string) => {
-    if (onNavigate) {
-      onNavigate(route);
-    } else {
-      navigate(route);
-    }
+    if (onNavigate) onNavigate(route);
+    else navigate(route);
   };
 
   const effectiveMask = maskValues || Boolean(snapshot.isPrivacyMasked);
-  const displayNetWorth = effectiveMask ? '••••••' : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
+  const displayNetWorth = effectiveMask
+    ? '••••••'
+    : snapshot.formattedNetWorthCompact || snapshot.formattedNetWorth;
   const displayInvestments = effectiveMask ? '••••••' : snapshot.formattedInvestmentValue;
   const displayBank = effectiveMask ? '••••••' : snapshot.formattedBankBalance;
   const displayCredit = effectiveMask ? '••••••' : snapshot.formattedCreditOutstanding;
@@ -37,111 +44,104 @@ export const MediumWidgetView: React.FC<MediumWidgetViewProps> = ({
   return (
     <div
       id="android-widget-medium"
-      className="group relative w-full max-w-[380px] rounded-[24px] bg-[#080c16] border border-slate-800/80 p-4 shadow-2xl shadow-black/80 hover:border-cyan-500/40 transition-all select-none overflow-hidden"
+      data-ui-v2=""
+      className="relative w-full max-w-[380px] rounded-[24px] bg-[var(--color-bg-card)] border border-[var(--color-border-default)] p-4 hover:border-[var(--color-border-highlight)] transition-colors select-none overflow-hidden"
     >
-      {/* Background ambient lighting */}
-      <div className="absolute top-0 right-0 w-36 h-28 bg-gradient-to-bl from-cyan-500/10 via-transparent to-transparent pointer-events-none" />
-
-      {/* Top Header Row: Afinity Logo, Net Worth & Payment Safety Status */}
-      <div
-        onClick={() => handleRoute('/')}
-        className="flex items-center justify-between cursor-pointer group/header z-10 relative pb-3 border-b border-slate-800/60"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-cyan-500/20">
-            <Shield className="w-4 h-4 text-white" />
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--color-border-subtle)]">
+        <button
+          type="button"
+          onClick={() => handleRoute('/')}
+          className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
+        >
+          <div className="w-7 h-7 rounded-lg bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-highlight)] flex items-center justify-center text-[var(--color-accent-primary-hover)] shrink-0">
+            <Shield className="w-4 h-4" />
           </div>
-
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider font-heading">
-                NET WORTH
+              <span className="text-[9px] font-semibold text-[var(--color-text-dim)] uppercase tracking-widest">
+                Net Worth
               </span>
               <span
-                className={`text-[8px] font-black px-1.5 py-0.2 rounded ${
+                className={
                   snapshot.isDemoData
-                    ? 'bg-amber-950/80 text-amber-300 border border-amber-800/50'
-                    : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/50'
-                }`}
+                    ? 'text-[9px] font-semibold uppercase tracking-wider text-[var(--color-warning)]'
+                    : 'text-[9px] font-semibold uppercase tracking-wider text-[var(--color-positive)]'
+                }
               >
-                {snapshot.isDemoData ? 'DEMO' : 'LIVE'}
+                {snapshot.isDemoData ? 'Sample' : 'Live'}
               </span>
             </div>
-            <div className="text-xl font-black text-white tracking-tight font-heading group-hover/header:text-cyan-300 transition-colors">
+            <div className="text-xl font-semibold text-[var(--color-text-primary)] tracking-tight font-heading af-tabular-num truncate">
               {displayNetWorth}
             </div>
           </div>
-        </div>
+        </button>
 
-        {/* Payment Safety Status Pill */}
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            handleRoute('/credit');
-          }}
-          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-extrabold border cursor-pointer transition-transform active:scale-95 ${
-            isSafe
-              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60'
-              : isWarning
-              ? 'bg-amber-950/80 text-amber-300 border-amber-800/60'
-              : 'bg-rose-950/80 text-rose-300 border-rose-800/60'
-          }`}
+        <button
+          type="button"
+          onClick={() => handleRoute('/credit')}
           title={effectiveMask ? 'Hidden in Privacy Mode' : safety.description}
+          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer shrink-0 ${
+            isSafe
+              ? 'bg-[var(--color-positive-soft)] text-[var(--color-positive)] border-[var(--color-positive-border)]'
+              : isWarning
+                ? 'bg-[var(--color-warning-soft)] text-[var(--color-warning)] border-[var(--color-warning-border)]'
+                : 'bg-[var(--color-negative-soft)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
+          }`}
         >
           {isSafe ? (
-            <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" />
+            <CheckCircle2 className="w-3 h-3" />
           ) : isWarning ? (
-            <AlertTriangle className="w-2.5 h-2.5 text-amber-400" />
+            <AlertTriangle className="w-3 h-3" />
           ) : (
-            <AlertCircle className="w-2.5 h-2.5 text-rose-400" />
+            <AlertCircle className="w-3 h-3" />
           )}
           <span>{safety.label}</span>
-        </div>
+        </button>
       </div>
 
-      {/* 3 Metric Buckets: Investments, Bank, Credit */}
-      <div className="grid grid-cols-3 gap-2 pt-3 z-10 relative">
-        {/* 1. Investments */}
-        <div
+      <div className="grid grid-cols-3 gap-2 pt-3">
+        <button
+          type="button"
           onClick={() => handleRoute('/investments')}
-          className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80 hover:border-emerald-500/50 hover:bg-slate-900 transition-all cursor-pointer group/item"
+          className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] text-left cursor-pointer"
         >
-          <div className="flex items-center gap-1 text-slate-400">
-            <TrendingUp className="w-3 h-3 text-emerald-400" />
-            <span className="text-[8px] font-bold uppercase tracking-wider">INVEST</span>
+          <div className="flex items-center gap-1 text-[var(--color-text-dim)]">
+            <TrendingUp className="w-3 h-3 text-[var(--color-positive)]" />
+            <span className="text-[9px] font-semibold uppercase tracking-wider">Invest</span>
           </div>
-          <div className="text-xs font-black text-emerald-300 font-mono mt-1 truncate">
+          <div className="text-xs font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1 truncate">
             {displayInvestments}
           </div>
-        </div>
+        </button>
 
-        {/* 2. Bank Balance */}
-        <div
+        <button
+          type="button"
           onClick={() => handleRoute('/accounts')}
-          className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80 hover:border-cyan-500/50 hover:bg-slate-900 transition-all cursor-pointer group/item"
+          className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] text-left cursor-pointer"
         >
-          <div className="flex items-center gap-1 text-slate-400">
-            <Building2 className="w-3 h-3 text-cyan-400" />
-            <span className="text-[8px] font-bold uppercase tracking-wider">BANK</span>
+          <div className="flex items-center gap-1 text-[var(--color-text-dim)]">
+            <Building2 className="w-3 h-3 text-[var(--color-accent-primary-hover)]" />
+            <span className="text-[9px] font-semibold uppercase tracking-wider">Bank</span>
           </div>
-          <div className="text-xs font-black text-cyan-300 font-mono mt-1 truncate">
+          <div className="text-xs font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1 truncate">
             {displayBank}
           </div>
-        </div>
+        </button>
 
-        {/* 3. Credit Dues */}
-        <div
+        <button
+          type="button"
           onClick={() => handleRoute('/credit')}
-          className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800/80 hover:border-rose-500/50 hover:bg-slate-900 transition-all cursor-pointer group/item"
+          className="p-2.5 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] text-left cursor-pointer"
         >
-          <div className="flex items-center gap-1 text-slate-400">
-            <CreditCard className="w-3 h-3 text-rose-400" />
-            <span className="text-[8px] font-bold uppercase tracking-wider">CREDIT</span>
+          <div className="flex items-center gap-1 text-[var(--color-text-dim)]">
+            <CreditCard className="w-3 h-3 text-[var(--color-negative)]" />
+            <span className="text-[9px] font-semibold uppercase tracking-wider">Credit</span>
           </div>
-          <div className="text-xs font-black text-rose-300 font-mono mt-1 truncate">
+          <div className="text-xs font-semibold text-[var(--color-text-primary)] af-tabular-num mt-1 truncate">
             {displayCredit}
           </div>
-        </div>
+        </button>
       </div>
     </div>
   );

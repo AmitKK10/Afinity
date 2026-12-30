@@ -1,44 +1,40 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  FileText,
+  Banknote,
+  BookOpen,
+  Building2,
+  Calendar,
+  CreditCard as CreditCardIcon,
   Download,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  Info,
   Printer,
   Share2,
-  Calendar,
-  Layers,
-  Building2,
-  CreditCard as CreditCardIcon,
-  Banknote,
-  Smartphone,
-  TrendingUp,
-  BookOpen,
-  Sparkles,
-  CheckCircle2,
   SlidersHorizontal,
-  Eye,
+  Smartphone,
+  Sparkles,
+  TrendingUp,
   X,
-  FileSpreadsheet,
-  Check,
-  ChevronRight,
-  Shield,
-  Clock,
-  ArrowRight,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useFinancialData } from '../../context/FinancialDataContext';
+import { useSystemThemeSync } from '../../hooks/useSystemThemeSync';
 import {
-  PdfReportCategory,
-  PdfDateRangePreset,
-  PdfExportOptions,
-  buildFinancialPdfDoc,
   downloadFinancialPdf,
   generateFinancialPdfBlob,
-  formatPdfCurrency,
+  type PdfDateRangePreset,
+  type PdfExportOptions,
+  type PdfReportCategory,
+  type PdfReportStyle,
 } from '../../utils/pdfExporter';
-import { formatRupee, formatPercentage, formatFinancialDate } from '../../utils/formatters';
-import { ExportedBackupData } from '../../types';
+import { formatRupee } from '../../utils/formatters';
+import type { ExportedBackupData } from '../../types';
+import { cn } from '../../utils/cn';
 
-export type { PdfReportCategory, PdfDateRangePreset, PdfExportOptions };
+export type { PdfReportCategory, PdfDateRangePreset, PdfExportOptions, PdfReportStyle };
 
 interface PdfExportModalProps {
   isOpen: boolean;
@@ -48,89 +44,82 @@ interface PdfExportModalProps {
   initialCategory?: PdfReportCategory;
 }
 
-interface CategoryOption {
+const CATEGORY_OPTIONS: ReadonlyArray<{
   key: PdfReportCategory;
   title: string;
   shortLabel: string;
   icon: React.ElementType;
-  color: string;
-  badgeColor: string;
   description: string;
-}
-
-const CATEGORY_OPTIONS: CategoryOption[] = [
+}> = [
   {
     key: 'all',
-    title: 'Full Financial Report',
+    title: 'Complete Balance-Sheet Statement',
     shortLabel: 'Full Vault',
     icon: Sparkles,
-    color: 'from-blue-600 via-indigo-600 to-cyan-600',
-    badgeColor: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
-    description: 'Comprehensive report covering Banks, FDs, Cards, Cash, Wallets, Investments, Khatabook & Net Worth summary.',
+    description: 'Net worth, banks, fixed deposits, credit cards, cash, wallets, investments, and receivables.',
   },
   {
     key: 'banks',
     title: 'Banks & Fixed Deposits',
     shortLabel: 'Banks & FDs',
     icon: Building2,
-    color: 'from-blue-600 to-cyan-600',
-    badgeColor: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-    description: 'Savings & Current accounts, FD term certificates, maturity dates, and accrued interest valuations.',
+    description: 'Savings and current accounts, term deposits, maturity dates, and estimated valuations.',
   },
   {
     key: 'credit_cards',
     title: 'Credit Cards & Liabilities',
     shortLabel: 'Credit Cards',
     icon: CreditCardIcon,
-    color: 'from-rose-600 to-amber-600',
-    badgeColor: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
-    description: 'Outstanding dues, total credit limits, available balances, payment due dates, and utilization metrics.',
+    description: 'Outstanding balances, shared limit pools, billing dates, and utilization ratios.',
   },
   {
     key: 'cash',
-    title: 'Physical Cash & Lockers',
-    shortLabel: 'Cash in Hand',
+    title: 'Physical Cash & Denominations',
+    shortLabel: 'Cash Vault',
     icon: Banknote,
-    color: 'from-amber-600 to-emerald-600',
-    badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    description: 'Locker vaults, wallet holdings, and exact note denomination breakdown (₹500, ₹200, ₹100 notes).',
+    description: 'Cash accounts, locker totals, and note denomination breakdowns.',
   },
   {
     key: 'wallets',
-    title: 'Digital Wallets & Cashback',
+    title: 'Digital Wallets & Rewards',
     shortLabel: 'Wallets',
     icon: Smartphone,
-    color: 'from-purple-600 to-indigo-600',
-    badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
-    description: 'Paytm, Amazon Pay, PhonePe stored balances, cashback rewards, and merchant wallets.',
+    description: 'Prepaid balances, stored value, and wallet cashback records.',
   },
   {
     key: 'investments',
-    title: 'Investments & Portfolio',
+    title: 'Investment Portfolio & IPOs',
     shortLabel: 'Investments',
     icon: TrendingUp,
-    color: 'from-emerald-600 to-teal-600',
-    badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-    description: 'Equities, Mutual Funds, ETFs, SGB/Gold, IPO applications with units, buy price, NAV, and profit/loss.',
+    description: 'Equities, mutual funds, gold, ASBA blocked funds, and unrealized gain/loss.',
   },
   {
     key: 'khatabook',
-    title: 'Dues & Receivables (Khatabook)',
-    shortLabel: 'Khatabook',
+    title: 'Dues & Receivables Ledger',
+    shortLabel: 'Dues',
     icon: BookOpen,
-    color: 'from-indigo-600 to-purple-600',
-    badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
-    description: 'Detailed debt ledger tracking You’ll Get (Receivables) vs You’ll Give (Payables), due dates, and settlements.',
+    description: 'Peer lending, borrowing, settlement statuses, and due dates.',
   },
 ];
 
-const DATE_PRESETS: { key: PdfDateRangePreset; label: string; desc: string }[] = [
-  { key: 'all_time', label: 'All Time', desc: 'Complete Vault' },
-  { key: 'last_30_days', label: 'Last 30 Days', desc: 'Recent Month' },
-  { key: 'this_month', label: 'This Month', desc: 'Month to Date' },
-  { key: 'last_3_months', label: 'Last 3 Months', desc: 'Quarterly' },
-  { key: 'current_fy', label: 'Current FY', desc: 'FY 2026-27' },
-  { key: 'custom', label: 'Custom Range', desc: 'Select Dates' },
+const REPORT_STYLES: ReadonlyArray<{
+  key: PdfReportStyle;
+  label: string;
+  desc: string;
+}> = [
+  { key: 'private_banking_editorial', label: 'Editorial', desc: 'Obsidian & champagne header' },
+  { key: 'minimal_statement', label: 'Minimal', desc: 'Ivory print-friendly hairline' },
+  { key: 'compact_audit', label: 'Compact Audit', desc: 'Monochrome dense schedule' },
+];
+
+const DATE_PRESETS: ReadonlyArray<{ key: PdfDateRangePreset; label: string }> = [
+  { key: 'all_time', label: 'All Time' },
+  { key: 'this_month', label: 'This Month' },
+  { key: 'previous_month', label: 'Prev Month' },
+  { key: 'last_3_months', label: 'Last 3M' },
+  { key: 'current_fy', label: 'Current FY' },
+  { key: 'previous_fy', label: 'Previous FY' },
+  { key: 'custom', label: 'Custom' },
 ];
 
 export const PdfExportModal: React.FC<PdfExportModalProps> = ({
@@ -140,34 +129,44 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
   onOpenCsvModal,
   initialCategory = 'all',
 }) => {
-  const { exportBackup, netWorth, totalAssets, totalLiabilities, portfolioSummary } = useFinancialData();
+  const { exportBackup, netWorth } = useFinancialData();
+  const { appearance } = useSystemThemeSync();
+  const isPrivacyActive = Boolean(appearance.privacyMode);
 
   const [selectedCategory, setSelectedCategory] = useState<PdfReportCategory>(initialCategory);
+  const [reportStyle, setReportStyle] = useState<PdfReportStyle>('private_banking_editorial');
   const [datePreset, setDatePreset] = useState<PdfDateRangePreset>('all_time');
-  const [customStartDate, setCustomStartDate] = useState<string>('');
-  const [customEndDate, setCustomEndDate] = useState<string>('');
-  const [currencyPrefix, setCurrencyPrefix] = useState<'INR' | 'Rs.' | '₹'>('INR');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
+  const [currencyPrefix, setCurrencyPrefix] = useState<'INR' | 'Rs.'>('INR');
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
 
-  // Customization Toggles
-  const [includeSummaryCards, setIncludeSummaryCards] = useState<boolean>(true);
-  const [includePnL, setIncludePnL] = useState<boolean>(true);
-  const [includeDenominations, setIncludeDenominations] = useState<boolean>(true);
-  const [includeNotes, setIncludeNotes] = useState<boolean>(true);
-  const [showAdvancedConfig, setShowAdvancedConfig] = useState<boolean>(false);
+  // Section & privacy controls
+  const [includeSummaryCards, setIncludeSummaryCards] = useState(true);
+  const [includePnL, setIncludePnL] = useState(true);
+  const [includeDenominations, setIncludeDenominations] = useState(true);
+  const [includeNotes, setIncludeNotes] = useState(true);
+  const [includeCashflowSummary, setIncludeCashflowSummary] = useState(false);
+  const [includeTransactionLedger, setIncludeTransactionLedger] = useState(false);
+  const [includeSnapshots, setIncludeSnapshots] = useState(false);
+  const [redactAccountIdentifiers, setRedactAccountIdentifiers] = useState(false);
+  const [maskValues, setMaskValues] = useState<boolean>(isPrivacyActive);
+  const [revealConfirmed, setRevealConfirmed] = useState(false);
+  const [showAdvancedConfig, setShowAdvancedConfig] = useState(false);
 
-  // Status states
-  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
-  const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [backupCache, setBackupCache] = useState<ExportedBackupData | null>(null);
 
-  // Sync category on initial open
   useEffect(() => {
     if (isOpen) {
       setSelectedCategory(initialCategory);
-      // Pre-load data cache without recording a backup export audit event
-      exportBackup({ recordAudit: false }).then((d) => setBackupCache(d)).catch(console.error);
+      setMaskValues(isPrivacyActive);
+      setRevealConfirmed(false);
+      exportBackup({ recordAudit: false })
+        .then((d) => setBackupCache(d))
+        .catch(() => setBackupCache(null));
     } else {
       if (previewBlobUrl) {
         URL.revokeObjectURL(previewBlobUrl);
@@ -175,35 +174,28 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       }
       setIsPreviewOpen(false);
     }
-  }, [isOpen, initialCategory]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialCategory, isPrivacyActive]);
 
-  // Compute live item counts based on loaded data
   const counts = useMemo(() => {
     if (!backupCache) {
-      return {
-        banks: 0,
-        cards: 0,
-        cash: 0,
-        wallets: 0,
-        investments: 0,
-        khatabook: 0,
-        total: 0,
-      };
+      return { banks: 0, cards: 0, cash: 0, wallets: 0, investments: 0, khatabook: 0, total: 0 };
     }
-    const b = (backupCache.bankAccounts || []).length + (backupCache.fixedDeposits || []).length;
-    const c = (backupCache.creditCards || []).length;
-    const ch = (backupCache.cashHoldings || []).length;
-    const w = (backupCache.wallets || []).length;
-    const inv = (backupCache.investmentHoldings || []).length + (backupCache.ipoApplications || []).length;
-    const k = (backupCache.khatabookEntries || []).length;
+    const banks = (backupCache.bankAccounts || []).length + (backupCache.fixedDeposits || []).length;
+    const cards = (backupCache.creditCards || []).length;
+    const cash = (backupCache.cashHoldings || []).length;
+    const wallets = (backupCache.wallets || []).length;
+    const investments =
+      (backupCache.investmentHoldings || []).length + (backupCache.ipoApplications || []).length;
+    const khatabook = (backupCache.khatabookEntries || []).length;
     return {
-      banks: b,
-      cards: c,
-      cash: ch,
-      wallets: w,
-      investments: inv,
-      khatabook: k,
-      total: b + c + ch + w + inv + k,
+      banks,
+      cards,
+      cash,
+      wallets,
+      investments,
+      khatabook,
+      total: banks + cards + cash + wallets + investments + khatabook,
     };
   }, [backupCache]);
 
@@ -212,11 +204,14 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
     [selectedCategory]
   );
 
+  const needsPrivacyConfirmation = isPrivacyActive && !maskValues && !revealConfirmed;
+
   const getExportPayload = async (): Promise<PdfExportOptions> => {
-    const data = backupCache || (await exportBackup());
+    const data = backupCache || (await exportBackup({ recordAudit: false }));
     return {
       data,
       category: selectedCategory,
+      reportStyle,
       dateRangePreset: datePreset,
       customStartDate,
       customEndDate,
@@ -225,52 +220,61 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       includePnL,
       includeDenominations,
       includeNotes,
+      includeCashflowSummary,
+      includeTransactionLedger,
+      includeSnapshots,
+      redactAccountIdentifiers,
       orientation,
+      maskValues,
     };
   };
 
-  // 1. Direct PDF Download
   const handleDownloadPdf = async () => {
+    if (needsPrivacyConfirmation) {
+      onSuccessToast('Confirm unmasked export before downloading exact values.');
+      return;
+    }
     setIsGenerating(true);
     try {
       const payload = await getExportPayload();
       const filename = await downloadFinancialPdf(payload);
-      onSuccessToast(`✓ PDF statement saved: ${filename}`);
+      onSuccessToast(`PDF statement saved: ${filename}`);
       onClose();
-    } catch (err) {
-      console.error('PDF export failed:', err);
+    } catch {
       onSuccessToast('Failed to generate PDF document');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // 2. Open Live Document Preview Frame
   const handlePreviewPdf = async () => {
+    if (needsPrivacyConfirmation) {
+      onSuccessToast('Confirm unmasked export before previewing exact values.');
+      return;
+    }
     setIsGenerating(true);
     try {
       const payload = await getExportPayload();
       const { url } = await generateFinancialPdfBlob(payload);
-      if (previewBlobUrl) {
-        URL.revokeObjectURL(previewBlobUrl);
-      }
+      if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
       setPreviewBlobUrl(url);
       setIsPreviewOpen(true);
-    } catch (err) {
-      console.error('Preview generation failed:', err);
-      onSuccessToast('Could not load preview');
+    } catch {
+      onSuccessToast('Could not generate PDF preview');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // 3. Print / Save Document
   const handlePrintDocument = async () => {
+    if (needsPrivacyConfirmation) {
+      onSuccessToast('Confirm unmasked export before printing exact values.');
+      return;
+    }
     setIsGenerating(true);
     try {
       const payload = await getExportPayload();
       const { url } = await generateFinancialPdfBlob(payload);
-      
       const iframe = document.createElement('iframe');
       iframe.style.position = 'fixed';
       iframe.style.right = '0';
@@ -280,55 +284,52 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       iframe.style.border = '0';
       iframe.src = url;
       document.body.appendChild(iframe);
-
       iframe.onload = () => {
         setTimeout(() => {
           iframe.focus();
           iframe.contentWindow?.print();
-          // Clean up after print dialog opens
           setTimeout(() => {
-            document.body.removeChild(iframe);
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
             URL.revokeObjectURL(url);
           }, 3000);
         }, 300);
       };
-      onSuccessToast('Opening print dialog...');
-    } catch (err) {
-      console.error('Print error:', err);
-      onSuccessToast('Failed to trigger print dialog');
+      onSuccessToast('Opening print dialog…');
+    } catch {
+      onSuccessToast('Failed to open print dialog');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // 4. Web Share API (Mobile WhatsApp, Drive, Mail)
   const handleSharePdf = async () => {
-    if (!navigator.share) {
-      handleDownloadPdf();
+    if (needsPrivacyConfirmation) {
+      onSuccessToast('Confirm unmasked export before sharing exact values.');
       return;
     }
-
+    if (!navigator.share) {
+      await handleDownloadPdf();
+      return;
+    }
     setIsGenerating(true);
     try {
       const payload = await getExportPayload();
       const { blob, filename } = await generateFinancialPdfBlob(payload);
       const file = new File([blob], filename, { type: 'application/pdf' });
-
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
           title: 'Afinity Financial Statement',
-          text: `Afinity ${currentOption.title} (Generated on ${new Date().toLocaleDateString('en-IN')})`,
+          text: `Afinity ${currentOption.title}`,
         });
-        onSuccessToast('✓ Report shared successfully');
+        onSuccessToast('Statement shared');
       } else {
         await downloadFinancialPdf(payload);
-        onSuccessToast('Direct download initiated');
+        onSuccessToast('Statement downloaded');
       }
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        console.error('Share failed:', err);
-        handleDownloadPdf();
+        await handleDownloadPdf();
       }
     } finally {
       setIsGenerating(false);
@@ -340,267 +341,317 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
       <Modal
         isOpen={isOpen && !isPreviewOpen}
         onClose={onClose}
-        title="Export Financial Statement (PDF)"
-        subtitle="Generate encrypted, print-ready PDF statements with Afinity branding & tables"
+        size="2xl"
+        title="Financial Report Studio"
+        subtitle="Generate unencrypted, print-ready local PDF statements — no data leaves your device"
       >
-        <div className="space-y-4 py-1 text-slate-200">
-          {/* Top Hero Card */}
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-950/70 via-[#0c192e] to-slate-900 border border-blue-800/50 shadow-inner">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-600 flex items-center justify-center text-white flex-shrink-0 shadow-md">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-white font-heading">
-                      {currentOption.title}
-                    </span>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border font-mono ${currentOption.badgeColor}`}>
-                      Vector PDF
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-                    {currentOption.description}
-                  </p>
-                </div>
+        <div data-ui-v2="" className="space-y-5">
+          {/* Editorial Summary Banner */}
+          <div className="p-4 sm:p-5 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-10 h-10 rounded-xl border border-[var(--color-border-highlight)] bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
               </div>
-
-              {/* Quick Net Worth stats */}
-              <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 border-slate-800 pt-2 sm:pt-0">
-                <span className="text-[10px] uppercase font-bold text-slate-400 font-mono tracking-wider">
-                  Vault Net Worth
-                </span>
-                <span className="text-sm font-bold text-cyan-300 font-mono">
-                  {formatRupee(netWorth)}
-                </span>
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold font-heading text-[var(--color-text-primary)]">
+                  {currentOption.title}
+                </h3>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5 leading-relaxed">
+                  {currentOption.description}
+                </p>
               </div>
+            </div>
+            <div className="sm:text-right border-t sm:border-t-0 border-[var(--color-border-subtle)] pt-2.5 sm:pt-0 shrink-0">
+              <span className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-dim)] block">
+                Live Net Worth
+              </span>
+              <span className="text-base font-semibold font-heading af-tabular-num text-[var(--color-text-primary)]">
+                {maskValues ? 'INR ••••••' : formatRupee(netWorth)}
+              </span>
             </div>
           </div>
 
-          {/* 1. Category Selection Tabs / Grid */}
-          <div className="space-y-2">
+          {/* 1. Statement Scope */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Select Report Category</span>
-              </label>
-              <span className="text-[11px] text-slate-400">
-                {counts.total} total vault items
+              <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)]">
+                Statement Scope
+              </span>
+              <span className="text-[11px] af-tabular-num text-[var(--color-text-dim)]">
+                {counts.total} vault record{counts.total === 1 ? '' : 's'}
               </span>
             </div>
-
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {CATEGORY_OPTIONS.map((cat) => {
-                const isSelected = selectedCategory === cat.key;
-                const IconComponent = cat.icon;
+                const active = selectedCategory === cat.key;
+                const Icon = cat.icon;
                 const itemCount =
                   cat.key === 'all'
                     ? counts.total
                     : cat.key === 'banks'
-                    ? counts.banks
-                    : cat.key === 'credit_cards'
-                    ? counts.cards
-                    : cat.key === 'cash'
-                    ? counts.cash
-                    : cat.key === 'wallets'
-                    ? counts.wallets
-                    : cat.key === 'investments'
-                    ? counts.investments
-                    : counts.khatabook;
-
+                      ? counts.banks
+                      : cat.key === 'credit_cards'
+                        ? counts.cards
+                        : cat.key === 'cash'
+                          ? counts.cash
+                          : cat.key === 'wallets'
+                            ? counts.wallets
+                            : cat.key === 'investments'
+                              ? counts.investments
+                              : counts.khatabook;
                 return (
                   <button
                     key={cat.key}
                     type="button"
                     id={`pdf-cat-${cat.key}`}
                     onClick={() => setSelectedCategory(cat.key)}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                      isSelected
-                        ? 'bg-gradient-to-b from-blue-950/80 to-slate-900 border-cyan-500 shadow-md shadow-cyan-950/40 ring-1 ring-cyan-500/50'
-                        : 'bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300'
-                    }`}
+                    aria-pressed={active}
+                    className={cn(
+                      'min-h-[60px] p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between gap-1',
+                      active
+                        ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                        : 'bg-[var(--color-bg-card)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]'
+                    )}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                          isSelected ? 'bg-cyan-500/20 text-cyan-400' : 'bg-slate-800 text-slate-400'
-                        }`}
-                      >
-                        <IconComponent className="w-4 h-4" />
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-800/80 px-1.5 py-0.2 rounded">
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="text-[11px] af-tabular-num text-[var(--color-text-dim)]">
                         {itemCount}
                       </span>
                     </div>
-                    <div>
-                      <div className={`text-xs font-bold font-heading truncate ${isSelected ? 'text-cyan-300' : 'text-slate-200'}`}>
-                        {cat.shortLabel}
-                      </div>
-                    </div>
+                    <span className="text-xs font-semibold truncate">{cat.shortLabel}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 2. Date Range Scope Filter */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-300 uppercase tracking-wider font-heading flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-              <span>Statement Period & Date Range</span>
-            </label>
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              {DATE_PRESETS.map((preset) => {
-                const isSelected = datePreset === preset.key;
-                return (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    onClick={() => setDatePreset(preset.key)}
-                    className={`py-2 px-2 rounded-xl text-center border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-cyan-950/70 border-cyan-500 text-cyan-300 font-bold shadow-xs'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700 font-medium'
-                    }`}
-                  >
-                    <div className="text-[11px] truncate">{preset.label}</div>
-                    <div className="text-[9px] text-slate-500 truncate">{preset.desc}</div>
-                  </button>
-                );
-              })}
+          {/* 2. Report Style & Period */}
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)] block">
+                Report Style
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {REPORT_STYLES.map((st) => {
+                  const active = reportStyle === st.key;
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setReportStyle(st.key)}
+                      className={cn(
+                        'min-h-[54px] p-3 rounded-xl border text-left cursor-pointer transition-colors',
+                        active
+                          ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                          : 'bg-[var(--color-bg-card)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                      )}
+                    >
+                      <span className="text-xs font-semibold block">{st.label}</span>
+                      <span className="text-[11px] text-[var(--color-text-dim)] block mt-0.5 leading-snug">
+                        {st.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Custom Date Pickers */}
-            {datePreset === 'custom' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-cyan-500/30 animate-in fade-in">
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-widest text-[var(--color-text-secondary)] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Reporting Period</span>
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {DATE_PRESETS.map((preset) => {
+                  const active = datePreset === preset.key;
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setDatePreset(preset.key)}
+                      className={cn(
+                        'min-h-[38px] px-2.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition-colors',
+                        active
+                          ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                          : 'bg-[var(--color-bg-card)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {datePreset === 'custom' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)]">
+              <div>
+                <label className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-dim)] block mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)]"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-dim)] block mb-1">
+                  End Date
+                </label>
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)]"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 3. Report Privacy Mode Controls */}
+          <div className="p-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <EyeOff className="w-4 h-4 text-[var(--color-text-muted)] shrink-0" />
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 font-mono block mb-1">
-                    START DATE (FROM)
-                  </label>
-                  <input
-                    type="date"
-                    value={customStartDate}
-                    onChange={(e) => setCustomStartDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 font-mono block mb-1">
-                    END DATE (TO)
-                  </label>
-                  <input
-                    type="date"
-                    value={customEndDate}
-                    onChange={(e) => setCustomEndDate(e.target.value)}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500"
-                  />
+                  <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                    Report Privacy &amp; Redaction
+                  </p>
+                  <p className="text-[11px] text-[var(--color-text-muted)]">
+                    Mask monetary figures or hide account identifiers before sharing.
+                  </p>
                 </div>
               </div>
+              <div className="flex items-center gap-4 text-xs">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={maskValues}
+                    onChange={(e) => {
+                      setMaskValues(e.target.checked);
+                      if (e.target.checked) setRevealConfirmed(false);
+                    }}
+                    className="w-4 h-4 accent-[var(--color-accent-primary)]"
+                  />
+                  <span className="text-[var(--color-text-primary)] font-medium">Mask amounts</span>
+                </label>
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={redactAccountIdentifiers}
+                    onChange={(e) => setRedactAccountIdentifiers(e.target.checked)}
+                    className="w-4 h-4 accent-[var(--color-accent-primary)]"
+                  />
+                  <span className="text-[var(--color-text-primary)] font-medium">Redact names/IDs</span>
+                </label>
+              </div>
+            </div>
+
+            {isPrivacyActive && !maskValues && (
+              <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-warning-soft)] text-xs text-[var(--color-text-secondary)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={revealConfirmed}
+                  onChange={(e) => setRevealConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[var(--color-warning)] shrink-0"
+                />
+                <span>
+                  App Privacy Mode is currently enabled. I confirm I want to generate an{' '}
+                  <strong className="text-[var(--color-text-primary)]">unmasked PDF</strong> containing exact balances.
+                </span>
+              </label>
             )}
           </div>
 
-          {/* 3. Report Customization & Advanced Options (Collapsible) */}
-          <div className="p-3 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+          {/* 4. Collapsible Customization */}
+          <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] overflow-hidden">
             <button
               type="button"
-              onClick={() => setShowAdvancedConfig(!showAdvancedConfig)}
-              className="w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
+              onClick={() => setShowAdvancedConfig((prev) => !prev)}
+              aria-expanded={showAdvancedConfig}
+              className="w-full min-h-[46px] px-4 flex items-center justify-between text-xs font-semibold text-[var(--color-text-primary)] cursor-pointer hover:bg-[var(--color-bg-subtle)]"
             >
-              <div className="flex items-center gap-1.5 font-heading">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Report Customization & Layout</span>
-              </div>
-              <span className="text-[11px] text-cyan-400 font-normal">
-                {showAdvancedConfig ? 'Hide Settings' : 'Configure Options'}
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
+                <span>Section Customization, Layout &amp; Currency</span>
+              </span>
+              <span className="text-[11px] text-[var(--color-accent-primary-hover)]">
+                {showAdvancedConfig ? 'Hide' : 'Configure'}
               </span>
             </button>
 
             {showAdvancedConfig && (
-              <div className="space-y-3 pt-2 border-t border-slate-800/80 animate-in fade-in">
-                {/* Toggles Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <label className="flex items-center justify-between p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 cursor-pointer hover:bg-slate-800">
-                    <span className="text-slate-300">Executive KPI Summary Cards</span>
-                    <input
-                      type="checkbox"
-                      checked={includeSummaryCards}
-                      onChange={(e) => setIncludeSummaryCards(e.target.checked)}
-                      className="accent-cyan-500 w-4 h-4 rounded"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 cursor-pointer hover:bg-slate-800">
-                    <span className="text-slate-300">Investment Profit & Loss (P&L)</span>
-                    <input
-                      type="checkbox"
-                      checked={includePnL}
-                      onChange={(e) => setIncludePnL(e.target.checked)}
-                      className="accent-cyan-500 w-4 h-4 rounded"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 cursor-pointer hover:bg-slate-800">
-                    <span className="text-slate-300">Cash Note Denominations Breakdown</span>
-                    <input
-                      type="checkbox"
-                      checked={includeDenominations}
-                      onChange={(e) => setIncludeDenominations(e.target.checked)}
-                      className="accent-cyan-500 w-4 h-4 rounded"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-2 rounded-xl bg-slate-800/60 border border-slate-700/60 cursor-pointer hover:bg-slate-800">
-                    <span className="text-slate-300">Account Notes & Purpose Tags</span>
-                    <input
-                      type="checkbox"
-                      checked={includeNotes}
-                      onChange={(e) => setIncludeNotes(e.target.checked)}
-                      className="accent-cyan-500 w-4 h-4 rounded"
-                    />
-                  </label>
+              <div className="p-4 border-t border-[var(--color-border-subtle)] space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  {[
+                    { label: 'Executive KPI summary cards', checked: includeSummaryCards, set: setIncludeSummaryCards },
+                    { label: 'Investment profit & loss (P&L)', checked: includePnL, set: setIncludePnL },
+                    { label: 'Cash note denominations', checked: includeDenominations, set: setIncludeDenominations },
+                    { label: 'Account notes & purpose tags', checked: includeNotes, set: setIncludeNotes },
+                    { label: 'Cashflow period summary', checked: includeCashflowSummary, set: setIncludeCashflowSummary },
+                    { label: 'Transaction ledger (up to 120 rows)', checked: includeTransactionLedger, set: setIncludeTransactionLedger },
+                    { label: 'Wealth Archive snapshots summary', checked: includeSnapshots, set: setIncludeSnapshots },
+                  ].map((item) => (
+                    <label
+                      key={item.label}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] cursor-pointer"
+                    >
+                      <span className="text-[var(--color-text-secondary)]">{item.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={(e) => item.set(e.target.checked)}
+                        className="w-4 h-4 accent-[var(--color-accent-primary)] shrink-0"
+                      />
+                    </label>
+                  ))}
                 </div>
 
-                {/* Currency & Orientation Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 font-mono block mb-1">
-                      CURRENCY SYMBOL / FORMAT
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {(['INR', 'Rs.', '₹'] as const).map((curr) => (
+                    <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-dim)] block mb-1.5">
+                      Currency Prefix (PDF-safe font)
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['INR', 'Rs.'] as const).map((curr) => (
                         <button
                           key={curr}
                           type="button"
                           onClick={() => setCurrencyPrefix(curr)}
-                          className={`py-1.5 px-2 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
+                          className={cn(
+                            'min-h-[40px] rounded-xl border text-xs font-semibold af-tabular-num cursor-pointer',
                             currencyPrefix === curr
-                              ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
-                              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-                          }`}
+                              ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                              : 'bg-[var(--color-bg-base)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)]'
+                          )}
                         >
                           {curr}
                         </button>
                       ))}
                     </div>
                   </div>
-
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 font-mono block mb-1">
-                      PAGE ORIENTATION
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-text-dim)] block mb-1.5">
+                      Orientation
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
                       {(['portrait', 'landscape'] as const).map((orient) => (
                         <button
                           key={orient}
                           type="button"
                           onClick={() => setOrientation(orient)}
-                          className={`py-1.5 px-2 rounded-lg text-xs capitalize font-heading font-semibold border transition-all cursor-pointer ${
+                          className={cn(
+                            'min-h-[40px] rounded-xl border text-xs font-semibold capitalize cursor-pointer',
                             orientation === orient
-                              ? 'bg-cyan-500/20 border-cyan-500 text-cyan-300'
-                              : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-slate-200'
-                          }`}
+                              ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                              : 'bg-[var(--color-bg-base)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)]'
+                          )}
                         >
                           {orient}
                         </button>
@@ -612,58 +663,60 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
             )}
           </div>
 
-          {/* Action Buttons Bar */}
-          <div className="space-y-2 pt-1">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {/* Primary: Download PDF */}
+          {/* Honest Unencrypted Notice */}
+          <p className="text-[11px] text-[var(--color-text-dim)] flex items-start gap-2 leading-relaxed">
+            <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <span>
+              PDF statements are generated locally in your browser as standard unencrypted files (no password protection). Uses PDF-safe INR/Rs. typography for reliable rendering across readers.
+            </span>
+          </p>
+
+          {/* Actions */}
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 id="generate-pdf-download-btn"
-                onClick={handleDownloadPdf}
-                disabled={isGenerating}
-                className="sm:col-span-2 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-blue-950/40 transition-all active:scale-[0.98] disabled:opacity-50"
+                onClick={() => void handleDownloadPdf()}
+                disabled={isGenerating || needsPrivacyConfirmation}
+                className="sm:col-span-2 af-btn-primary min-h-[46px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
-                <Download className={`w-4 h-4 ${isGenerating ? 'animate-bounce' : ''}`} />
-                <span>{isGenerating ? 'Generating PDF...' : 'Download Statement (PDF)'}</span>
+                <Download className="w-4 h-4" />
+                <span>{isGenerating ? 'Generating PDF…' : 'Download Statement (PDF)'}</span>
               </button>
-
-              {/* Secondary: Preview PDF */}
               <button
                 type="button"
                 id="preview-pdf-btn"
-                onClick={handlePreviewPdf}
-                disabled={isGenerating}
-                className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-[0.98] disabled:opacity-50"
+                onClick={() => void handlePreviewPdf()}
+                disabled={isGenerating || needsPrivacyConfirmation}
+                className="min-h-[46px] px-4 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-subtle)] text-xs font-semibold text-[var(--color-text-primary)] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Eye className="w-4 h-4" />
                 <span>Preview</span>
               </button>
             </div>
 
-            {/* Sub-actions: Print & Share & CSV Link */}
-            <div className="flex items-center justify-between gap-2 pt-1 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handlePrintDocument}
-                  disabled={isGenerating}
-                  className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-slate-800 transition-colors"
+                  onClick={() => void handlePrintDocument()}
+                  disabled={isGenerating || needsPrivacyConfirmation}
+                  className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                  <Printer className="w-3.5 h-3.5" />
                   <span>Print</span>
                 </button>
-
                 <button
                   type="button"
-                  onClick={handleSharePdf}
-                  disabled={isGenerating}
-                  className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 cursor-pointer py-1 px-2 rounded-lg hover:bg-slate-800 transition-colors"
+                  onClick={() => void handleSharePdf()}
+                  disabled={isGenerating || needsPrivacyConfirmation}
+                  className="min-h-[40px] px-3 rounded-xl text-xs font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <Share2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <Share2 className="w-3.5 h-3.5" />
                   <span>Share</span>
                 </button>
               </div>
-
               {onOpenCsvModal && (
                 <button
                   type="button"
@@ -671,7 +724,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
                     onClose();
                     onOpenCsvModal();
                   }}
-                  className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[var(--color-accent-primary-hover)] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Export CSV Instead</span>
@@ -682,60 +735,56 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = ({
         </div>
       </Modal>
 
-      {/* Full-Screen In-App Document Preview Modal */}
+      {/* In-App Preview Overlay */}
       {isPreviewOpen && previewBlobUrl && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white animate-in fade-in duration-200">
-          {/* Top Preview Bar */}
-          <div className="p-3 sm:px-6 bg-[#0f172a] border-b border-slate-800 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-cyan-600 flex items-center justify-center text-white">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold font-heading text-white truncate">
-                  {currentOption.title} (Statement Preview)
+        <div
+          data-ui-v2=""
+          className="fixed inset-0 z-50 flex flex-col bg-[var(--color-bg-base)] text-[var(--color-text-primary)]"
+        >
+          <div className="px-4 sm:px-6 py-3 bg-[var(--color-bg-card)] border-b border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <FileText className="w-5 h-5 text-[var(--color-accent-primary-hover)] shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold font-heading truncate">
+                  {currentOption.title} — Preview
                 </h3>
-                <p className="text-[11px] text-slate-400 font-mono">
-                  {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} • Afinity Vector PDF
+                <p className="text-[11px] text-[var(--color-text-muted)]">
+                  Unencrypted local vector PDF{maskValues ? ' · Amounts masked' : ''}
                 </p>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleDownloadPdf}
-                className="py-1.5 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
+                onClick={() => void handleDownloadPdf()}
+                className="af-btn-primary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Download</span>
               </button>
-
               <button
                 type="button"
-                onClick={handlePrintDocument}
-                className="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                onClick={() => void handlePrintDocument()}
+                className="min-h-[40px] px-3 rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                <Printer className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Print</span>
               </button>
-
               <button
                 type="button"
+                aria-label="Close PDF preview"
                 onClick={() => setIsPreviewOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer ml-1"
+                className="min-w-[40px] min-h-[40px] rounded-xl border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] inline-flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
-
-          {/* Embedded PDF Viewer Frame */}
-          <div className="flex-1 bg-slate-900/60 p-2 sm:p-4 overflow-hidden flex items-center justify-center">
+          <div className="flex-1 p-3 sm:p-5 overflow-hidden">
             <iframe
               src={previewBlobUrl}
-              title="Afinity PDF Preview"
-              className="w-full h-full rounded-xl border border-slate-800 shadow-2xl bg-white"
+              title="Afinity PDF Statement Preview"
+              className="w-full h-full rounded-2xl border border-[var(--color-border-default)] bg-white"
             />
           </div>
         </div>

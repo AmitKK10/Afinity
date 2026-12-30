@@ -1,20 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  FileSpreadsheet,
-  Download,
-  CheckCircle2,
-  AlertCircle,
-  Table,
-  Layers,
   ArrowDownToLine,
+  Download,
+  FileSpreadsheet,
   FileText,
-  Sparkles,
-  Database,
-  ExternalLink,
+  Info,
+  ShieldCheck,
+  Table,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { generateRepositoryCsvs, downloadCsvFile, CsvDataset } from '../../utils/csvExporter';
+import {
+  downloadCsvFile,
+  generateRepositoryCsvs,
+  type CsvDataset,
+} from '../../utils/csvExporter';
+import { cn } from '../../utils/cn';
 
 interface CsvExportModalProps {
   isOpen: boolean;
@@ -30,14 +31,13 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
   onOpenPdfModal,
 }) => {
   const { exportBackup } = useFinancialData();
-  const [isExportingMaster, setIsExportingMaster] = useState<boolean>(false);
+  const [isExportingMaster, setIsExportingMaster] = useState(false);
   const [exportingCategory, setExportingCategory] = useState<string | null>(null);
   const [generatedDatasets, setGeneratedDatasets] = useState<CsvDataset[] | null>(null);
-  const [totalRows, setTotalRows] = useState<number>(0);
-  const [isPreparing, setIsPreparing] = useState<boolean>(false);
+  const [totalRows, setTotalRows] = useState(0);
+  const [isPreparing, setIsPreparing] = useState(false);
 
-  // Load and prepare dataset summary when opening modal
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isOpen) {
       setGeneratedDatasets(null);
       return;
@@ -45,18 +45,14 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
 
     let isMounted = true;
     setIsPreparing(true);
-
     exportBackup({ recordAudit: false })
       .then((data) => {
         if (!isMounted) return;
         const { datasets } = generateRepositoryCsvs(data);
         setGeneratedDatasets(datasets);
-        const rows = datasets.reduce((sum, ds) => sum + ds.rowCount, 0);
-        setTotalRows(rows);
+        setTotalRows(datasets.reduce((sum, ds) => sum + ds.rowCount, 0));
       })
-      .catch((err) => {
-        console.error('Failed to prepare CSV data:', err);
-      })
+      .catch(() => {})
       .finally(() => {
         if (isMounted) setIsPreparing(false);
       });
@@ -64,93 +60,82 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen]);
+  }, [isOpen, exportBackup]);
 
-  // Export Master Combined CSV
   const handleExportMasterCsv = async () => {
     setIsExportingMaster(true);
     try {
-      const data = await exportBackup();
+      const data = await exportBackup({ recordAudit: false });
       const { masterCsv } = generateRepositoryCsvs(data);
       const timestamp = new Date().toISOString().slice(0, 10);
-      const filename = `afinity_complete_financial_vault_${timestamp}.csv`;
-      downloadCsvFile(masterCsv, filename);
-      onSuccessToast('✓ Master CSV repository exported successfully');
-    } catch (err) {
-      console.error('Master CSV export error:', err);
+      downloadCsvFile(masterCsv, `afinity_complete_financial_vault_${timestamp}.csv`);
+      onSuccessToast('Master CSV exported');
+    } catch {
       onSuccessToast('Failed to export Master CSV');
     } finally {
       setIsExportingMaster(false);
     }
   };
 
-  // Export Individual Category CSV
   const handleExportDataset = async (dataset: CsvDataset) => {
     setExportingCategory(dataset.category);
     try {
-      // Re-fetch fresh state
-      const data = await exportBackup();
+      const data = await exportBackup({ recordAudit: false });
       const { datasets } = generateRepositoryCsvs(data);
       const target = datasets.find((d) => d.category === dataset.category) || dataset;
       downloadCsvFile(target.csvContent, target.filename);
-      onSuccessToast(`✓ ${dataset.category} CSV exported successfully`);
-    } catch (err) {
-      console.error(`Export error for ${dataset.category}:`, err);
+      onSuccessToast(`${dataset.category} CSV exported`);
+    } catch {
       onSuccessToast(`Failed to export ${dataset.category}`);
     } finally {
       setExportingCategory(null);
     }
   };
 
-  // Export All CSV Files at once
   const handleExportAllIndividual = async () => {
     setIsExportingMaster(true);
     try {
-      const data = await exportBackup();
+      const data = await exportBackup({ recordAudit: false });
       const { datasets } = generateRepositoryCsvs(data);
       let count = 0;
       for (const ds of datasets) {
         if (ds.rowCount > 0) {
           downloadCsvFile(ds.csvContent, ds.filename);
-          count++;
-          // Tiny delay between browser downloads
-          await new Promise((r) => setTimeout(r, 150));
+          count += 1;
+          await new Promise((r) => setTimeout(r, 140));
         }
       }
-      onSuccessToast(`✓ Exported ${count} individual CSV tables`);
-    } catch (err) {
-      console.error('Batch CSV export error:', err);
-      onSuccessToast('Failed during batch export');
+      onSuccessToast(`Exported ${count} CSV table${count === 1 ? '' : 's'}`);
+    } catch {
+      onSuccessToast('Failed during batch CSV export');
     } finally {
       setIsExportingMaster(false);
     }
   };
 
+  const nonEmptyCount = generatedDatasets?.filter((d) => d.rowCount > 0).length || 0;
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Export Financial Data (CSV)"
-      subtitle="Universal spreadsheet export for Excel, Google Sheets, Python & BI tools"
+      size="lg"
+      title="CSV Spreadsheet Export"
+      subtitle="Portable UTF-8 spreadsheets for analysis — not a full restorable vault backup"
     >
-      <div className="space-y-4 py-1 text-slate-200">
-        {/* Top Hero Banner */}
-        <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-teal-950/40 to-slate-900 border border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-inner">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-900/60 border border-emerald-700/60 flex items-center justify-center text-emerald-400 flex-shrink-0 shadow-sm">
+      <div data-ui-v2="" className="space-y-4">
+        {/* Summary Action Strip */}
+        <div className="p-4 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border border-[var(--color-positive-border)] bg-[var(--color-positive-soft)] text-[var(--color-positive)] flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white font-heading">
-                  Comprehensive Vault CSV
-                </span>
-                <span className="text-[10px] font-bold text-emerald-300 bg-emerald-900/80 px-2 py-0.5 rounded-full border border-emerald-700/60 font-mono">
-                  UTF-8 BOM
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Export all {totalRows > 0 ? `${totalRows} ledger entries & records` : 'financial records'} across banks, investments, cards, Khatabook, and audit logs.
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold font-heading text-[var(--color-text-primary)]">
+                Combined Vault CSV
+              </h3>
+              <p className="text-xs text-[var(--color-text-muted)] af-tabular-num mt-0.5">
+                {totalRows} row{totalRows === 1 ? '' : 's'} across {nonEmptyCount} populated tables · UTF-8 BOM
               </p>
             </div>
           </div>
@@ -158,121 +143,87 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
           <button
             type="button"
             id="export-master-csv-btn"
-            onClick={handleExportMasterCsv}
+            onClick={() => void handleExportMasterCsv()}
             disabled={isExportingMaster || isPreparing}
-            className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-950/40 transition-all active:scale-[0.98] disabled:opacity-50 flex-shrink-0"
+            className="af-btn-primary min-h-[44px] px-4 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
           >
-            <Download className={`w-4 h-4 ${isExportingMaster ? 'animate-bounce' : ''}`} />
-            <span>{isExportingMaster ? 'Generating CSV...' : 'Download Master CSV'}</span>
+            <Download className="w-4 h-4" />
+            <span>{isExportingMaster ? 'Exporting…' : 'Download Master CSV'}</span>
           </button>
         </div>
 
-        {/* Switch to PDF Statement Action */}
-        {onOpenPdfModal && (
-          <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-800/40 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-              <span className="text-xs text-slate-300">
-                Looking for printable statements with branding & summary cards?
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenPdfModal();
-              }}
-              className="text-xs font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer flex-shrink-0"
-            >
-              <span>Export PDF Statement</span>
-              <ExternalLink className="w-3 h-3" />
-            </button>
-          </div>
-        )}
+        {/* Formula-injection safety & backup distinction */}
+        <div className="p-3.5 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] flex items-start gap-2.5 text-[11px] text-[var(--color-text-muted)] leading-relaxed">
+          <ShieldCheck className="w-4 h-4 text-[var(--color-positive)] shrink-0 mt-0.5" />
+          <span>
+            Text cells beginning with formula characters (<code className="font-mono">= + - @</code>) are automatically neutralized while numeric amounts remain untouched. CSV files are unencrypted spreadsheet exports — use <strong className="text-[var(--color-text-primary)]">Vault Recovery Center</strong> for complete JSON backups.
+          </span>
+        </div>
 
-        {/* Quick Batch Actions & Information */}
+        {/* Table Header Bar */}
         <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <Table className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="font-semibold text-slate-300">Individual Table Datasets</span>
-            <span className="text-[11px] text-slate-500">({generatedDatasets?.length || 0} tables)</span>
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--color-text-secondary)]">
+            <Table className="w-3.5 h-3.5" />
+            <span>Individual Table Exports ({generatedDatasets?.length || 0})</span>
           </div>
-
           <button
             type="button"
-            onClick={handleExportAllIndividual}
-            disabled={isExportingMaster || isPreparing}
-            className="text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            onClick={() => void handleExportAllIndividual()}
+            disabled={isExportingMaster || isPreparing || nonEmptyCount === 0}
+            className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-[var(--color-accent-primary-hover)] inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
           >
-            <ArrowDownToLine className="w-3 h-3" />
-            <span>Export All Tables ({generatedDatasets?.filter((d) => d.rowCount > 0).length || 0})</span>
+            <ArrowDownToLine className="w-3.5 h-3.5" />
+            <span>Export All ({nonEmptyCount})</span>
           </button>
         </div>
 
-        {/* Individual Tables List */}
-        <div className="max-h-[290px] overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+        {/* Dataset List */}
+        <div className="max-h-[290px] overflow-y-auto space-y-2 pr-1">
           {isPreparing ? (
-            <div className="p-8 text-center text-xs text-slate-400 space-y-2">
-              <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-              <span>Scanning IndexedDB tables & compiling schemas...</span>
+            <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
+              Scanning local tables…
             </div>
           ) : (
             (generatedDatasets || []).map((ds) => {
               const isDownloading = exportingCategory === ds.category;
               const hasData = ds.rowCount > 0;
-
               return (
                 <div
                   key={ds.category}
-                  className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                  className={cn(
+                    'p-3 rounded-2xl border flex items-center justify-between gap-3 transition-colors',
                     hasData
-                      ? 'bg-slate-900/90 border-slate-800 hover:border-slate-700'
-                      : 'bg-slate-950/40 border-slate-800/50 opacity-60'
-                  }`}
+                      ? 'border-[var(--color-border-subtle)] bg-[var(--color-bg-card)]'
+                      : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] opacity-60'
+                  )}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                        hasData
-                          ? 'bg-slate-800 text-emerald-400 border border-slate-700'
-                          : 'bg-slate-900 text-slate-500 border border-slate-800'
-                      }`}
-                    >
-                      <FileText className="w-4 h-4" />
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                        {ds.category}
+                      </span>
+                      <span className="text-[11px] af-tabular-num text-[var(--color-text-dim)]">
+                        {ds.rowCount} {ds.rowCount === 1 ? 'row' : 'rows'}
+                      </span>
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-slate-200 truncate font-heading">
-                          {ds.category}
-                        </span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                            hasData
-                              ? 'bg-emerald-950 text-emerald-400 border border-emerald-800/60'
-                              : 'bg-slate-800 text-slate-500 border border-slate-700'
-                          }`}
-                        >
-                          {ds.rowCount} {ds.rowCount === 1 ? 'row' : 'rows'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                        {ds.description}
-                      </p>
-                    </div>
+                    <p className="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
+                      {ds.description}
+                    </p>
                   </div>
 
                   <button
                     type="button"
-                    onClick={() => handleExportDataset(ds)}
+                    onClick={() => void handleExportDataset(ds)}
                     disabled={isDownloading || !hasData}
-                    className={`py-1.5 px-3 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all flex-shrink-0 cursor-pointer ${
+                    className={cn(
+                      'min-h-[38px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0',
                       hasData
-                        ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 active:scale-95'
-                        : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'
-                    }`}
+                        ? 'border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-primary)] hover:border-[var(--color-accent-primary)] cursor-pointer'
+                        : 'border-[var(--color-border-subtle)] bg-transparent text-[var(--color-text-dim)] cursor-not-allowed'
+                    )}
                   >
-                    <Download className={`w-3.5 h-3.5 ${isDownloading ? 'animate-spin' : ''}`} />
-                    <span>{isDownloading ? 'Exporting...' : 'Export'}</span>
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{isDownloading ? 'Exporting…' : 'Export'}</span>
                   </button>
                 </div>
               );
@@ -280,16 +231,26 @@ export const CsvExportModal: React.FC<CsvExportModalProps> = ({
           )}
         </div>
 
-        {/* Compatibility Info Note */}
-        <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs space-y-1.5">
-          <div className="flex items-center gap-2 text-cyan-400 font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Format & Analysis Compatibility</span>
+        {/* Cross-link to PDF */}
+        {onOpenPdfModal && (
+          <div className="pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between gap-3">
+            <span className="text-[11px] text-[var(--color-text-dim)] inline-flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>Need print-ready statements?</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenPdfModal();
+              }}
+              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold text-[var(--color-accent-primary-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Open Report Studio</span>
+            </button>
           </div>
-          <p className="text-[11px] text-slate-300 leading-relaxed font-normal">
-            Exported CSV files are encoded with UTF-8 BOM, ensuring proper Indian Rupee symbols (₹) and text formatting in <strong>Microsoft Excel</strong>, <strong>Google Sheets</strong>, <strong>Apple Numbers</strong>, <strong>Python / Pandas</strong>, and <strong>Power BI / Tableau</strong>.
-          </p>
-        </div>
+        )}
       </div>
     </Modal>
   );

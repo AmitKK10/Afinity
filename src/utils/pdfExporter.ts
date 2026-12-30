@@ -37,12 +37,19 @@ export type PdfReportCategory =
   | 'investments'
   | 'khatabook';
 
+export type PdfReportStyle =
+  | 'private_banking_editorial'
+  | 'minimal_statement'
+  | 'compact_audit';
+
 export type PdfDateRangePreset =
   | 'all_time'
   | 'last_30_days'
   | 'this_month'
+  | 'previous_month'
   | 'last_3_months'
   | 'current_fy'
+  | 'previous_fy'
   | 'custom';
 
 export interface PdfExportOptions {
@@ -52,10 +59,16 @@ export interface PdfExportOptions {
   customStartDate?: string;
   customEndDate?: string;
   currencyPrefix?: 'INR' | 'Rs.' | '₹';
+  reportStyle?: PdfReportStyle;
   includeSummaryCards?: boolean;
   includePnL?: boolean;
   includeDenominations?: boolean;
   includeNotes?: boolean;
+  includeCashflowSummary?: boolean;
+  includeTransactionLedger?: boolean;
+  includeSnapshots?: boolean;
+  redactAccountIdentifiers?: boolean;
+  excludedSections?: string[];
   orientation?: 'portrait' | 'landscape';
   reportTitle?: string;
   clientName?: string;
@@ -213,6 +226,15 @@ export function getDateRangeBounds(
         endDate: now,
       };
     }
+    case 'previous_month': {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+      return {
+        label: start.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+        startDate: start,
+        endDate: end,
+      };
+    }
     case 'last_3_months': {
       const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
       return {
@@ -222,7 +244,7 @@ export function getDateRangeBounds(
       };
     }
     case 'current_fy': {
-      // Indian Financial Year: April 1 to March 31
+      // Indian Financial Year: April 1 to March 31 (local calendar)
       const currentYear = now.getFullYear();
       const fyStartYear = now.getMonth() >= 3 ? currentYear : currentYear - 1;
       const start = new Date(fyStartYear, 3, 1); // Apr 1
@@ -233,9 +255,20 @@ export function getDateRangeBounds(
         endDate: end,
       };
     }
+    case 'previous_fy': {
+      const currentYear = now.getFullYear();
+      const fyStartYear = (now.getMonth() >= 3 ? currentYear : currentYear - 1) - 1;
+      const start = new Date(fyStartYear, 3, 1);
+      const end = new Date(fyStartYear + 1, 2, 31, 23, 59, 59);
+      return {
+        label: `FY ${fyStartYear}-${(fyStartYear + 1).toString().slice(2)} (Previous Indian FY)`,
+        startDate: start,
+        endDate: end,
+      };
+    }
     case 'custom': {
-      const start = customStart ? new Date(customStart) : null;
-      const end = customEnd ? new Date(customEnd + 'T23:59:59') : null;
+      const start = customStart ? new Date(`${customStart}T00:00:00`) : null;
+      const end = customEnd ? new Date(`${customEnd}T23:59:59`) : null;
       let label = 'Custom Date Range';
       if (start && end) {
         label = `${formatFinancialDate(customStart!)} to ${formatFinancialDate(customEnd!)}`;
@@ -266,8 +299,10 @@ export function formatPdfCurrency(
   showSign: boolean = false,
   maskValues: boolean = false
 ): string {
+  // Standard PDF Helvetica lacks the Unicode rupee glyph (U+20B9); normalize to INR so exported PDFs never render garbled symbols.
+  const safePrefix = prefix === '₹' ? 'INR' : prefix;
   if (maskValues) {
-    return `${prefix} ${PRIVACY_MASK}`;
+    return `${safePrefix} ${PRIVACY_MASK}`;
   }
   if (val === null || val === undefined || typeof val !== 'number' || !Number.isFinite(val)) {
     return 'Not available';
@@ -286,7 +321,15 @@ export function formatPdfCurrency(
   }
 
   const sign = isNeg ? '-' : showSign && val > 0 ? '+' : '';
-  return `${sign}${prefix} ${intPart}${decPart}`;
+  return `${sign}${safePrefix} ${intPart}${decPart}`;
+}
+
+function redactIdentifier(raw: string | undefined, shouldRedact: boolean): string {
+  if (!raw) return '—';
+  if (!shouldRedact) return raw;
+  const clean = String(raw).trim();
+  if (clean.length <= 2) return '••••';
+  return `••••${clean.slice(-2)}`;
 }
 
 /**
@@ -300,14 +343,34 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
     customStartDate,
     customEndDate,
     currencyPrefix = 'INR',
+    reportStyle = 'private_banking_editorial',
     includeSummaryCards = true,
     includePnL = true,
     includeDenominations = true,
     includeNotes = true,
+    includeCashflowSummary = false,
+    includeTransactionLedger = false,
+    includeSnapshots = false,
+    redactAccountIdentifiers = false,
     orientation = 'portrait',
     reportTitle,
     maskValues = false,
   } = options;
+
+  const isMinimal = reportStyle === 'minimal_statement';
+  const isCompactAudit = reportStyle === 'compact_audit';
+  const headerBg: [number, number, number] = isMinimal
+    ? [248, 246, 242]
+    : isCompactAudit
+      ? [24, 24, 27]
+      : [17, 16, 15];
+  const headerText: [number, number, number] = isMinimal ? [24, 22, 20] : [248, 245, 240];
+  const headerMuted: [number, number, number] = isMinimal ? [107, 101, 93] : [182, 174, 162];
+  const headerAccent: [number, number, number] = isMinimal
+    ? [152, 118, 62]
+    : isCompactAudit
+      ? [212, 212, 216]
+      : [200, 162, 97];
 
   const fmtMoney = (val: number | null | undefined, showSign = false) =>
     formatPdfCurrency(val, currencyPrefix, showSign, maskValues);
@@ -383,40 +446,48 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
 
   const finalTitle = reportTitle || categoryTitleMap[category] || 'Financial Report';
 
-  // --- HEADER SECTION ---
-  // Top branding colored bar
-  doc.setFillColor(15, 23, 42); // Navy top header bar
+  // --- HEADER SECTION (styled by chosen Report Style) ---
+  doc.setFillColor(headerBg[0], headerBg[1], headerBg[2]);
   doc.rect(0, 0, pageWidth, 24, 'F');
+  doc.setDrawColor(headerAccent[0], headerAccent[1], headerAccent[2]);
+  doc.setLineWidth(isCompactAudit ? 0.5 : 0.7);
+  doc.line(0, 24, pageWidth, 24);
 
-  // Afinity Logo Brand badge
-  doc.setFillColor(8, 145, 178);
-  doc.roundedRect(marginX, 4.5, 7, 7, 1.5, 1.5, 'F');
+  // Afinity monogram badge
+  doc.setFillColor(headerAccent[0], headerAccent[1], headerAccent[2]);
+  doc.roundedRect(marginX, 5, 7, 7, 1.2, 1.2, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.setTextColor(255, 255, 255);
-  doc.text('A', marginX + 2.2, 9.5);
+  doc.setTextColor(isMinimal ? 255 : 17, isMinimal ? 255 : 16, isMinimal ? 255 : 15);
+  doc.text('A', marginX + 2.2, 10);
 
-  // Afinity Title & Tagline
+  // Afinity Title & Style Subtitle
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
-  doc.setTextColor(255, 255, 255);
-  doc.text('AFINITY', marginX + 9, 9.5);
+  doc.setTextColor(headerText[0], headerText[1], headerText[2]);
+  doc.text('AFINITY', marginX + 9.2, 9.8);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(148, 163, 184);
-  doc.text('Track • Analyze • Grow  |  Personal Financial Vault', marginX + 9, 14);
+  doc.setFontSize(7.2);
+  doc.setTextColor(headerMuted[0], headerMuted[1], headerMuted[2]);
+  const styleLabel =
+    reportStyle === 'minimal_statement'
+      ? 'Minimal Statement'
+      : reportStyle === 'compact_audit'
+        ? 'Compact Audit Schedule'
+        : 'Private Banking Editorial';
+  doc.text(`${styleLabel}  |  Personal Financial Vault`, marginX + 9.2, 14.2);
 
-  // Right Header: Date & Report Type
+  // Right Header: Period & Timestamp
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.setTextColor(56, 189, 248); // Sky blue
-  doc.text(bounds.label, pageWidth - marginX, 9.5, { align: 'right' });
+  doc.setFontSize(8.2);
+  doc.setTextColor(headerAccent[0], headerAccent[1], headerAccent[2]);
+  doc.text(bounds.label, pageWidth - marginX, 9.8, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.5);
-  doc.setTextColor(203, 213, 225);
-  doc.text(`Generated: ${generatedDateStr}, ${generatedTimeStr}`, pageWidth - marginX, 14, { align: 'right' });
+  doc.setFontSize(7.2);
+  doc.setTextColor(headerMuted[0], headerMuted[1], headerMuted[2]);
+  doc.text(`Generated: ${generatedDateStr}, ${generatedTimeStr}`, pageWidth - marginX, 14.2, { align: 'right' });
 
   currentY = 32;
 
@@ -917,6 +988,110 @@ export async function buildFinancialPdfDoc(options: PdfExportOptions): Promise<j
 
       currentY = (doc as any).lastAutoTable.finalY + 6;
     }
+  }
+
+  // Optional Cashflow Summary & Filtered Transaction Ledger
+  const allCashflowTx = (data.cashflowTransactions || []).filter((tx) => {
+    if (!tx || !tx.date) return false;
+    const txTime = new Date(`${tx.date}T12:00:00`).getTime();
+    if (bounds.startDate && txTime < bounds.startDate.getTime()) return false;
+    if (bounds.endDate && txTime > bounds.endDate.getTime()) return false;
+    return true;
+  });
+
+  if (includeCashflowSummary && allCashflowTx.length > 0) {
+    let totalIncome = 0;
+    let totalExpense = 0;
+    let trackingOnlyCount = 0;
+    for (const tx of allCashflowTx) {
+      if (tx.balanceImpactMode === 'TRACKING_ONLY') trackingOnlyCount += 1;
+      if (tx.type === 'INCOME') totalIncome += Number(tx.amount || 0);
+      if (tx.type === 'EXPENSE') totalExpense += Number(tx.amount || 0);
+    }
+    const netCashflow = totalIncome - totalExpense;
+    addSectionHeader(
+      'Cashflow Period Summary',
+      allCashflowTx.length,
+      `In: ${fmtMoney(totalIncome)} | Out: ${fmtMoney(totalExpense)} | Net: ${fmtMoney(netCashflow, true)}`
+    );
+    autoTable(doc, {
+      ...commonTableStyles,
+      startY: currentY,
+      head: [['Metric', 'Entries / Context', 'Amount']],
+      body: [
+        ['Total Inflows (Income)', 'Filtered reporting period', fmtMoney(totalIncome)],
+        ['Total Outflows (Expenses)', 'Filtered reporting period', fmtMoney(totalExpense)],
+        ['Net Period Cashflow', trackingOnlyCount > 0 ? `Includes ${trackingOnlyCount} Tracking Only entries` : 'Linked & recorded flows', fmtMoney(netCashflow, true)],
+      ],
+      columnStyles: {
+        0: { cellWidth: 62, fontStyle: 'bold' },
+        1: { cellWidth: 68 },
+        2: { halign: 'right', fontStyle: 'bold' },
+      },
+    });
+    currentY = (doc as any).lastAutoTable.finalY + 6;
+  }
+
+  if (includeTransactionLedger && allCashflowTx.length > 0) {
+    const capped = allCashflowTx.slice(0, 120);
+    addSectionHeader(
+      'Cashflow Transaction Ledger',
+      capped.length,
+      allCashflowTx.length > 120 ? `Showing first 120 of ${allCashflowTx.length} rows` : `${capped.length} entries`
+    );
+    autoTable(doc, {
+      ...commonTableStyles,
+      startY: currentY,
+      head: [['Date', 'Type', 'Category', 'Account / Source', 'Mode', 'Amount']],
+      body: capped.map((tx) => [
+        tx.date,
+        tx.type,
+        tx.categoryName || 'Uncategorized',
+        redactIdentifier(tx.paymentSourceName || tx.merchant || '—', redactAccountIdentifiers),
+        tx.balanceImpactMode === 'TRACKING_ONLY' ? 'Tracking' : 'Linked',
+        fmtMoney(Number(tx.amount || 0)),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 22 },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 36 },
+        3: { cellWidth: 42 },
+        4: { cellWidth: 18, halign: 'center' },
+        5: { halign: 'right', fontStyle: 'bold' },
+      },
+    });
+    currentY = (doc as any).lastAutoTable.finalY + 6;
+  }
+
+  // Optional Wealth Archive Snapshots Summary
+  const archiveSnaps = (data.snapshots || []) as FinancialSnapshot[];
+  if (includeSnapshots && archiveSnaps.length > 0) {
+    const sortedSnaps = [...archiveSnaps]
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 24);
+    addSectionHeader('Wealth Archive Snapshots', sortedSnaps.length, 'Historical read-only checkpoints');
+    autoTable(doc, {
+      ...commonTableStyles,
+      startY: currentY,
+      head: [['Date', 'Type', 'Assets', 'Liabilities', 'Net Worth', 'Note']],
+      body: sortedSnaps.map((s) => [
+        s.dateString || s.date,
+        String(s.label || s.snapshotType || 'manual'),
+        fmtMoney(Number(s.totalAssets || 0)),
+        fmtMoney(Number(s.totalLiabilities || 0)),
+        fmtMoney(s.netWorth !== undefined ? s.netWorth : Number(s.totalNetWorth || 0)),
+        includeNotes ? s.note || '—' : '—',
+      ]),
+      columnStyles: {
+        0: { cellWidth: 26 },
+        1: { cellWidth: 22 },
+        2: { halign: 'right', cellWidth: 30 },
+        3: { halign: 'right', cellWidth: 30 },
+        4: { halign: 'right', cellWidth: 32, fontStyle: 'bold' },
+        5: { cellWidth: 42 },
+      },
+    });
+    currentY = (doc as any).lastAutoTable.finalY + 6;
   }
 
   // ==========================================

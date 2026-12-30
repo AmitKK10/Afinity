@@ -3,8 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/manrope';
 import App from './App.tsx';
-import { isVaultMutationInProgress } from './services/backupRestoreService';
-import { hasUnsavedForms } from './utils/appSafety';
+import { hasUnsavedForms, isVaultMutationInProgress } from './utils/appSafety';
 import { tryGuardedReload } from './utils/lazyWithRetry';
 import './index.css';
 

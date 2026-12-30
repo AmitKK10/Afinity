@@ -1,24 +1,17 @@
 import React from 'react';
-import {
-  Trophy,
-  TrendingUp,
-  TrendingDown,
-  Calendar,
-  Layers,
-  ArrowUpRight,
-  ArrowDownRight,
-  Sparkles,
-} from 'lucide-react';
-import { FinancialSnapshot } from '../../types';
+import { Info, Trophy } from 'lucide-react';
+import type { FinancialSnapshot } from '../../types';
 import {
   calculateHistoricalExtremes,
   calculateMultiPeriodGrowth,
-  HistoricalExtremes,
-  PeriodGrowthStat,
+  type HistoricalExtremes,
+  type PeriodGrowthStat,
 } from '../../services/calculations';
-import { formatRupee, formatSignedRupee, formatSignedPercentage } from '../../utils/formatters';
-import { FinancialCard } from '../ui/FinancialCard';
-import { Badge } from '../ui/Badge';
+import {
+  formatRupee,
+  formatSignedPercentage,
+  formatSignedRupee,
+} from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 
 interface HistoricalMilestonesCardProps {
@@ -33,135 +26,158 @@ export const HistoricalMilestonesCard: React.FC<HistoricalMilestonesCardProps> =
   className,
 }) => {
   const extremes: HistoricalExtremes = calculateHistoricalExtremes(snapshots);
-  const multiPeriodStats: PeriodGrowthStat[] = calculateMultiPeriodGrowth(currentNetWorth, snapshots);
+  const multiPeriodStats: PeriodGrowthStat[] = calculateMultiPeriodGrowth(
+    currentNetWorth,
+    snapshots
+  );
+  const incompleteHorizons = multiPeriodStats.filter((s) => !s.hasData).length;
 
   return (
-    <div className={cn('space-y-4', className)} id="afinity-historical-milestones-section">
-      {/* 1. Historical Peaks & Valleys */}
-      <FinancialCard className="p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-xl bg-amber-950/60 border border-amber-800/40 text-amber-400">
+    <div
+      id="afinity-historical-milestones-section"
+      data-ui-v2=""
+      className={cn('space-y-4', className)}
+    >
+      {/* Recorded Peaks & Valleys */}
+      <section className="rounded-3xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-border-subtle)]">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl border border-[var(--color-border-highlight)] bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary-hover)] flex items-center justify-center shrink-0">
               <Trophy className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold text-white font-heading">
-                Historical Valuation Extremes
+              <h3 className="text-base font-semibold font-heading text-[var(--color-text-primary)]">
+                Recorded Balance-Sheet Extremes
               </h3>
-              <p className="text-xs text-slate-400">
-                All-time peak, valley, and balance sheet records
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Derived strictly from saved historical snapshots
               </p>
             </div>
           </div>
-
-          <Badge variant="cyan" size="sm">
-            {extremes.totalSnapshotsCount} Data Points
-          </Badge>
+          <span className="text-xs font-semibold af-tabular-num text-[var(--color-text-dim)]">
+            {extremes.totalSnapshotsCount} checkpoint{extremes.totalSnapshotsCount === 1 ? '' : 's'}
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-          {/* Highest Net Worth */}
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-cyan-400 block font-heading">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 divide-y sm:divide-y-0 border-t-0">
+          <div className="pt-2 lg:pt-0 space-y-1">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-dim)] block">
               Peak Net Worth
             </span>
-            <div className="text-sm sm:text-base font-black font-mono text-cyan-300">
+            <p className="text-lg sm:text-xl font-semibold font-heading af-tabular-num text-[var(--color-accent-primary-hover)]">
               {extremes.highestNetWorth ? formatRupee(extremes.highestNetWorth.value) : '—'}
-            </div>
-            <span className="text-[10px] text-slate-400 block truncate">
-              {extremes.highestNetWorth ? extremes.highestNetWorth.date : 'Awaiting history'}
+            </p>
+            <span className="text-[11px] text-[var(--color-text-muted)] block truncate af-tabular-num">
+              {extremes.highestNetWorth ? extremes.highestNetWorth.date : 'No snapshots yet'}
             </span>
           </div>
 
-          {/* Lowest Net Worth */}
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block font-heading">
+          <div className="pt-2 lg:pt-0 space-y-1">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-dim)] block">
               Lowest Net Worth
             </span>
-            <div className="text-sm sm:text-base font-black font-mono text-slate-200">
+            <p className="text-lg sm:text-xl font-semibold font-heading af-tabular-num text-[var(--color-text-primary)]">
               {extremes.lowestNetWorth ? formatRupee(extremes.lowestNetWorth.value) : '—'}
-            </div>
-            <span className="text-[10px] text-slate-400 block truncate">
-              {extremes.lowestNetWorth ? extremes.lowestNetWorth.date : 'Awaiting history'}
+            </p>
+            <span className="text-[11px] text-[var(--color-text-muted)] block truncate af-tabular-num">
+              {extremes.lowestNetWorth ? extremes.lowestNetWorth.date : 'No snapshots yet'}
             </span>
           </div>
 
-          {/* Peak Assets */}
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-emerald-400 block font-heading">
+          <div className="pt-2 lg:pt-0 space-y-1">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-dim)] block">
               Peak Assets
             </span>
-            <div className="text-sm sm:text-base font-black font-mono text-emerald-300">
+            <p className="text-lg sm:text-xl font-semibold font-heading af-tabular-num text-[var(--color-positive)]">
               {extremes.highestAssets ? formatRupee(extremes.highestAssets.value) : '—'}
-            </div>
-            <span className="text-[10px] text-slate-400 block truncate">
-              {extremes.highestAssets ? extremes.highestAssets.date : 'Awaiting history'}
+            </p>
+            <span className="text-[11px] text-[var(--color-text-muted)] block truncate af-tabular-num">
+              {extremes.highestAssets ? extremes.highestAssets.date : 'No snapshots yet'}
             </span>
           </div>
 
-          {/* Peak Liabilities */}
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1">
-            <span className="text-[10px] uppercase font-bold text-rose-400 block font-heading">
+          <div className="pt-2 lg:pt-0 space-y-1">
+            <span className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-dim)] block">
               Peak Liabilities
             </span>
-            <div className="text-sm sm:text-base font-black font-mono text-rose-300">
+            <p className="text-lg sm:text-xl font-semibold font-heading af-tabular-num text-[var(--color-negative)]">
               {extremes.highestLiabilities ? formatRupee(extremes.highestLiabilities.value) : '—'}
-            </div>
-            <span className="text-[10px] text-slate-400 block truncate">
-              {extremes.highestLiabilities ? extremes.highestLiabilities.date : 'Awaiting history'}
+            </p>
+            <span className="text-[11px] text-[var(--color-text-muted)] block truncate af-tabular-num">
+              {extremes.highestLiabilities ? extremes.highestLiabilities.date : 'No snapshots yet'}
             </span>
           </div>
         </div>
-      </FinancialCard>
+      </section>
 
-      {/* 2. Multi-Period Growth Matrix (Requirement 21) */}
-      <FinancialCard className="p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+      {/* Multi-Horizon Change Ledger */}
+      <section className="rounded-3xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] p-5 sm:p-6 space-y-4">
+        <div className="pb-3 border-b border-[var(--color-border-subtle)] flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-white font-heading">
-              Multi-Timeframe Growth Velocity
+            <h3 className="text-base font-semibold font-heading text-[var(--color-text-primary)]">
+              Horizon Change Summary
             </h3>
-            <p className="text-xs text-slate-400">
-              Comprehensive valuation change rates across standardized time horizons
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Change against the closest recorded snapshot for each timeframe
             </p>
           </div>
+          {incompleteHorizons > 0 && (
+            <p className="text-[11px] text-[var(--color-text-dim)] inline-flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                {incompleteHorizons} horizon{incompleteHorizons === 1 ? '' : 's'} awaiting older checkpoints
+              </span>
+            </p>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {multiPeriodStats.map((stat) => (
             <div
               key={stat.period}
-              className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-1"
+              className="p-3.5 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] space-y-1.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-300 font-heading">{stat.label}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                  {stat.label}
+                </span>
                 {stat.hasData && (
-                  <span className={cn('text-[10px] font-bold font-mono', stat.isPositive ? 'text-emerald-400' : 'text-rose-400')}>
-                    {formatSignedPercentage(stat.changePercentage)}
+                  <span
+                    className={cn(
+                      'text-[11px] font-semibold af-tabular-num',
+                      stat.isPositive ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
+                    )}
+                  >
+                    {stat.changePercentage !== null && Number.isFinite(stat.changePercentage)
+                      ? formatSignedPercentage(stat.changePercentage)
+                      : 'N/A'}
                   </span>
                 )}
               </div>
 
               {stat.hasData && stat.changeAmount !== null ? (
                 <>
-                  <div className={cn('text-sm font-bold font-mono', stat.isPositive ? 'text-emerald-400' : 'text-rose-400')}>
+                  <p
+                    className={cn(
+                      'text-sm font-semibold font-heading af-tabular-num',
+                      stat.isPositive ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]'
+                    )}
+                  >
                     {formatSignedRupee(stat.changeAmount)}
-                  </div>
-                  <span className="text-[10px] text-slate-500 block truncate">
-                    Base: {stat.baselineDate}
+                  </p>
+                  <span className="text-[10px] text-[var(--color-text-dim)] block truncate af-tabular-num">
+                    Base {stat.baselineDate}
                   </span>
                 </>
               ) : (
-                <div className="pt-1">
-                  <span className="text-[11px] text-slate-500 italic block">
-                    Insufficient data
-                  </span>
-                </div>
+                <p className="text-[11px] text-[var(--color-text-dim)] pt-1">
+                  Insufficient history
+                </p>
               )}
             </div>
           ))}
         </div>
-      </FinancialCard>
+      </section>
     </div>
   );
 };

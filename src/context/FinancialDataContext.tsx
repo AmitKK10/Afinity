@@ -90,6 +90,7 @@ import {
   persistAppearanceToStorage,
   readStoredAppearance,
   sanitizeAppearancePreferences,
+  APPEARANCE_STORAGE_KEY,
   THEME_CHANGE_EVENT,
   APPEARANCE_CHANGE_EVENT,
   getLegacyThemeMode,
@@ -383,14 +384,25 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [lastPriceRefreshSummary, setLastPriceRefreshSummary] = useState<PortfolioPriceRefreshSummary | null>(null);
   const hasCheckedStartupRefreshRef = useRef<boolean>(false);
   const hasCheckedStartupDailySnapshotRef = useRef<boolean>(false);
-  const [settings, setSettings] = useState<UserSettings>({
-    id: 'user_settings',
-    currency: 'INR',
-    theme: 'midnight_dark',
-    numberingSystem: 'indian',
-    biometricLock: true,
-    priceRefreshFrequency: 'twice_daily',
-    dataVersion: 1,
+  const hasLoadedSettingsRef = useRef<boolean>(false);
+  const lastAppliedDbAppearanceJsonRef = useRef<string | null>(null);
+  const [settings, setSettings] = useState<UserSettings>(() => {
+    const stored = readStoredAppearance();
+    const initialTheme =
+      stored.themeId === 'pearl_light'
+        ? 'light'
+        : stored.themeId === 'high_contrast_light'
+        ? 'light_contrast'
+        : stored.themeId;
+    return {
+      id: 'user_settings',
+      currency: 'INR',
+      theme: initialTheme,
+      numberingSystem: stored.numberingSystem || 'indian',
+      biometricLock: true,
+      priceRefreshFrequency: 'twice_daily',
+      dataVersion: 1,
+    };
   });
 
   // Synchronize active visual theme & appearance preferences via the single authoritative theme engine
@@ -401,21 +413,54 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       !window.matchMedia('(prefers-color-scheme: dark)').matches
         ? 'light'
         : 'dark';
+    const hasExplicitLocal =
+      typeof window !== 'undefined' && Boolean(localStorage.getItem(APPEARANCE_STORAGE_KEY));
     const currentLocal = readStoredAppearance(settings.theme);
-    const merged = settings.appearance
-      ? {
-          ...sanitizeAppearancePreferences(settings.appearance, {
-            fallbackTheme: settings.theme,
-            fallbackNumberingSystem: settings.numberingSystem,
-            preservePrivacy: false,
-          }),
-          privacyMode: currentLocal.privacyMode,
-        }
-      : {
-          ...currentLocal,
-          themeId: settings.theme ? readStoredAppearance(settings.theme).themeId : currentLocal.themeId,
-          numberingSystem: settings.numberingSystem || currentLocal.numberingSystem,
-        };
+
+    // Before IndexedDB settings finish loading, never clobber localStorage with placeholder state
+    if (!hasLoadedSettingsRef.current) {
+      applyAppearanceToDocument(currentLocal, sysPref);
+      setGlobalDisplayPreferences({
+        numberingSystem: currentLocal.numberingSystem,
+        numberDisplayMode: currentLocal.numberDisplayMode,
+        decimals: currentLocal.numberDecimals,
+        privacyMode: currentLocal.privacyMode,
+      });
+      return;
+    }
+
+    const dbAppearanceJson = settings.appearance ? JSON.stringify(settings.appearance) : null;
+    const dbAppearanceChanged =
+      Boolean(dbAppearanceJson) && dbAppearanceJson !== lastAppliedDbAppearanceJsonRef.current;
+
+    let merged: typeof currentLocal;
+    if (settings.appearance && (!hasExplicitLocal || dbAppearanceChanged)) {
+      merged = {
+        ...sanitizeAppearancePreferences(settings.appearance, {
+          fallbackTheme: settings.theme,
+          fallbackNumberingSystem: settings.numberingSystem,
+          preservePrivacy: false,
+        }),
+        privacyMode: currentLocal.privacyMode,
+      };
+      lastAppliedDbAppearanceJsonRef.current = dbAppearanceJson;
+    } else if (hasExplicitLocal) {
+      // Preserve explicit device appearance selection when DB has no newer appearance payload
+      merged = {
+        ...currentLocal,
+        privacyMode: currentLocal.privacyMode,
+      };
+      if (dbAppearanceJson) {
+        lastAppliedDbAppearanceJsonRef.current = dbAppearanceJson;
+      }
+    } else {
+      merged = {
+        ...currentLocal,
+        themeId: settings.theme ? readStoredAppearance(settings.theme).themeId : currentLocal.themeId,
+        numberingSystem: settings.numberingSystem || currentLocal.numberingSystem,
+      };
+    }
+
     persistAppearanceToStorage(merged);
     applyAppearanceToDocument(merged, sysPref);
     setGlobalDisplayPreferences({
@@ -427,7 +472,12 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGE_EVENT, { detail: { appearance: merged } }));
       window.dispatchEvent(
-        new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: getLegacyThemeMode(merged.themeId, sysPref) } })
+        new CustomEvent(THEME_CHANGE_EVENT, {
+          detail: {
+            theme: getLegacyThemeMode(merged.themeId, sysPref),
+            themeId: merged.themeId,
+          },
+        })
       );
     }
   }, [settings.theme, settings.appearance, settings.numberingSystem]);
@@ -509,6 +559,7 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setBalanceHistory(history);
       setWalletTransactions(wTx);
       setAuditEvents(audits);
+      hasLoadedSettingsRef.current = true;
       setSettings(userSettings);
       setRecurringCommitments(getEffectiveRecurringCommitments(userSettings));
       setSkippedOccurrences(userSettings.skippedOccurrences || {});

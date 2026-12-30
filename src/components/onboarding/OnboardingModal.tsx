@@ -30,8 +30,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title: '100% Local-First & Private',
       subtitle: 'Your data stays strictly on your device',
       icon: ShieldCheck,
-      iconColor: 'text-emerald-400',
-      bgColor: 'bg-emerald-500/10 border-emerald-500/20',
+      iconColor: 'text-[var(--color-positive)]',
+      bgColor: 'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)]',
       description:
         'Afinity stores all accounts, cards, balances, and history locally inside your browser’s IndexedDB vault. No server database is required.',
       highlight: 'Zero registration, zero passwords, and zero tracking.',
@@ -40,8 +40,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title: 'Organize Accounts & Holdings',
       subtitle: 'Complete financial overview in one place',
       icon: Wallet,
-      iconColor: 'text-cyan-400',
-      bgColor: 'bg-cyan-500/10 border-cyan-500/20',
+      iconColor: 'text-[var(--color-accent-primary)]',
+      bgColor: 'bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)]/30',
       description:
         'Manage Bank accounts, Fixed Deposits, Physical Cash notes, Digital Wallets, Credit Cards, Direct Equities, Mutual Funds, and Khatabook ledgers.',
       highlight: 'All segregated cleanly without double-counting.',
@@ -50,8 +50,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title: 'Quick Periodic Updates',
       subtitle: 'Update anytime with one tap',
       icon: Sparkles,
-      iconColor: 'text-amber-400',
-      bgColor: 'bg-amber-500/10 border-amber-500/20',
+      iconColor: 'text-[var(--color-warning)]',
+      bgColor: 'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)]',
       description:
         'Use the central "+ Update" action on your bottom bar to quickly recount cash notes, record closing bank balances, or update investment prices.',
       highlight: 'Keep your net worth up-to-date in under 30 seconds.',
@@ -60,8 +60,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title: 'Automated Net Worth Engine',
       subtitle: 'Precise financial math & analytics',
       icon: TrendingUp,
-      iconColor: 'text-blue-400',
-      bgColor: 'bg-blue-500/10 border-blue-500/20',
+      iconColor: 'text-[var(--color-info)]',
+      bgColor: 'bg-[var(--color-info-soft)] border-[var(--color-info-border)]',
       description:
         'Afinity continuously evaluates Net Worth = Total Assets - Total Liabilities. Compare snapshots month-over-month and review credit utilization.',
       highlight: 'Automatic trajectory, historical growth, and asset breakdowns.',
@@ -70,8 +70,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title: 'Safe Backups & Cold Storage',
       subtitle: 'Export and restore your ledger anytime',
       icon: Download,
-      iconColor: 'text-purple-400',
-      bgColor: 'bg-purple-500/10 border-purple-500/20',
+      iconColor: 'text-[var(--color-accent-primary)]',
+      bgColor: 'bg-[var(--color-bg-surface)] border-[var(--color-border-strong)]',
       description:
         'Export JSON backups regularly to keep your financial history secure across device changes and browser cache clears.',
       highlight: 'Full multi-table atomic import and restore protection.',
@@ -97,7 +97,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       title="Welcome to Afinity"
       subtitle="Track • Analyze • Grow — Your Private Financial Command Center"
     >
-      <div className="space-y-5 py-1 text-slate-200">
+      <div className="space-y-5 py-1 text-[var(--color-text-primary)]">
         {/* Step Indicator */}
         <div className="flex items-center justify-between gap-1.5 px-1">
           {steps.map((_, idx) => (
@@ -105,10 +105,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               key={idx}
               className={`h-1.5 rounded-full flex-1 transition-all duration-300 ${
                 idx === currentStep
-                  ? 'bg-gradient-to-r from-blue-500 to-cyan-400'
+                  ? 'bg-[var(--color-accent-primary)]'
                   : idx < currentStep
-                  ? 'bg-cyan-600/50'
-                  : 'bg-slate-800'
+                  ? 'bg-[var(--color-accent-primary)]/45'
+                  : 'bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]'
               }`}
             />
           ))}
@@ -117,32 +117,32 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         {/* Step Content Card */}
         <div className={`p-5 rounded-3xl border ${activeStepData.bgColor} space-y-3.5`}>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-900/90 border border-slate-700/60 flex items-center justify-center flex-shrink-0 shadow-md">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] flex items-center justify-center flex-shrink-0 shadow-sm">
               <StepIcon className={`w-6 h-6 ${activeStepData.iconColor}`} />
             </div>
             <div>
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-heading block">
+              <span className="text-[11px] font-bold text-[var(--color-text-muted)] uppercase tracking-wider font-heading block">
                 Step {currentStep + 1} of {steps.length}
               </span>
-              <h3 className="text-base font-bold text-white font-heading">
+              <h3 className="text-base font-bold text-[var(--color-text-primary)] font-heading">
                 {activeStepData.title}
               </h3>
             </div>
           </div>
 
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
             {activeStepData.description}
           </p>
 
-          <div className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800/80 flex items-center gap-2 text-xs font-semibold text-slate-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+          <div className="p-3 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border-default)] flex items-center gap-2 text-xs font-semibold text-[var(--color-text-primary)]">
+            <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)] flex-shrink-0" />
             <span>{activeStepData.highlight}</span>
           </div>
         </div>
 
         {/* Privacy Assurance Box */}
-        <div className="p-3 rounded-2xl bg-slate-950/60 border border-slate-800 text-[11px] text-slate-400 flex items-center gap-2">
-          <Lock className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+        <div className="p-3 rounded-2xl bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] text-[11px] text-[var(--color-text-muted)] flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[var(--color-accent-primary)] flex-shrink-0" />
           <span>Afinity never asks for Bank logins, OTPs, UPI PINs, or broker passwords.</span>
         </div>
 
@@ -154,7 +154,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               localStorage.setItem('afinity_onboarding_completed', 'true');
               onClose();
             }}
-            className="text-xs font-semibold text-slate-400 hover:text-slate-200 px-3 py-2 cursor-pointer"
+            className="text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] px-3 py-2 cursor-pointer"
           >
             Skip Tour
           </button>
@@ -162,7 +162,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <button
             type="button"
             onClick={handleNext}
-            className="py-2.5 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-cyan-900/30 transition-all font-heading active:scale-95"
+            className="af-btn-primary py-2.5 px-5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all font-heading active:scale-95"
           >
             <span>{currentStep === steps.length - 1 ? 'Get Started' : 'Next Step'}</span>
             <ArrowRight className="w-3.5 h-3.5" />

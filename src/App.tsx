@@ -23,8 +23,7 @@ import { PageSkeleton, VaultLoadError } from './components/ui/PageState';
 import { AmbientBackdrop, useMotionConfig } from './components/ui/Effects';
 import { ToastNotification, ToastPayload, ToastTone } from './components/ui/Toast';
 import { useSystemThemeSync } from './hooks/useSystemThemeSync';
-import { isVaultMutationInProgress } from './services/backupRestoreService';
-import { hasUnsavedForms } from './utils/appSafety';
+import { hasUnsavedForms, isVaultMutationInProgress } from './utils/appSafety';
 import { getPageMeta } from './utils/navigationConfig';
 import { scheduleIdleRoutePreload } from './utils/routePreload';
 import {
@@ -34,9 +33,6 @@ import {
 } from 'lucide-react';
 
 import { lazyWithRetry } from './utils/lazyWithRetry';
-import { CategoriesPage } from './pages/Categories/CategoriesPage';
-import { SettingsModal } from './components/settings/SettingsModal';
-import { SettingsPage } from './pages/Settings/SettingsPage';
 
 // Route-level lazy loading with transient-failure retry to prevent stuck views
 const AccountsPage = lazyWithRetry(() => import('./pages/Accounts/AccountsPage').then((m) => ({ default: m.AccountsPage })));
@@ -44,6 +40,8 @@ const InvestmentsPage = lazyWithRetry(() => import('./pages/Investments/Investme
 const CreditPage = lazyWithRetry(() => import('./pages/Credit/CreditPage').then((m) => ({ default: m.CreditPage })));
 const AnalysisPage = lazyWithRetry(() => import('./pages/Analysis/AnalysisPage').then((m) => ({ default: m.AnalysisPage })));
 const WidgetsPage = lazyWithRetry(() => import('./pages/Widgets/WidgetsPage').then((m) => ({ default: m.WidgetsPage })));
+const CategoriesPage = lazyWithRetry(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
+const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
 const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
@@ -58,6 +56,7 @@ const ImportDataModal = lazyWithRetry(() => import('./components/settings/Import
 const PdfExportModal = lazyWithRetry(() => import('./components/settings/PdfExportModal').then((m) => ({ default: m.PdfExportModal })));
 const OnboardingModal = lazyWithRetry(() => import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal })));
 const AndroidWidgetModal = lazyWithRetry(() => import('./components/widgets/AndroidWidgetModal').then((m) => ({ default: m.AndroidWidgetModal })));
+const SettingsModal = lazyWithRetry(() => import('./components/settings/SettingsModal').then((m) => ({ default: m.SettingsModal })));
 const CategoryManagementModal = lazyWithRetry(() => import('./components/categories/CategoryManagementModal').then((m) => ({ default: m.CategoryManagementModal })));
 
 function LayoutWrapper() {
@@ -223,7 +222,7 @@ function LayoutWrapper() {
         />
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 pb-32 md:pb-12">
+        <div className="flex-1 flex flex-col min-w-0 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
           {/* Top Sticky Header */}
           <TopHeader
             title={pageMeta.title}
@@ -341,6 +340,10 @@ function LayoutWrapper() {
               />
               <Route
                 path="/money-categories"
+                element={<CategoriesPage onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/categories/money-categories"
                 element={<CategoriesPage onToast={(msg) => showToast(msg)} />}
               />
 

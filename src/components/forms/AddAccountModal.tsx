@@ -145,7 +145,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       subtitle="Track bank savings, fixed deposits, cash, and wallets"
     >
       {/* Category Switcher Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-900/90 rounded-2xl border border-slate-800 mb-4">
+      <div className="flex items-center gap-1.5 p-1 bg-[var(--color-bg-subtle)] rounded-2xl border border-[var(--color-border-default)] mb-4">
         {[
           { key: 'bank' as const, label: 'Bank', icon: Building2 },
           { key: 'fd' as const, label: 'Fixed Deposit', icon: Landmark },
@@ -165,8 +165,8 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               className={cn(
                 'flex-1 py-2 px-1 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-1 cursor-pointer font-heading',
                 isActive
-                  ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] shadow-sm'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               )}
             >
               <Icon className="w-4 h-4" />
@@ -178,14 +178,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         {errorMessage && (
-          <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800/60 text-rose-300 font-medium">
+          <div className="p-2.5 rounded-xl bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] text-[var(--color-negative)] font-medium">
             {errorMessage}
           </div>
         )}
 
         {/* Bank & FD Provider Selector */}
         {(category === 'bank' || category === 'fd') && (
-          <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800">
+          <div className="p-3 rounded-2xl bg-[var(--color-bg-surface)] border border-[var(--color-border-default)]">
             <BankSelector
               selectedBankName={institutionName || bankName}
               onSelectBank={(res) => {
@@ -204,7 +204,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         )}
 
         <div>
-          <label className="text-slate-300 font-semibold block mb-1">
+          <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">
             {category === 'cash' ? 'Vault / Location Name' : 'Account Nickname'} *
           </label>
           <input
@@ -221,7 +221,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             }
             value={bankName}
             onChange={(e) => setBankName(e.target.value)}
-            className="w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-medium focus:outline-none focus:border-cyan-500 text-xs"
+            className="w-full p-3 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] font-medium focus:outline-none focus:border-[var(--color-accent-primary)] text-xs"
           />
         </div>
 
@@ -239,23 +239,23 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                     { value: 'salary', label: 'Salary Account', sublabel: 'Corporate payroll account', badge: 'Salary', badgeColor: 'emerald' },
                     { value: 'current', label: 'Current Account', sublabel: 'Business / commercial account', badge: 'Current', badgeColor: 'purple' },
                   ]}
-                  triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
+                  triggerClassName="p-2.5 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
                 />
               </div>
             ) : (
               <div>
-                <label className="text-slate-300 font-semibold block mb-1">Interest Rate (%)</label>
+                <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Interest Rate (%)</label>
                 <input
                   type="number"
                   step="0.05"
                   value={fdInterestRate}
                   onChange={(e) => setFdInterestRate(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
+                  className="w-full p-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-mono focus:outline-none focus:border-[var(--color-accent-primary)]"
                 />
               </div>
             )}
             <div>
-              <label className="text-slate-300 font-semibold block mb-1">
+              <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">
                 {category === 'bank' ? 'IFSC Code' : 'Maturity Date'}
               </label>
               {category === 'bank' ? (
@@ -264,14 +264,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                   placeholder="e.g. HDFC0001234"
                   value={ifscCode}
                   onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-500"
+                  className="w-full p-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs font-mono focus:outline-none focus:border-[var(--color-accent-primary)]"
                 />
               ) : (
                 <input
                   type="date"
                   value={fdMaturityDate}
                   onChange={(e) => setFdMaturityDate(e.target.value)}
-                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-500"
+                  className="w-full p-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs focus:outline-none focus:border-[var(--color-accent-primary)]"
                 />
               )}
             </div>
@@ -293,17 +293,17 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                   { value: 'mobikwik', label: 'MobiKwik', sublabel: 'MobiKwik wallet', badge: 'MobiKwik', badgeColor: 'cyan' },
                   { value: 'other', label: 'Other', sublabel: 'Custom provider' },
                 ]}
-                triggerClassName="p-2.5 rounded-xl bg-slate-900 border-slate-700 text-xs"
+                triggerClassName="p-2.5 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
               />
             </div>
             <div>
-              <label className="text-slate-300 font-semibold block mb-1">Linked Mobile</label>
+              <label className="text-[var(--color-text-secondary)] font-semibold block mb-1">Linked Mobile</label>
               <input
                 type="text"
                 placeholder="+91 98765 43210"
                 value={linkedMobile}
                 onChange={(e) => setLinkedMobile(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-500"
+                className="w-full p-2.5 rounded-xl bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] text-xs focus:outline-none focus:border-[var(--color-accent-primary)]"
               />
             </div>
           </div>
@@ -312,10 +312,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
         {/* Balance Field (supports negative) */}
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label className="text-slate-300 font-semibold">
+            <label className="text-[var(--color-text-secondary)] font-semibold">
               Current Balance (₹) *
             </label>
-            <span className="text-[10px] text-cyan-400 font-medium">Negative values supported</span>
+            <span className="text-[10px] text-[var(--color-accent-primary)] font-medium">Negative values supported</span>
           </div>
           <FinancialAmountInput
             id="input-add-account-balance"
@@ -324,16 +324,16 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
             allowNegative={category !== 'fd'}
             currencySymbol="₹"
             placeholder="e.g. 50000 or -5000"
-            inputClassName="p-3 text-base font-bold focus:border-cyan-500"
+            inputClassName="p-3 text-base font-bold focus:border-[var(--color-accent-primary)]"
           />
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold text-xs shadow-lg shadow-cyan-900/30 flex items-center justify-center gap-2 cursor-pointer font-heading mt-2"
+          className="af-btn-primary w-full py-3.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer font-heading mt-2"
         >
-          <span>{isSubmitting ? 'Saving to Vault...' : '+ Save to Vault'}</span>
+          <span>{isSubmitting ? 'Saving to Vault...' : 'Save to Vault'}</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>

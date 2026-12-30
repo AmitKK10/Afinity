@@ -266,7 +266,7 @@ export const PasscodeLockScreen: React.FC = () => {
               id={`lock-keypad-${digit}`}
               onClick={() => handleDigit(digit)}
               disabled={isRateLimited || isSubmitting}
-              className="h-14 sm:h-16 rounded-2xl bg-slate-900/70 hover:bg-slate-800/90 active:bg-cyan-950 border border-slate-800 hover:border-slate-700 active:border-cyan-500 text-xl font-bold font-mono text-white shadow-md flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95"
+              className="h-14 sm:h-16 rounded-2xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] active:border-[var(--color-accent-primary)] text-xl font-bold font-mono text-[var(--color-text-primary)] shadow-sm flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95"
             >
               {digit}
             </button>
@@ -281,16 +281,14 @@ export const PasscodeLockScreen: React.FC = () => {
               disabled={isRateLimited || isSubmitting || isBiometricVerifying}
               title="Unlock with Biometrics (Touch ID / Face ID / Windows Hello)"
               className={cn(
-                'h-14 sm:h-16 rounded-2xl bg-slate-900/60 hover:bg-slate-800/90 active:bg-cyan-950 border border-cyan-500/40 hover:border-cyan-400 text-cyan-400 flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95',
-                isBiometricVerifying
-                  ? 'animate-pulse bg-cyan-950/60 border-cyan-400 text-cyan-300'
-                  : 'animate-[pulse_2.5s_cubic-bezier(0.4,0,0.6,1)_infinite]'
+                'h-14 sm:h-16 rounded-2xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-accent-primary-soft)] border border-[var(--color-accent-primary)]/40 hover:border-[var(--color-accent-primary)] text-[var(--color-accent-primary)] flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95',
+                isBiometricVerifying && 'animate-pulse bg-[var(--color-accent-primary-soft)] border-[var(--color-accent-primary)]'
               )}
             >
               <Fingerprint
                 className={cn(
-                  'w-6 h-6 drop-shadow-[0_0_6px_rgba(6,182,212,0.6)]',
-                  isBiometricVerifying ? 'animate-bounce text-cyan-300' : 'text-cyan-400'
+                  'w-6 h-6 text-[var(--color-accent-primary)]',
+                  isBiometricVerifying && 'animate-bounce'
                 )}
               />
             </button>
@@ -304,7 +302,7 @@ export const PasscodeLockScreen: React.FC = () => {
             id="lock-keypad-0"
             onClick={() => handleDigit('0')}
             disabled={isRateLimited || isSubmitting}
-            className="h-14 sm:h-16 rounded-2xl bg-slate-900/70 hover:bg-slate-800/90 active:bg-cyan-950 border border-slate-800 hover:border-slate-700 active:border-cyan-500 text-xl font-bold font-mono text-white shadow-md flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95"
+            className="h-14 sm:h-16 rounded-2xl bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] active:bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] active:border-[var(--color-accent-primary)] text-xl font-bold font-mono text-[var(--color-text-primary)] shadow-sm flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 select-none active:scale-95"
           >
             0
           </button>
@@ -316,7 +314,7 @@ export const PasscodeLockScreen: React.FC = () => {
             onClick={handleBackspace}
             disabled={isRateLimited || isSubmitting || enteredPin.length === 0}
             title="Delete digit"
-            className="h-14 sm:h-16 rounded-2xl bg-slate-900/40 hover:bg-slate-800/80 active:bg-slate-800 border border-slate-800/60 hover:border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 select-none active:scale-95"
+            className="h-14 sm:h-16 rounded-2xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 select-none active:scale-95"
           >
             <Delete className="w-5 h-5" />
           </button>
@@ -328,25 +326,25 @@ export const PasscodeLockScreen: React.FC = () => {
         <button
           type="button"
           onClick={() => setIsResetDialogOpen(true)}
-          className="text-xs text-slate-400 hover:text-cyan-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5 py-1 px-3 rounded-lg hover:bg-slate-900/60"
+          className="text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-accent-primary)] font-medium transition-colors cursor-pointer flex items-center gap-1.5 py-1.5 px-3 rounded-lg hover:bg-[var(--color-bg-hover)]"
         >
           <HelpCircle className="w-3.5 h-3.5" />
           <span>Forgot Passcode?</span>
         </button>
 
-        <p className="text-[10px] text-slate-400 text-center max-w-xs">
+        <p className="text-[10px] text-[var(--color-text-muted)] text-center max-w-xs">
           Passcode verification executes 100% offline within your local device enclave.
         </p>
       </div>
 
       {/* Emergency Reset Dialog */}
       {isResetDialogOpen && (
-        <div className="fixed inset-0 z-[10000] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 text-slate-200">
+        <div className="fixed inset-0 z-[10000] bg-[var(--color-bg-overlay)] backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 text-[var(--color-text-primary)]">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5 text-amber-400">
+              <div className="flex items-center gap-2.5 text-[var(--color-warning)]">
                 <AlertTriangle className="w-5 h-5" />
-                <h3 className="text-base font-bold font-heading text-white">
+                <h3 className="text-base font-bold font-heading text-[var(--color-text-primary)]">
                   Reset Passcode Lock
                 </h3>
               </div>
@@ -356,22 +354,23 @@ export const PasscodeLockScreen: React.FC = () => {
                   setIsResetDialogOpen(false);
                   setResetConfirmed(false);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                aria-label="Close reset dialog"
+                className="p-1.5 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
               Afinity stores a salted hash of your passcode locally on this device to lock the interface. If you forgot your passcode, you can clear the PIN lock while preserving your existing financial records.
             </p>
 
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-cyan-300 font-semibold">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <div className="p-3.5 rounded-2xl bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-[var(--color-text-primary)] font-semibold">
+                <ShieldCheck className="w-4 h-4 text-[var(--color-positive)]" />
                 <span>Local Device Passcode Lock</span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--color-text-muted)]">
                 Resetting the lock removes the PIN barrier on this device so you can re-enter your dashboard or set a new passcode in Preferences. Local browser records remain unencrypted at rest.
               </p>
             </div>
@@ -383,7 +382,7 @@ export const PasscodeLockScreen: React.FC = () => {
                   setIsResetDialogOpen(false);
                   setResetConfirmed(false);
                 }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--color-bg-subtle)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] font-bold text-xs cursor-pointer"
               >
                 Cancel
               </button>
@@ -395,7 +394,7 @@ export const PasscodeLockScreen: React.FC = () => {
                   setIsResetDialogOpen(false);
                   setResetConfirmed(false);
                 }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white font-bold text-xs cursor-pointer shadow-md"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--color-negative)] hover:opacity-90 text-[var(--color-text-inverse)] font-bold text-xs cursor-pointer shadow-sm"
               >
                 Reset PIN &amp; Unlock
               </button>

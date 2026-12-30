@@ -405,7 +405,7 @@ class RepositoryService {
         ]);
 
         const existingSettings = await db.settings.get('user_settings');
-        const preservedSecurity = existingSettings
+        const preservedSecurityAndPrefs = existingSettings
           ? {
               passcodeEnabled: existingSettings.passcodeEnabled,
               passcodeHash: existingSettings.passcodeHash,
@@ -417,10 +417,13 @@ class RepositoryService {
               biometricEnabled: existingSettings.biometricEnabled,
               biometricCredentialId: existingSettings.biometricCredentialId,
               passcodeHint: existingSettings.passcodeHint,
+              theme: existingSettings.theme,
+              numberingSystem: existingSettings.numberingSystem,
+              ...(existingSettings.appearance ? { appearance: existingSettings.appearance } : {}),
             }
           : {};
 
-        await db.settings.put({ ...DEFAULT_USER_SETTINGS, ...preservedSecurity });
+        await db.settings.put({ ...DEFAULT_USER_SETTINGS, ...preservedSecurityAndPrefs });
 
         await db.auditEvents.add({
           id: generateId('audit'),
@@ -466,7 +469,7 @@ class RepositoryService {
       ],
       async () => {
         const existingSettings = await db.settings.get('user_settings');
-        const preservedSecurity = existingSettings
+        const preservedSecurityAndPrefs = existingSettings
           ? {
               passcodeEnabled: existingSettings.passcodeEnabled,
               passcodeHash: existingSettings.passcodeHash,
@@ -478,6 +481,9 @@ class RepositoryService {
               biometricEnabled: existingSettings.biometricEnabled,
               biometricCredentialId: existingSettings.biometricCredentialId,
               passcodeHint: existingSettings.passcodeHint,
+              theme: existingSettings.theme,
+              numberingSystem: existingSettings.numberingSystem,
+              ...(existingSettings.appearance ? { appearance: existingSettings.appearance } : {}),
             }
           : {};
 
@@ -504,9 +510,9 @@ class RepositoryService {
         ]);
 
         await this.seedInitialData();
-        if (Object.keys(preservedSecurity).length > 0) {
+        if (Object.keys(preservedSecurityAndPrefs).length > 0) {
           const seeded = await db.settings.get('user_settings');
-          await db.settings.put({ ...(seeded || DEFAULT_USER_SETTINGS), ...preservedSecurity });
+          await db.settings.put({ ...(seeded || DEFAULT_USER_SETTINGS), ...preservedSecurityAndPrefs });
         }
       }
     );

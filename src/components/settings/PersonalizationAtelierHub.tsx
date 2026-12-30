@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -17,17 +17,33 @@ import { Modal } from '../ui/Modal';
 import { PasscodeSetupModal } from '../security/PasscodeSetupModal';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { AppearanceAtelierPanel } from './AppearanceAtelierPanel';
-import { NavigationStudioPanel } from './NavigationStudioPanel';
-import { DashboardComposerPanel } from './DashboardComposerPanel';
-import {
-  AppInfoResetsPanel,
-  DataBackupPanel,
-  FinancialPreferencesPanel,
-  MarketIntegrationsPanel,
-  PerformanceAccessibilityPanel,
-  PrivacySecurityPanel,
-} from './SettingsSectionPanels';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { cn } from '../../utils/cn';
+
+const NavigationStudioPanel = lazyWithRetry(() =>
+  import('./NavigationStudioPanel').then((m) => ({ default: m.NavigationStudioPanel }))
+);
+const DashboardComposerPanel = lazyWithRetry(() =>
+  import('./DashboardComposerPanel').then((m) => ({ default: m.DashboardComposerPanel }))
+);
+const FinancialPreferencesPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.FinancialPreferencesPanel }))
+);
+const PrivacySecurityPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.PrivacySecurityPanel }))
+);
+const DataBackupPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.DataBackupPanel }))
+);
+const MarketIntegrationsPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.MarketIntegrationsPanel }))
+);
+const PerformanceAccessibilityPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.PerformanceAccessibilityPanel }))
+);
+const AppInfoResetsPanel = lazyWithRetry(() =>
+  import('./SettingsSectionPanels').then((m) => ({ default: m.AppInfoResetsPanel }))
+);
 
 export type AtelierSectionKey =
   | 'appearance'
@@ -233,66 +249,74 @@ export const PersonalizationAtelierHub: React.FC<PersonalizationAtelierHubProps>
             </p>
           </header>
 
-          {activeSection === 'appearance' && (
-            <AppearanceAtelierPanel onSuccessToast={onSuccessToast} />
-          )}
+          <Suspense
+            fallback={
+              <div className="py-10 text-center text-xs text-[var(--color-text-muted)]">
+                Loading section…
+              </div>
+            }
+          >
+            {activeSection === 'appearance' && (
+              <AppearanceAtelierPanel onSuccessToast={onSuccessToast} />
+            )}
 
-          {activeSection === 'navigation' && (
-            <NavigationStudioPanel onSuccessToast={onSuccessToast} />
-          )}
+            {activeSection === 'navigation' && (
+              <NavigationStudioPanel onSuccessToast={onSuccessToast} />
+            )}
 
-          {activeSection === 'dashboard' && (
-            <DashboardComposerPanel onSuccessToast={onSuccessToast} />
-          )}
+            {activeSection === 'dashboard' && (
+              <DashboardComposerPanel onSuccessToast={onSuccessToast} />
+            )}
 
-          {activeSection === 'financial' && (
-            <FinancialPreferencesPanel
-              onOpenCategories={onOpenCategories}
-              onCloseParent={onCloseParent}
-              onSuccessToast={onSuccessToast}
-            />
-          )}
+            {activeSection === 'financial' && (
+              <FinancialPreferencesPanel
+                onOpenCategories={onOpenCategories}
+                onCloseParent={onCloseParent}
+                onSuccessToast={onSuccessToast}
+              />
+            )}
 
-          {activeSection === 'security' && (
-            <PrivacySecurityPanel
-              onOpenPasscodeModal={(mode) => setPasscodeModalMode(mode)}
-              onCloseParent={onCloseParent}
-              onSuccessToast={onSuccessToast}
-            />
-          )}
+            {activeSection === 'security' && (
+              <PrivacySecurityPanel
+                onOpenPasscodeModal={(mode) => setPasscodeModalMode(mode)}
+                onCloseParent={onCloseParent}
+                onSuccessToast={onSuccessToast}
+              />
+            )}
 
-          {activeSection === 'data' && (
-            <DataBackupPanel
-              onOpenBackupModal={onOpenBackupModal}
-              onOpenCsvModal={onOpenCsvModal}
-              onOpenImportModal={onOpenImportModal}
-              onOpenPdfModal={onOpenPdfModal}
-              onCloseParent={onCloseParent}
-              onSuccessToast={onSuccessToast}
-            />
-          )}
+            {activeSection === 'data' && (
+              <DataBackupPanel
+                onOpenBackupModal={onOpenBackupModal}
+                onOpenCsvModal={onOpenCsvModal}
+                onOpenImportModal={onOpenImportModal}
+                onOpenPdfModal={onOpenPdfModal}
+                onCloseParent={onCloseParent}
+                onSuccessToast={onSuccessToast}
+              />
+            )}
 
-          {activeSection === 'market' && (
-            <MarketIntegrationsPanel onSuccessToast={onSuccessToast} />
-          )}
+            {activeSection === 'market' && (
+              <MarketIntegrationsPanel onSuccessToast={onSuccessToast} />
+            )}
 
-          {activeSection === 'performance' && (
-            <PerformanceAccessibilityPanel
-              onNavigateTab={(tab) => setActiveSection(tab)}
-              onSuccessToast={onSuccessToast}
-            />
-          )}
+            {activeSection === 'performance' && (
+              <PerformanceAccessibilityPanel
+                onNavigateTab={(tab) => setActiveSection(tab)}
+                onSuccessToast={onSuccessToast}
+              />
+            )}
 
-          {activeSection === 'about' && (
-            <AppInfoResetsPanel
-              onOpenOnboarding={onOpenOnboarding}
-              onNavigateWidgets={() => navigate('/widgets')}
-              onOpenClearDataConfirm={() => setIsClearConfirmOpen(true)}
-              onOpenDemoDataConfirm={() => setIsResetConfirmOpen(true)}
-              onCloseParent={onCloseParent}
-              onSuccessToast={onSuccessToast}
-            />
-          )}
+            {activeSection === 'about' && (
+              <AppInfoResetsPanel
+                onOpenOnboarding={onOpenOnboarding}
+                onNavigateWidgets={() => navigate('/widgets')}
+                onOpenClearDataConfirm={() => setIsClearConfirmOpen(true)}
+                onOpenDemoDataConfirm={() => setIsResetConfirmOpen(true)}
+                onCloseParent={onCloseParent}
+                onSuccessToast={onSuccessToast}
+              />
+            )}
+          </Suspense>
         </section>
       </div>
 
@@ -335,7 +359,7 @@ export const PersonalizationAtelierHub: React.FC<PersonalizationAtelierHubProps>
               type="button"
               disabled={isClearing}
               onClick={() => void handleConfirmClear()}
-              className="flex-1 min-h-[44px] rounded-xl bg-[var(--color-warning)] text-[#110f0d] text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="flex-1 min-h-[44px] rounded-xl bg-[var(--color-warning)] text-[var(--color-text-inverse)] text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               {isClearing ? 'Clearing…' : 'Clear All Data'}
             </button>

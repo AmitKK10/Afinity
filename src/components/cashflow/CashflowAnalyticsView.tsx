@@ -38,6 +38,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
@@ -832,487 +833,448 @@ export const CashflowAnalyticsView: React.FC = () => {
   const renderSourceIcon = (sourceType: string) => {
     switch (sourceType) {
       case 'bank':
-        return <Building2 className="w-3.5 h-3.5 text-blue-400" />;
+        return <Building2 className="w-3.5 h-3.5 text-[var(--color-info)]" />;
       case 'cash':
-        return <Banknote className="w-3.5 h-3.5 text-emerald-400" />;
+        return <Banknote className="w-3.5 h-3.5 text-[var(--color-positive)]" />;
       case 'wallet':
-        return <Wallet className="w-3.5 h-3.5 text-amber-400" />;
+        return <Wallet className="w-3.5 h-3.5 text-[var(--color-warning)]" />;
       case 'credit_card':
-        return <CreditCardIcon className="w-3.5 h-3.5 text-rose-400" />;
+        return <CreditCardIcon className="w-3.5 h-3.5 text-[var(--color-negative)]" />;
       default:
-        return <Building2 className="w-3.5 h-3.5 text-slate-400" />;
+        return <Building2 className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />;
     }
   };
 
   const categoryColors = [
-    '#38bdf8', '#818cf8', '#34d399', '#f472b6', '#fbbf24',
-    '#a78bfa', '#2dd4bf', '#fb923c', '#4ade80', '#e879f9',
+    'var(--chart-1)',
+    'var(--chart-2)',
+    'var(--chart-3)',
+    'var(--chart-4)',
+    'var(--chart-5)',
+    'var(--chart-6)',
   ];
 
+  const surfaceCardClass =
+    'rounded-[var(--radius-card-lg)] bg-[var(--color-bg-card)] border border-[var(--color-border-card)] shadow-[var(--card-shadow)]';
+  const nestedCardClass =
+    'rounded-[var(--radius-card)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)]';
+
+  const formatSignedCashflow = (value: number): string => {
+    if (value < 0) return `−${formatRupee(Math.abs(value))}`;
+    if (value > 0) return `+${formatRupee(value)}`;
+    return formatRupee(0);
+  };
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* 1. COMMAND CENTER HEADER & TIMEFRAME SELECTOR */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-[#0d162b] via-[#091122] to-[#080d1a] border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-800/80 text-cyan-300 font-mono uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
-                <BarChart3 className="w-3 h-3 text-cyan-400" />
-                <span>Command Center</span>
-              </span>
-              <span className="text-xs text-slate-500 font-mono">•</span>
-              <span className="text-xs text-slate-400">Cashflow Analytics &amp; Complete Audit Trail</span>
+    <div className="space-y-5 sm:space-y-6 max-w-5xl mx-auto pb-28 sm:pb-12">
+      {/* 1. COMPACT EDITORIAL HEADER & TIMEFRAME SELECTOR */}
+      <section
+        className="p-4 sm:p-6 rounded-[var(--radius-card-lg)] border border-[var(--color-border-card)] shadow-[var(--card-shadow)] space-y-4"
+        style={{ background: 'var(--gradient-hero)' }}
+      >
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
+              <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+              <span>Cashflow Intelligence</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white font-heading tracking-tight">
-              CASHFLOW ANALYTICS
+            <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--color-text-primary)] font-heading tracking-tight leading-tight">
+              Cashflow Analytics
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Deep spending insights, category breakdowns &amp; comprehensive transaction auditability
+            <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] max-w-xl">
+              Personal income, net spending, budgets, and verifiable transaction history.
             </p>
           </div>
 
-          {/* Period Mode Selector Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800 self-start md:self-center shadow-inner">
-            <button
-              type="button"
-              id="analytics-period-current"
-              onClick={() => setPeriodMode('current')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold font-heading transition-all cursor-pointer',
-                periodMode === 'current'
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              )}
-            >
-              Current Month
-            </button>
-            <button
-              type="button"
-              id="analytics-period-previous"
-              onClick={() => setPeriodMode('previous')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold font-heading transition-all cursor-pointer',
-                periodMode === 'previous'
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              )}
-            >
-              Previous Month
-            </button>
-            <button
-              type="button"
-              id="analytics-period-custom"
-              onClick={() => setPeriodMode('custom')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold font-heading transition-all cursor-pointer',
-                periodMode === 'custom'
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              )}
-            >
-              Custom Range
-            </button>
-            <button
-              type="button"
-              id="analytics-period-all"
-              onClick={() => setPeriodMode('all')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold font-heading transition-all cursor-pointer',
-                periodMode === 'all'
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
-              )}
-            >
-              All Time
-            </button>
+          {/* Period Mode Selector */}
+          <div
+            role="tablist"
+            aria-label="Analytics period selector"
+            className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] w-full md:w-auto"
+          >
+            {(
+              [
+                { id: 'current', elementId: 'analytics-period-current', label: 'Current' },
+                { id: 'previous', elementId: 'analytics-period-previous', label: 'Previous' },
+                { id: 'custom', elementId: 'analytics-period-custom', label: 'Custom' },
+                { id: 'all', elementId: 'analytics-period-all', label: 'All Time' },
+              ] as const
+            ).map((tab) => {
+              const active = periodMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  id={tab.elementId}
+                  onClick={() => setPeriodMode(tab.id)}
+                  className={cn(
+                    'px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-[34px] rounded-[calc(var(--radius-control)-2px)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                    active
+                      ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] shadow-[var(--shadow-sm)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Date Filter Controls & Range Description */}
-        <div className="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-300 font-mono">
-            <Calendar className="w-4 h-4 text-cyan-400" />
-            <span className="font-bold text-white">{periodLabel}</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-400">
-              {periodTransactions.length} transaction{periodTransactions.length === 1 ? '' : 's'} in range
+        {/* Date Filter Controls & Range Summary */}
+        <div className="pt-3 border-t border-[var(--color-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--color-text-secondary)]">
+            <Calendar className="w-4 h-4 text-[var(--color-accent-primary)] shrink-0" />
+            <span className="font-semibold text-[var(--color-text-primary)]">{periodLabel}</span>
+            <span aria-hidden="true" className="text-[var(--color-text-dim)]">•</span>
+            <span className="text-[var(--color-text-muted)] af-tabular-num">
+              {periodTransactions.length} transaction{periodTransactions.length === 1 ? '' : 's'}
             </span>
           </div>
 
-          {/* Interactive Date Pickers for Custom Mode */}
-          {periodMode === 'custom' && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 px-2.5 py-1 rounded-xl">
-                <span className="text-[10.5px] text-slate-400 font-mono">From:</span>
-                <input
-                  type="date"
-                  value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
-                  className="bg-transparent text-white font-mono text-xs focus:outline-none cursor-pointer"
-                />
+          <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+            {periodMode === 'custom' && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <label className="flex items-center gap-1.5 bg-[var(--color-bg-input)] border border-[var(--color-border-default)] px-2.5 py-1.5 rounded-[var(--radius-control)]">
+                  <span className="text-[11px] text-[var(--color-text-muted)]">From</span>
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="bg-transparent text-[var(--color-text-primary)] af-tabular-num text-xs focus:outline-none cursor-pointer"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 bg-[var(--color-bg-input)] border border-[var(--color-border-default)] px-2.5 py-1.5 rounded-[var(--radius-control)]">
+                  <span className="text-[11px] text-[var(--color-text-muted)]">To</span>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="bg-transparent text-[var(--color-text-primary)] af-tabular-num text-xs focus:outline-none cursor-pointer"
+                  />
+                </label>
               </div>
-              <div className="flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 px-2.5 py-1 rounded-xl">
-                <span className="text-[10.5px] text-slate-400 font-mono">To:</span>
-                <input
-                  type="date"
-                  value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
-                  className="bg-transparent text-white font-mono text-xs focus:outline-none cursor-pointer"
-                />
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Month Step Controls */}
-          {periodMode !== 'all' && (
-            <div className="flex items-center gap-1.5 self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={handlePrevMonth}
-                title="Shift 1 Month Backward"
-                className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                title="Shift 1 Month Forward"
-                className="p-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+            {periodMode !== 'all' && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handlePrevMonth}
+                  aria-label="Previous month"
+                  title="Shift 1 Month Backward"
+                  className="w-10 h-10 sm:w-9 sm:h-9 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextMonth}
+                  aria-label="Next month"
+                  title="Shift 1 Month Forward"
+                  className="w-10 h-10 sm:w-9 sm:h-9 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* 2. SECTION 2: CORE SUMMARY — ACTUAL vs UPCOMING (Requirement 14) */}
-      <div className="space-y-4">
-        {/* 2A. ACTUAL COMPLETED TRANSACTIONS */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-1">
+      {/* 2. CORE SUMMARY — ACTUAL vs UPCOMING */}
+      <section className="space-y-4">
+        {/* 2A. ACTUAL COMPLETED LEDGER (Asymmetric Luxury Hierarchy) */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
-              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-cyan-950/80 border border-cyan-800/60 text-cyan-300 font-mono uppercase tracking-wider">
-                ACTUAL
+              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] text-[var(--color-accent-primary)] uppercase tracking-wider">
+                Actual
               </span>
-              <span className="text-xs font-bold text-white font-heading uppercase tracking-wide">
+              <span className="text-xs font-semibold text-[var(--color-text-primary)] uppercase tracking-wide">
                 Completed Cashflow Ledger
               </span>
             </div>
-            <span className="text-[11px] text-slate-400 font-mono">
-              Recorded in period ({periodTransactions.length} transactions)
+            <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
+              {periodTransactions.length} recorded • Surplus ≠ bank balance
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-            {/* TOTAL ACTUAL INCOME */}
-            <div className="p-5 rounded-2xl bg-[#0b1325]/95 border border-emerald-900/40 hover:border-emerald-600/50 transition-all shadow-lg flex flex-col justify-between relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold tracking-wider text-emerald-400 uppercase font-heading">
-                  Actual Income
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                  <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight">
-                  {formatRupee(totalIncome)}
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 font-mono">
-                  <Clock className="w-3 h-3 text-slate-500" />
-                  <span>Genuine liquid earnings received</span>
-                </p>
-              </div>
-            </div>
-
-            {/* TOTAL ACTUAL EXPENSES */}
-            <div className="p-5 rounded-2xl bg-[#0b1325]/95 border border-rose-900/40 hover:border-rose-600/50 transition-all shadow-lg flex flex-col justify-between relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-rose-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold tracking-wider text-rose-400 uppercase font-heading">
-                  Actual Expenses
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-                  <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight">
-                  {formatRupee(totalExpenses)}
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 font-mono">
-                  <Users className="w-3 h-3 text-slate-500" />
-                  <span>Personal expense share (excl. friend share)</span>
-                </p>
-              </div>
-            </div>
-
-            {/* ACTUAL NET CASHFLOW / SURPLUS */}
-            <div className="p-5 rounded-2xl bg-[#0b1325]/95 border border-cyan-900/40 hover:border-cyan-600/50 transition-all shadow-lg flex flex-col justify-between relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold tracking-wider text-cyan-400 uppercase font-heading">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+            {/* Primary Focal Metric: Net Cashflow Surplus */}
+            <div className={cn(surfaceCardClass, 'lg:col-span-5 p-5 flex flex-col justify-between gap-4')}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
                   Actual Net Cashflow
                 </span>
-                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-                  <Sparkles className="w-4 h-4 stroke-[2.5]" />
+                <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-subtle)] flex items-center justify-center text-[var(--color-accent-primary)]">
+                  <Sparkles className="w-4 h-4" />
                 </div>
               </div>
-              <div>
+              <div className="space-y-1.5">
                 <div
                   className={cn(
-                    'text-2xl sm:text-3xl font-black font-mono tracking-tight',
-                    netCashflow < 0 ? 'text-rose-400' : netCashflow > 0 ? 'text-emerald-400' : 'text-white'
+                    'text-3xl sm:text-4xl font-semibold font-heading tracking-tight af-tabular-num',
+                    netCashflow < 0
+                      ? 'text-[var(--color-negative)]'
+                      : netCashflow > 0
+                      ? 'text-[var(--color-positive)]'
+                      : 'text-[var(--color-text-primary)]'
                   )}
                 >
-                  {netCashflow < 0
-                    ? `−₹${formatRupee(Math.abs(netCashflow), { includeSymbol: false })}`
-                    : netCashflow > 0
-                    ? `+₹${formatRupee(netCashflow, { includeSymbol: false })}`
-                    : '₹0'}
+                  {formatSignedCashflow(netCashflow)}
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 font-mono">
-                  <span>Actual Income − Actual Expenses</span>
+                <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+                  Actual Income minus Personal Expenses for {periodLabel}. Distinct from total available bank balance.
                 </p>
               </div>
             </div>
 
-            {/* INVESTMENT ACTIVITY / CONTRIBUTIONS (Task 14 Requirement 6) */}
-            <div className="p-5 rounded-2xl bg-[#0b1325]/95 border border-indigo-900/40 hover:border-indigo-600/50 transition-all shadow-lg flex flex-col justify-between relative overflow-hidden group">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-bold tracking-wider text-indigo-400 uppercase font-heading">
-                  Investment Activity
-                </span>
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-                  <Coins className="w-4 h-4 stroke-[2.5]" />
+            {/* Supporting Actual Metrics */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className={cn(surfaceCardClass, 'p-4 sm:p-5 flex flex-col justify-between gap-3')}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold tracking-wider text-[var(--color-positive)] uppercase">
+                    Income
+                  </span>
+                  <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] flex items-center justify-center text-[var(--color-positive)]">
+                    <ArrowDownLeft className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-semibold text-[var(--color-text-primary)] af-tabular-num tracking-tight">
+                    {formatRupee(totalIncome)}
+                  </div>
+                  <p className="text-[11px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>Liquid earnings received</span>
+                  </p>
                 </div>
               </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-black text-indigo-300 font-mono tracking-tight">
-                  {formatRupee(totalInvestmentContributions)}
+
+              <div className={cn(surfaceCardClass, 'p-4 sm:p-5 flex flex-col justify-between gap-3')}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold tracking-wider text-[var(--color-negative)] uppercase">
+                    Expenses
+                  </span>
+                  <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--color-negative-soft)] border border-[var(--color-negative-border)] flex items-center justify-center text-[var(--color-negative)]">
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1 flex items-center gap-1 font-mono">
-                  <span>{investmentTransactionCount} contribution{investmentTransactionCount === 1 ? '' : 's'} • ₹0 expense impact</span>
-                </p>
+                <div>
+                  <div className="text-xl sm:text-2xl font-semibold text-[var(--color-text-primary)] af-tabular-num tracking-tight">
+                    {formatRupee(totalExpenses)}
+                  </div>
+                  <p className="text-[11px] text-[var(--color-text-muted)] mt-1 flex items-center gap-1">
+                    <Users className="w-3 h-3 shrink-0" />
+                    <span>Personal share only</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className={cn(surfaceCardClass, 'p-4 sm:p-5 flex flex-col justify-between gap-3')}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold tracking-wider text-[var(--color-info)] uppercase">
+                    Investments
+                  </span>
+                  <div className="w-7 h-7 rounded-[var(--radius-control)] bg-[var(--color-info-soft)] border border-[var(--color-info-border)] flex items-center justify-center text-[var(--color-info)]">
+                    <Coins className="w-3.5 h-3.5" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-semibold text-[var(--color-text-primary)] af-tabular-num tracking-tight">
+                    {formatRupee(totalInvestmentContributions)}
+                  </div>
+                  <p className="text-[11px] text-[var(--color-text-muted)] mt-1 af-tabular-num">
+                    {investmentTransactionCount} contribution{investmentTransactionCount === 1 ? '' : 's'} • ₹0 expense
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* 2B. UPCOMING / EXPECTED COMMITMENTS (Requirement 14: Kept completely separate from actual results) */}
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between px-1 flex-wrap gap-2">
+        {/* 2B. UPCOMING / EXPECTED COMMITMENTS (Kept Strictly Separate) */}
+        <div className="p-4 sm:p-5 rounded-[var(--radius-card-lg)] bg-[var(--color-bg-card-secondary)] border border-dashed border-[var(--color-border-strong)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-amber-950/80 border border-amber-800/60 text-amber-300 font-mono uppercase tracking-wider">
-                UPCOMING
+              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-[var(--color-warning)] uppercase tracking-wider">
+                Upcoming
               </span>
-              <span className="text-xs font-bold text-white font-heading uppercase tracking-wide">
+              <span className="text-xs font-semibold text-[var(--color-text-primary)] uppercase tracking-wide">
                 Expected Scheduled Commitments
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[10.5px] font-mono text-slate-400">
-              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-amber-300">
-                Expected ≠ Actual (₹0 Net Worth Impact until recorded)
-              </span>
-              <span>•</span>
-              <span>{expectedSummary.pendingCount} pending event{expectedSummary.pendingCount === 1 ? '' : 's'}</span>
-            </div>
+            <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
+              Expected ≠ Actual • {expectedSummary.pendingCount} pending event{expectedSummary.pendingCount === 1 ? '' : 's'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
-            {/* EXPECTED INCOME */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#091222]/80 border border-emerald-950/60 hover:border-emerald-800/50 transition-all shadow-md flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-bold tracking-wider text-emerald-400 uppercase font-heading">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className={cn(surfaceCardClass, 'p-4 flex flex-col justify-between gap-2')}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold tracking-wider text-[var(--color-positive)] uppercase">
                   Expected Income
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                </div>
+                <TrendingUp className="w-4 h-4 text-[var(--color-positive)]" />
               </div>
               <div>
-                <div className="text-xl sm:text-2xl font-black text-emerald-300 font-mono tracking-tight">
+                <div className="text-lg sm:text-xl font-semibold text-[var(--color-positive)] af-tabular-num">
                   +{formatRupee(expectedSummary.expectedIncome)}
                 </div>
-                <p className="text-[10.5px] text-slate-400 mt-1 font-mono">
-                  Scheduled salary / recurring inflows
+                <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                  Scheduled salary &amp; inflows
                 </p>
               </div>
             </div>
 
-            {/* EXPECTED EXPENSES */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#091222]/80 border border-rose-950/60 hover:border-rose-800/50 transition-all shadow-md flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-bold tracking-wider text-rose-400 uppercase font-heading">
+            <div className={cn(surfaceCardClass, 'p-4 flex flex-col justify-between gap-2')}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold tracking-wider text-[var(--color-negative)] uppercase">
                   Expected Expenses
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-                  <TrendingDown className="w-3.5 h-3.5" />
-                </div>
+                <TrendingDown className="w-4 h-4 text-[var(--color-negative)]" />
               </div>
               <div>
-                <div className="text-xl sm:text-2xl font-black text-rose-300 font-mono tracking-tight">
+                <div className="text-lg sm:text-xl font-semibold text-[var(--color-negative)] af-tabular-num">
                   {formatRupee(expectedSummary.expectedExpenses)}
                 </div>
-                <p className="text-[10.5px] text-slate-400 mt-1 font-mono">
-                  Scheduled rent, SIPs & commitments
+                <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                  Scheduled bills &amp; commitments
                 </p>
               </div>
             </div>
 
-            {/* EXPECTED NET CASHFLOW */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#091222]/80 border border-cyan-950/60 hover:border-cyan-800/50 transition-all shadow-md flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-[11px] font-bold tracking-wider text-cyan-400 uppercase font-heading">
-                  Expected Net Cashflow
+            <div className={cn(surfaceCardClass, 'p-4 flex flex-col justify-between gap-2')}>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold tracking-wider text-[var(--color-text-secondary)] uppercase">
+                  Expected Net
                 </span>
-                <div className="w-7 h-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-                  <Coins className="w-3.5 h-3.5" />
-                </div>
+                <Coins className="w-4 h-4 text-[var(--color-accent-primary)]" />
               </div>
               <div>
                 <div
                   className={cn(
-                    'text-xl sm:text-2xl font-black font-mono tracking-tight',
+                    'text-lg sm:text-xl font-semibold af-tabular-num',
                     expectedSummary.expectedNetCashflow < 0
-                      ? 'text-rose-400'
+                      ? 'text-[var(--color-negative)]'
                       : expectedSummary.expectedNetCashflow > 0
-                      ? 'text-emerald-400'
-                      : 'text-slate-300'
+                      ? 'text-[var(--color-positive)]'
+                      : 'text-[var(--color-text-primary)]'
                   )}
                 >
-                  {expectedSummary.expectedNetCashflow < 0
-                    ? `−₹${formatRupee(Math.abs(expectedSummary.expectedNetCashflow), { includeSymbol: false })}`
-                    : expectedSummary.expectedNetCashflow > 0
-                    ? `+₹${formatRupee(expectedSummary.expectedNetCashflow), { includeSymbol: false }}`
-                    : '₹0'}
+                  {formatSignedCashflow(expectedSummary.expectedNetCashflow)}
                 </div>
-                <p className="text-[10.5px] text-slate-400 mt-1 font-mono">
-                  Expected Income − Expected Expenses
+                <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                  Projected inflows minus outflows
                 </p>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 3. SECTION 3: NET SPENDING WATERFALL (Gross - Refunds - Cashback) */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      {/* 3. NET SPENDING WATERFALL (Gross - Refunds - Cashback) */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--color-accent-primary)]" />
               <span>Net Spending Analysis</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Effective out-of-pocket cost accounting for cashback earned and merchant refunds
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Effective out-of-pocket cost after cashback earned and merchant refunds
             </p>
           </div>
-          <div className="text-[11px] font-mono text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-2.5 py-1 rounded-xl self-start sm:self-auto">
-            Accounting Formula: Gross − Refunds − Cashback
-          </div>
-        </div>
-
-        {/* Visual Calculation Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          {/* Gross Expenses */}
-          <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-heading">
-              1. Gross Expenses
-            </span>
-            <div className="text-xl font-black font-mono text-white">
-              {formatRupee(grossExpenses)}
-            </div>
-            <p className="text-[10px] text-slate-500 font-mono">
-              Personal share of purchases
-            </p>
-          </div>
-
-          {/* Refunds Received */}
-          <div className="p-3.5 rounded-2xl bg-teal-950/30 border border-teal-800/40 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-teal-400 uppercase tracking-wider font-heading">
-                2. Less: Refunds
-              </span>
-              <RotateCcw className="w-3.5 h-3.5 text-teal-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-teal-300">
-              −{formatRupee(totalRefunds)}
-            </div>
-            <p className="text-[10px] text-slate-400 font-mono">
-              Returned merchant funds
-            </p>
-          </div>
-
-          {/* Cashback Earned */}
-          <div className="p-3.5 rounded-2xl bg-purple-950/30 border border-purple-800/40 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-purple-400 uppercase tracking-wider font-heading">
-                3. Less: Cashback
-              </span>
-              <Gift className="w-3.5 h-3.5 text-purple-400" />
-            </div>
-            <div className="text-xl font-black font-mono text-purple-300">
-              −{formatRupee(totalCashback)}
-            </div>
-            <p className="text-[10px] text-slate-400 font-mono">
-              Direct cashback credits
-            </p>
-          </div>
-
-          {/* Net Spending Result */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-950/60 to-blue-950/60 border border-cyan-800/60 space-y-1 shadow-md">
-            <span className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider font-heading">
-              = Net Spending
-            </span>
-            <div className="text-xl font-black font-mono text-cyan-200">
-              {formatRupee(netSpending)}
-            </div>
-            <p className="text-[10px] text-cyan-400/80 font-mono">
-              Real Out-of-Pocket Outflow
-            </p>
-          </div>
-        </div>
-
-        {/* Informative Note */}
-        <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 text-[11.5px] text-slate-400 flex items-start gap-2 leading-relaxed">
-          <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-          <span>
-            Smart Split transactions strictly factor your personal share (e.g. ₹400 of a ₹1,000 bill), not the total bill. Refunds and cashback are linked directly to their originating transactions, preventing double-counting or artificial income inflation.
+          <span className="text-[11px] af-tabular-num text-[var(--color-accent-primary)] bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-subtle)] px-2.5 py-1 rounded-[var(--radius-control)] self-start sm:self-auto">
+            Gross − Refunds − Cashback
           </span>
         </div>
-      </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className={cn(nestedCardClass, 'p-3.5 space-y-1')}>
+            <span className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+              1. Gross Expenses
+            </span>
+            <div className="text-xl font-semibold af-tabular-num text-[var(--color-text-primary)]">
+              {formatRupee(grossExpenses)}
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)]">Personal share of purchases</p>
+          </div>
+
+          <div className="p-3.5 rounded-[var(--radius-card)] bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10.5px] font-semibold text-[var(--color-positive)] uppercase tracking-wider">
+                2. Less: Refunds
+              </span>
+              <RotateCcw className="w-3.5 h-3.5 text-[var(--color-positive)]" />
+            </div>
+            <div className="text-xl font-semibold af-tabular-num text-[var(--color-positive)]">
+              −{formatRupee(totalRefunds)}
+            </div>
+            <p className="text-[11px] text-[var(--color-text-secondary)]">Returned merchant funds</p>
+          </div>
+
+          <div className="p-3.5 rounded-[var(--radius-card)] bg-[var(--color-info-soft)] border border-[var(--color-info-border)] space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10.5px] font-semibold text-[var(--color-info)] uppercase tracking-wider">
+                3. Less: Cashback
+              </span>
+              <Gift className="w-3.5 h-3.5 text-[var(--color-info)]" />
+            </div>
+            <div className="text-xl font-semibold af-tabular-num text-[var(--color-info)]">
+              −{formatRupee(totalCashback)}
+            </div>
+            <p className="text-[11px] text-[var(--color-text-secondary)]">Direct cashback credits</p>
+          </div>
+
+          <div className="p-3.5 rounded-[var(--radius-card)] bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-strong)] space-y-1">
+            <span className="text-[10.5px] font-semibold text-[var(--color-accent-primary)] uppercase tracking-wider">
+              = Net Spending
+            </span>
+            <div className="text-xl font-semibold af-tabular-num text-[var(--color-text-primary)]">
+              {formatRupee(netSpending)}
+            </div>
+            <p className="text-[11px] text-[var(--color-text-secondary)]">Real out-of-pocket outflow</p>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-[var(--radius-control)] bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-xs text-[var(--color-text-secondary)] flex items-start gap-2.5 leading-relaxed">
+          <Info className="w-4 h-4 text-[var(--color-accent-primary)] shrink-0 mt-0.5" />
+          <span>
+            Smart Split transactions strictly count your personal share rather than the total bill. Refunds and cashback remain linked to their originating purchases to avoid double-counting.
+          </span>
+        </div>
+      </section>
 
       {/* 4 & 5. EXPENSE CATEGORY & SUBCATEGORY ANALYSIS */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <PieChartIcon className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <PieChartIcon className="w-4 h-4 text-[var(--color-accent-primary)]" />
               <span>Expense Category &amp; Subcategory Analysis</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Click any category row to drill down into subcategory distribution
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Select any category row to drill down into subcategory spending
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {categoryAnalysis.length} active categories
+          <span className="text-xs af-tabular-num text-[var(--color-text-muted)]">
+            {categoryAnalysis.length} active categor{categoryAnalysis.length === 1 ? 'y' : 'ies'}
           </span>
         </div>
 
         {categoryAnalysis.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <PieChartIcon className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-            <div className="text-xs text-slate-400 font-medium">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <PieChartIcon className="w-8 h-8 text-[var(--color-text-dim)] mx-auto mb-2" />
+            <div className="text-xs text-[var(--color-text-muted)] font-medium">
               No expense transactions recorded in this period.
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {categoryAnalysis.map((cat, idx) => {
               const isExpanded = expandedCategoryId === cat.categoryId;
               const color = categoryColors[idx % categoryColors.length];
@@ -1320,50 +1282,49 @@ export const CashflowAnalyticsView: React.FC = () => {
               return (
                 <div
                   key={cat.categoryId}
-                  className="rounded-2xl bg-slate-900/60 border border-slate-800/90 overflow-hidden transition-all hover:border-slate-700"
+                  className={cn(nestedCardClass, 'overflow-hidden transition-colors hover:border-[var(--color-border-strong)]')}
                 >
-                  {/* Category Header Row */}
                   <button
                     type="button"
                     onClick={() => setExpandedCategoryId(isExpanded ? null : cat.categoryId)}
-                    className="w-full p-4 flex items-center justify-between text-left cursor-pointer transition-colors"
+                    aria-expanded={isExpanded}
+                    className="w-full p-3.5 sm:p-4 flex items-center justify-between text-left cursor-pointer gap-3"
                   >
-                    <div className="flex items-center gap-3 min-w-0 pr-4">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="w-3.5 h-3.5 rounded-full shrink-0"
+                        className="w-3 h-3 rounded-full shrink-0"
                         style={{ backgroundColor: color }}
                       />
                       <div className="min-w-0">
-                        <div className="text-sm font-bold text-white flex items-center gap-2">
+                        <div className="text-sm font-semibold text-[var(--color-text-primary)] flex flex-wrap items-center gap-x-2">
                           <span className="truncate">{cat.categoryName}</span>
-                          <span className="text-[10px] text-slate-500 font-mono font-normal">
+                          <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num font-normal">
                             ({cat.count} tx{cat.count === 1 ? '' : 's'})
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono">
+                        <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
                           {cat.percentage}% of total expenses
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0">
                       <div className="text-right">
-                        <div className="text-sm sm:text-base font-black font-mono text-white">
+                        <div className="text-sm sm:text-base font-semibold af-tabular-num text-[var(--color-text-primary)]">
                           {formatRupee(cat.amount)}
                         </div>
-                        <div className="text-[10px] text-slate-500 font-mono">
+                        <div className="text-[10.5px] text-[var(--color-text-muted)] af-tabular-num">
                           {cat.subcategories.length} subcategor{cat.subcategories.length === 1 ? 'y' : 'ies'}
                         </div>
                       </div>
-                      <div className="p-1 rounded-lg bg-slate-800 text-slate-400">
+                      <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] flex items-center justify-center">
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </div>
                     </div>
                   </button>
 
-                  {/* Progress Bar */}
                   <div className="px-4 pb-3">
-                    <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-[var(--color-bg-subtle)] overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{ width: `${cat.percentage}%`, backgroundColor: color }}
@@ -1371,31 +1332,30 @@ export const CashflowAnalyticsView: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Subcategory Drilldown List */}
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-2 border-t border-slate-800/80 bg-slate-950/40 space-y-2">
-                      <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider font-heading mb-2">
-                        Subcategory Breakdown:
+                    <div className="px-3.5 sm:px-4 pb-4 pt-3 border-t border-[var(--color-divider)] bg-[var(--color-bg-subtle)] space-y-2.5">
+                      <div className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
+                        Subcategory Breakdown
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {cat.subcategories.map((sub) => (
                           <div
                             key={sub.subcategoryId}
-                            className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-xs"
+                            className="p-3 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2 text-xs"
                           >
-                            <div className="space-y-0.5 min-w-0 pr-2">
-                              <div className="font-bold text-slate-200 truncate">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="font-semibold text-[var(--color-text-primary)] truncate">
                                 {sub.subcategoryName}
                               </div>
-                              <div className="text-[10px] font-mono text-slate-500">
-                                {sub.percentageOfCategory}% of {cat.categoryName} • {sub.percentageOfTotal}% of total
+                              <div className="text-[10.5px] af-tabular-num text-[var(--color-text-muted)]">
+                                {sub.percentageOfCategory}% of {cat.categoryName} • {sub.percentageOfTotal}% total
                               </div>
                             </div>
                             <div className="text-right shrink-0">
-                              <div className="font-bold font-mono text-rose-300">
+                              <div className="font-semibold af-tabular-num text-[var(--color-negative)]">
                                 {formatRupee(sub.amount)}
                               </div>
-                              <div className="text-[9.5px] text-slate-500 font-mono">
+                              <div className="text-[10px] text-[var(--color-text-muted)] af-tabular-num">
                                 {sub.count} tx{sub.count === 1 ? '' : 's'}
                               </div>
                             </div>
@@ -1409,78 +1369,79 @@ export const CashflowAnalyticsView: React.FC = () => {
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 5B. SECTION 5B: BUDGET VS ACTUAL COMMAND CENTER (Task 12) */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      {/* 5B. BUDGET VS ACTUAL PERFORMANCE */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-[var(--color-warning)]" />
                 <span>Budget vs. Actual Performance</span>
               </h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
+              <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded bg-[var(--color-warning-soft)] text-[var(--color-warning)] border border-[var(--color-warning-border)]">
                 Read-Only
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Category spending limits compared against real recorded Cashflow outflows for {periodLabel}. Purely planning data; balances &amp; Net Worth remain unchanged.
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Category spending limits compared against recorded outflows for {periodLabel}.
             </p>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {budgetVsActualResults.length} active category budgets
+          <span className="text-xs af-tabular-num text-[var(--color-text-muted)]">
+            {budgetVsActualResults.length} active budget{budgetVsActualResults.length === 1 ? '' : 's'}
           </span>
         </div>
 
-        {/* Budget Aggregate Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <span className="text-[10px] text-slate-400 uppercase font-heading tracking-wider">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className={cn(nestedCardClass, 'p-3.5')}>
+            <span className="text-[10.5px] text-[var(--color-text-muted)] uppercase tracking-wider font-semibold">
               Total Budget
             </span>
-            <div className="text-lg font-black font-mono text-white mt-0.5">
+            <div className="text-lg font-semibold af-tabular-num text-[var(--color-text-primary)] mt-1">
               {formatRupee(budgetAggregate.totalBudget)}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <span className="text-[10px] text-slate-400 uppercase font-heading tracking-wider">
-              Actual Net Outflow
+          <div className={cn(nestedCardClass, 'p-3.5')}>
+            <span className="text-[10.5px] text-[var(--color-text-muted)] uppercase tracking-wider font-semibold">
+              Actual Outflow
             </span>
-            <div className="text-lg font-black font-mono text-rose-400 mt-0.5">
+            <div className="text-lg font-semibold af-tabular-num text-[var(--color-negative)] mt-1">
               {formatRupee(budgetAggregate.totalActual)}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <span className="text-[10px] text-slate-400 uppercase font-heading tracking-wider">
+          <div className={cn(nestedCardClass, 'p-3.5')}>
+            <span className="text-[10.5px] text-[var(--color-text-muted)] uppercase tracking-wider font-semibold">
               Remaining / Over
             </span>
             <div
               className={cn(
-                "text-lg font-black font-mono mt-0.5",
-                budgetAggregate.totalRemaining >= 0 ? "text-emerald-400" : "text-rose-400"
+                'text-lg font-semibold af-tabular-num mt-1',
+                budgetAggregate.totalRemaining >= 0
+                  ? 'text-[var(--color-positive)]'
+                  : 'text-[var(--color-negative)]'
               )}
             >
               {budgetAggregate.totalRemaining >= 0
-                ? `${formatRupee(budgetAggregate.totalRemaining)}`
+                ? formatRupee(budgetAggregate.totalRemaining)
                 : `−${formatRupee(Math.abs(budgetAggregate.totalRemaining))}`}
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <span className="text-[10px] text-slate-400 uppercase font-heading tracking-wider">
-              Utilization Rate
+          <div className={cn(nestedCardClass, 'p-3.5')}>
+            <span className="text-[10.5px] text-[var(--color-text-muted)] uppercase tracking-wider font-semibold">
+              Utilization
             </span>
             <div
               className={cn(
-                "text-lg font-black font-mono mt-0.5",
+                'text-lg font-semibold af-tabular-num mt-1',
                 budgetAggregate.overallUtilization >= 100
-                  ? "text-rose-400"
+                  ? 'text-[var(--color-negative)]'
                   : budgetAggregate.overallUtilization >= 80
-                  ? "text-amber-400"
-                  : "text-emerald-400"
+                  ? 'text-[var(--color-warning)]'
+                  : 'text-[var(--color-positive)]'
               )}
             >
               {budgetAggregate.overallUtilization}%
@@ -1488,57 +1449,55 @@ export const CashflowAnalyticsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Budget Alerts Banner */}
         {budgetAlerts.length > 0 && (
           <div className="space-y-2">
             {budgetAlerts.map((alt) => (
               <div
                 key={alt.id}
                 className={cn(
-                  "p-3 rounded-2xl border flex items-center justify-between gap-3 text-xs",
+                  'p-3 rounded-[var(--radius-card)] border flex flex-wrap items-center justify-between gap-2.5 text-xs',
                   alt.type === 'EXCEEDED'
-                    ? "bg-rose-950/20 border-rose-600/40 text-rose-300"
-                    : "bg-amber-950/20 border-amber-500/40 text-amber-300"
+                    ? 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)] text-[var(--color-text-primary)]'
+                    : 'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)] text-[var(--color-text-primary)]'
                 )}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className={cn(
-                      "w-7 h-7 rounded-lg flex items-center justify-center shrink-0",
+                      'w-8 h-8 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--color-bg-card)] border',
                       alt.type === 'EXCEEDED'
-                        ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                        : "bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                        ? 'text-[var(--color-negative)] border-[var(--color-negative-border)]'
+                        : 'text-[var(--color-warning)] border-[var(--color-warning-border)]'
                     )}
                   >
                     <AlertTriangle className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold font-heading">{alt.message}</div>
-                    <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                      Actual recorded Cashflow expenses trigger this alert.
+                    <div className="font-semibold text-[var(--color-text-primary)]">{alt.message}</div>
+                    <div className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                      Triggered by recorded Cashflow expenses.
                     </div>
                   </div>
                 </div>
                 <span
                   className={cn(
-                    "px-2 py-0.5 rounded-full text-[10px] font-bold font-mono shrink-0 uppercase",
+                    'px-2 py-0.5 rounded text-[10.5px] font-semibold uppercase tracking-wide shrink-0 border',
                     alt.type === 'EXCEEDED'
-                      ? "bg-rose-950 text-rose-300 border border-rose-800"
-                      : "bg-amber-950 text-amber-300 border border-amber-800"
+                      ? 'bg-[var(--color-bg-card)] text-[var(--color-negative)] border-[var(--color-negative-border)]'
+                      : 'bg-[var(--color-bg-card)] text-[var(--color-warning)] border-[var(--color-warning-border)]'
                   )}
                 >
-                  {alt.type === 'EXCEEDED' ? 'OVER BUDGET' : 'NEAR LIMIT'}
+                  {alt.type === 'EXCEEDED' ? 'Over Budget' : 'Near Limit'}
                 </span>
               </div>
             ))}
           </div>
         )}
 
-        {/* List of Category Budgets (Read-Only) */}
         {budgetVsActualResults.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <PieChartIcon className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-            <div className="text-xs text-slate-400 font-medium">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <PieChartIcon className="w-8 h-8 text-[var(--color-text-dim)] mx-auto mb-2" />
+            <div className="text-xs text-[var(--color-text-muted)] font-medium">
               No budgets configured for this period.
             </div>
           </div>
@@ -1553,50 +1512,50 @@ export const CashflowAnalyticsView: React.FC = () => {
                 <div
                   key={res.budgetId}
                   className={cn(
-                    "rounded-2xl border p-4 transition-all space-y-3",
+                    'rounded-[var(--radius-card)] border p-3.5 sm:p-4 transition-colors space-y-3',
                     res.isOverBudget
-                      ? "bg-rose-950/10 border-rose-500/30"
+                      ? 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)]'
                       : res.isNearLimit
-                      ? "bg-amber-950/10 border-amber-500/30"
-                      : "bg-slate-900/60 border-slate-800"
+                      ? 'bg-[var(--color-warning-soft)] border-[var(--color-warning-border)]'
+                      : 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)]'
                   )}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0"
-                        style={{ backgroundColor: catDef?.color || '#f97316' }}
+                        className="w-9 h-9 rounded-[var(--radius-control)] flex items-center justify-center shrink-0 bg-[var(--color-bg-card)] border border-[var(--color-border-default)]"
+                        style={{ color: catDef?.color || 'var(--color-accent-primary)' }}
                       >
                         <IconComp className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-bold text-white font-heading truncate">
+                          <span className="text-sm font-semibold text-[var(--color-text-primary)] truncate">
                             {res.categoryName}
                           </span>
                           <span
                             className={cn(
-                              "px-2 py-0.5 rounded-full text-[9.5px] font-bold font-mono uppercase tracking-wider",
+                              'px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border bg-[var(--color-bg-card)]',
                               res.isOverBudget
-                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                                ? 'text-[var(--color-negative)] border-[var(--color-negative-border)]'
                                 : res.isNearLimit
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                                : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                                ? 'text-[var(--color-warning)] border-[var(--color-warning-border)]'
+                                : 'text-[var(--color-positive)] border-[var(--color-positive-border)]'
                             )}
                           >
                             {res.status.replace('_', ' ')}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                        <div className="text-[11px] text-[var(--color-text-secondary)] af-tabular-num mt-0.5 flex items-center gap-x-2 flex-wrap">
                           <span>Budget: {formatRupee(res.limitAmount)}</span>
-                          <span>•</span>
+                          <span aria-hidden="true">•</span>
                           <span>
                             {res.remainingAmount >= 0 ? (
-                              <span className="text-emerald-400">
+                              <span className="text-[var(--color-positive)] font-medium">
                                 {formatRupee(res.remainingAmount)} remaining
                               </span>
                             ) : (
-                              <span className="text-rose-400 font-bold">
+                              <span className="text-[var(--color-negative)] font-semibold">
                                 {formatRupee(Math.abs(res.remainingAmount))} over limit
                               </span>
                             )}
@@ -1606,16 +1565,16 @@ export const CashflowAnalyticsView: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="text-right">
+                      <div className="text-left sm:text-right">
                         <div
                           className={cn(
-                            "text-sm sm:text-base font-black font-mono",
-                            res.isOverBudget ? "text-rose-400" : "text-white"
+                            'text-sm sm:text-base font-semibold af-tabular-num',
+                            res.isOverBudget ? 'text-[var(--color-negative)]' : 'text-[var(--color-text-primary)]'
                           )}
                         >
                           {formatRupee(res.netActual)}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
+                        <div className="text-[10.5px] text-[var(--color-text-muted)] af-tabular-num">
                           {res.utilizationPercentage}% utilization
                         </div>
                       </div>
@@ -1628,57 +1587,52 @@ export const CashflowAnalyticsView: React.FC = () => {
                             [res.budgetId]: !prev[res.budgetId],
                           }))
                         }
-                        className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white cursor-pointer transition-colors"
+                        aria-expanded={isExpanded}
+                        aria-label={`Toggle ${res.categoryName} budget breakdown`}
+                        className="w-9 h-9 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer transition-colors"
                       >
-                        {isExpanded ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
+                        {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </button>
                     </div>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="w-full h-1.5 rounded-full bg-[var(--color-bg-card)] overflow-hidden">
                     <div
                       className={cn(
-                        "h-full rounded-full transition-all duration-300",
+                        'h-full rounded-full transition-all duration-300',
                         res.isOverBudget
-                          ? "bg-rose-500"
+                          ? 'bg-[var(--color-negative)]'
                           : res.isNearLimit
-                          ? "bg-amber-500"
-                          : "bg-emerald-500"
+                          ? 'bg-[var(--color-warning)]'
+                          : 'bg-[var(--color-positive)]'
                       )}
                       style={{ width: `${Math.min(100, Math.max(2, res.utilizationPercentage))}%` }}
                     />
                   </div>
 
-                  {/* Expandable Subcategory and Payment Source Breakdown */}
                   {isExpanded && (
-                    <div className="pt-2 border-t border-slate-800/80 space-y-3 animate-in fade-in duration-200">
-                      {/* Subcategories (Requirement 11) */}
+                    <div className="pt-3 border-t border-[var(--color-divider)] space-y-3">
                       {res.subcategories && res.subcategories.length > 0 && (
                         <div className="space-y-1.5">
-                          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                            <Layers className="w-3 h-3 text-cyan-400" />
+                          <span className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider flex items-center gap-1.5">
+                            <Layers className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                             <span>Subcategory Spending Breakdown</span>
                           </span>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs af-tabular-num">
                             {res.subcategories.map((sub) => (
                               <div
                                 key={sub.subcategoryId}
-                                className="p-2 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between"
+                                className="p-2.5 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2"
                               >
-                                <span className="text-slate-300 font-medium truncate">
+                                <span className="text-[var(--color-text-secondary)] font-medium truncate">
                                   {sub.subcategoryName}
                                 </span>
-                                <div className="text-right">
-                                  <span className="text-white font-bold">
+                                <div className="text-right shrink-0">
+                                  <span className="text-[var(--color-text-primary)] font-semibold">
                                     {formatRupee(sub.actualAmount)}
                                   </span>
                                   {sub.limitAmount !== undefined && sub.limitAmount > 0 && (
-                                    <div className="text-[9.5px] text-slate-500">
+                                    <div className="text-[10px] text-[var(--color-text-muted)]">
                                       / {formatRupee(sub.limitAmount)} ({sub.utilizationPercentage}%)
                                     </div>
                                   )}
@@ -1689,54 +1643,47 @@ export const CashflowAnalyticsView: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Payment Source Split (Requirement 15) */}
                       <div className="space-y-1.5">
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-heading flex items-center gap-1.5">
-                          <CreditCardIcon className="w-3 h-3 text-purple-400" />
+                        <span className="text-[10.5px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider flex items-center gap-1.5">
+                          <CreditCardIcon className="w-3.5 h-3.5 text-[var(--color-info)]" />
                           <span>Outflow Channels (Informational)</span>
                         </span>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                          <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
-                            <span className="text-[10px] text-slate-400">Credit Cards</span>
-                            <div className="text-white font-bold mt-0.5">
-                              {formatRupee(res.paymentSourceBreakdown.creditCard)}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs af-tabular-num">
+                          {[
+                            { label: 'Credit Cards', val: res.paymentSourceBreakdown.creditCard },
+                            { label: 'Bank Accounts', val: res.paymentSourceBreakdown.bank },
+                            { label: 'Cash Vaults', val: res.paymentSourceBreakdown.cash },
+                            { label: 'Wallets', val: res.paymentSourceBreakdown.wallet },
+                          ].map((ch) => (
+                            <div
+                              key={ch.label}
+                              className="p-2.5 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)]"
+                            >
+                              <span className="text-[10.5px] text-[var(--color-text-muted)]">{ch.label}</span>
+                              <div className="text-[var(--color-text-primary)] font-semibold mt-0.5">
+                                {formatRupee(ch.val)}
+                              </div>
                             </div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
-                            <span className="text-[10px] text-slate-400">Bank Accounts</span>
-                            <div className="text-white font-bold mt-0.5">
-                              {formatRupee(res.paymentSourceBreakdown.bank)}
-                            </div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
-                            <span className="text-[10px] text-slate-400">Cash Vaults</span>
-                            <div className="text-white font-bold mt-0.5">
-                              {formatRupee(res.paymentSourceBreakdown.cash)}
-                            </div>
-                          </div>
-                          <div className="p-2 rounded-xl bg-slate-950/60 border border-slate-800">
-                            <span className="text-[10px] text-slate-400">Wallets</span>
-                            <div className="text-white font-bold mt-0.5">
-                              {formatRupee(res.paymentSourceBreakdown.wallet)}
-                            </div>
-                          </div>
+                          ))}
                         </div>
                       </div>
 
-                      {/* Upcoming Expected Outflow (Requirement 13) */}
                       {res.upcomingScheduled > 0 && (
-                        <div className="p-2.5 rounded-xl bg-amber-950/20 border border-amber-800/40 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="p-2.5 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-warning-border)] text-xs af-tabular-num flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <CalendarClock className="w-4 h-4 text-amber-400 shrink-0" />
-                            <span className="text-slate-300">
+                            <CalendarClock className="w-4 h-4 text-[var(--color-warning)] shrink-0" />
+                            <span className="text-[var(--color-text-secondary)]">
                               Upcoming Scheduled:{' '}
-                              <strong className="text-amber-300">
+                              <strong className="text-[var(--color-warning)]">
                                 {formatRupee(res.upcomingScheduled)}
                               </strong>
                             </span>
                           </div>
-                          <span className="text-slate-400 text-[11px]">
-                            Projected Total: <strong className="text-white">{formatRupee(res.projectedSpending)}</strong>
+                          <span className="text-[var(--color-text-muted)] text-[11px]">
+                            Projected Total:{' '}
+                            <strong className="text-[var(--color-text-primary)]">
+                              {formatRupee(res.projectedSpending)}
+                            </strong>
                           </span>
                         </div>
                       )}
@@ -1747,82 +1694,100 @@ export const CashflowAnalyticsView: React.FC = () => {
             })}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 6. SECTION 6: MONTHLY TREND CHART (Historical Income, Expenses & Net Cashflow) */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      {/* 6. MONTHLY TREND CHART */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[var(--color-accent-primary)]" />
               <span>Historical Monthly Trend</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Actual stored financial transaction trajectory (Income vs Expenses vs Net Cashflow)
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Actual recorded income versus expenses across periods
             </p>
           </div>
-          <div className="flex items-center gap-3 text-xs font-mono">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-              <span className="text-slate-300">Income</span>
+          <div className="flex items-center gap-3 text-xs">
+            <span className="flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-positive)]" />
+              <span>Income</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-              <span className="text-slate-300">Expenses</span>
+            <span className="flex items-center gap-1.5 text-[var(--color-text-secondary)]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-negative)]" />
+              <span>Expenses</span>
             </span>
           </div>
         </div>
 
         {monthlyTrends.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <div className="text-xs text-slate-400">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <div className="text-xs text-[var(--color-text-muted)]">
               No historical transactions available to chart.
             </div>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="h-64 w-full">
+            <div className="h-64 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyTrends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} tickLine={false} />
-                  <YAxis stroke="var(--chart-axis)" fontSize={11} tickLine={false} tickFormatter={(v) => formatRupee(v, { compact: true })} />
+                <BarChart data={monthlyTrends} margin={{ top: 10, right: 10, left: -12, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    stroke="var(--chart-axis)"
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={{ stroke: 'var(--chart-grid)' }}
+                  />
+                  <YAxis
+                    stroke="var(--chart-axis)"
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => formatRupee(v, { compact: true })}
+                  />
                   <Tooltip
+                    cursor={{ fill: 'var(--color-bg-hover)' }}
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;
                       const data = payload[0].payload as MonthlyTrendItem;
                       return (
                         <div
-                          className="p-3 rounded-xl border shadow-xl text-xs font-mono space-y-1"
+                          className="p-3 rounded-[var(--radius-control)] border shadow-[var(--card-shadow-elevated)] text-xs af-tabular-num space-y-1"
                           style={{
                             backgroundColor: 'var(--chart-tooltip-bg)',
                             borderColor: 'var(--chart-tooltip-border)',
                             color: 'var(--chart-tooltip-text)',
                           }}
                         >
-                          <div className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.label}</div>
-                          <div className="text-emerald-400">Income: +{formatRupee(data.income)}</div>
-                          <div className="text-rose-400">Expenses: −{formatRupee(data.expenses)}</div>
-                          <div className={data.net >= 0 ? 'text-cyan-300' : 'text-amber-400'}>
+                          <div className="font-semibold">{data.label}</div>
+                          <div className="text-[var(--color-positive)]">Income: +{formatRupee(data.income)}</div>
+                          <div className="text-[var(--color-negative)]">Expenses: −{formatRupee(data.expenses)}</div>
+                          <div className={data.net >= 0 ? 'text-[var(--color-accent-primary)] font-semibold' : 'text-[var(--color-warning)] font-semibold'}>
                             Net Surplus: {data.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(data.net))}
                           </div>
                         </div>
                       );
                     }}
                   />
-                  <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} name="Income" />
-                  <Bar dataKey="expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} name="Expenses" />
+                  <Bar dataKey="income" fill="var(--color-positive)" radius={[4, 4, 0, 0]} name="Income" />
+                  <Bar dataKey="expenses" fill="var(--color-negative)" radius={[4, 4, 0, 0]} name="Expenses" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            {/* Monthly Trend Data Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {monthlyTrends.map((m) => (
-                <div key={m.monthKey} className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1 text-xs font-mono">
-                  <div className="font-bold text-slate-200">{m.label}</div>
-                  <div className="text-emerald-400 text-[11px]">+{formatRupee(m.income)}</div>
-                  <div className="text-rose-400 text-[11px]">−{formatRupee(m.expenses)}</div>
-                  <div className={cn('text-[11px] font-bold pt-0.5 border-t border-slate-800', m.net >= 0 ? 'text-cyan-300' : 'text-amber-400')}>
+                <div key={m.monthKey} className={cn(nestedCardClass, 'p-3 space-y-1 text-xs af-tabular-num')}>
+                  <div className="font-semibold text-[var(--color-text-primary)]">{m.label}</div>
+                  <div className="text-[var(--color-positive)] text-[11px]">+{formatRupee(m.income)}</div>
+                  <div className="text-[var(--color-negative)] text-[11px]">−{formatRupee(m.expenses)}</div>
+                  <div
+                    className={cn(
+                      'text-[11px] font-semibold pt-1 border-t border-[var(--color-divider)]',
+                      m.net >= 0 ? 'text-[var(--color-accent-primary)]' : 'text-[var(--color-warning)]'
+                    )}
+                  >
                     Net: {m.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.net))}
                   </div>
                 </div>
@@ -1830,141 +1795,164 @@ export const CashflowAnalyticsView: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 7. SECTION 7: DAILY SPENDING TREND */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      {/* 7. DAILY SPENDING TREND */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[var(--color-accent-primary)]" />
               <span>Daily Spending Trend</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Daily expense totals based on transaction dates
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Daily expense totals based on recorded transaction dates
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs af-tabular-num">
             {peakSpendingDay && (
               <div>
-                <span className="text-slate-400">Peak: </span>
-                <span className="text-rose-400 font-bold">{peakSpendingDay.displayDate} ({formatRupee(peakSpendingDay.expenses)})</span>
+                <span className="text-[var(--color-text-muted)]">Peak: </span>
+                <span className="text-[var(--color-negative)] font-semibold">
+                  {peakSpendingDay.displayDate} ({formatRupee(peakSpendingDay.expenses)})
+                </span>
               </div>
             )}
             <div>
-              <span className="text-slate-400">Daily Avg: </span>
-              <span className="text-cyan-300 font-bold">{formatRupee(dailyAverageExpense)}</span>
+              <span className="text-[var(--color-text-muted)]">Daily Avg: </span>
+              <span className="text-[var(--color-accent-primary)] font-semibold">
+                {formatRupee(dailyAverageExpense)}
+              </span>
             </div>
           </div>
         </div>
 
         {dailySpendingTrend.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <div className="text-xs text-slate-400 font-medium">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <div className="text-xs text-[var(--color-text-muted)] font-medium">
               No daily expense records in this timeframe.
             </div>
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="h-48 w-full">
+            <div className="h-48 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailySpendingTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="displayDate" stroke="var(--chart-axis)" fontSize={10} tickLine={false} />
-                  <YAxis stroke="var(--chart-axis)" fontSize={10} tickLine={false} tickFormatter={(v) => formatRupee(v, { compact: true })} />
+                <BarChart data={dailySpendingTrend} margin={{ top: 10, right: 10, left: -12, bottom: 0 }}>
+                  <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="displayDate"
+                    stroke="var(--chart-axis)"
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 10 }}
+                    tickLine={false}
+                    axisLine={{ stroke: 'var(--chart-grid)' }}
+                  />
+                  <YAxis
+                    stroke="var(--chart-axis)"
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 10 }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(v) => formatRupee(v, { compact: true })}
+                  />
                   <Tooltip
+                    cursor={{ fill: 'var(--color-bg-hover)' }}
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;
                       const data = payload[0].payload as DailySpendingItem;
                       return (
                         <div
-                          className="p-2.5 rounded-xl border shadow-xl text-xs font-mono space-y-1"
+                          className="p-2.5 rounded-[var(--radius-control)] border shadow-[var(--card-shadow-elevated)] text-xs af-tabular-num space-y-1"
                           style={{
                             backgroundColor: 'var(--chart-tooltip-bg)',
                             borderColor: 'var(--chart-tooltip-border)',
                             color: 'var(--chart-tooltip-text)',
                           }}
                         >
-                          <div className="font-bold" style={{ color: 'var(--chart-tooltip-text)' }}>{data.date}</div>
-                          <div className="text-rose-400">Expenses: {formatRupee(data.expenses)}</div>
-                          {data.refunds > 0 && <div className="text-teal-400">Refunds: {formatRupee(data.refunds)}</div>}
-                          {data.cashback > 0 && <div className="text-purple-400">Cashback: {formatRupee(data.cashback)}</div>}
+                          <div className="font-semibold">{data.date}</div>
+                          <div className="text-[var(--color-negative)]">Expenses: {formatRupee(data.expenses)}</div>
+                          {data.refunds > 0 && (
+                            <div className="text-[var(--color-positive)]">Refunds: {formatRupee(data.refunds)}</div>
+                          )}
+                          {data.cashback > 0 && (
+                            <div className="text-[var(--color-info)]">Cashback: {formatRupee(data.cashback)}</div>
+                          )}
                         </div>
                       );
                     }}
                   />
-                  <Bar dataKey="expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="expenses" fill="var(--color-negative)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            {/* Daily Expense Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-48 overflow-y-auto pr-1">
               {dailySpendingTrend.map((d) => (
-                <div key={d.date} className="p-2 rounded-xl bg-slate-900/70 border border-slate-800 text-xs font-mono space-y-0.5">
-                  <div className="text-[10px] text-slate-400">{d.displayDate}</div>
-                  <div className="font-bold text-white">{formatRupee(d.expenses)}</div>
-                  {d.refunds > 0 && <div className="text-[9.5px] text-teal-400">−{formatRupee(d.refunds)} ref</div>}
-                  {d.cashback > 0 && <div className="text-[9.5px] text-purple-400">−{formatRupee(d.cashback)} cb</div>}
+                <div key={d.date} className={cn(nestedCardClass, 'p-2.5 text-xs af-tabular-num space-y-0.5')}>
+                  <div className="text-[10.5px] text-[var(--color-text-muted)]">{d.displayDate}</div>
+                  <div className="font-semibold text-[var(--color-text-primary)]">{formatRupee(d.expenses)}</div>
+                  {d.refunds > 0 && (
+                    <div className="text-[10px] text-[var(--color-positive)]">−{formatRupee(d.refunds)} ref</div>
+                  )}
+                  {d.cashback > 0 && (
+                    <div className="text-[10px] text-[var(--color-info)]">−{formatRupee(d.cashback)} cb</div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 8. SECTION 8: PAYMENT SOURCE ANALYSIS */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
-          <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-cyan-400" />
-              <span>Payment Source Analysis</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Breakdown of accounts funding purchases (Credit Card payments excluded from expense count)
-            </p>
-          </div>
+      {/* 8. PAYMENT SOURCE ANALYSIS */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="pb-3 border-b border-[var(--color-divider)]">
+          <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-[var(--color-accent-primary)]" />
+            <span>Payment Source Analysis</span>
+          </h2>
+          <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+            Accounts funding purchases (Credit Card bill settlements excluded from expense count)
+          </p>
         </div>
 
         {paymentSourceAnalysis.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <div className="text-xs text-slate-400 font-medium">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <div className="text-xs text-[var(--color-text-muted)] font-medium">
               No expenses recorded to analyze payment sources.
             </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {paymentSourceAnalysis.map((src) => (
-              <div
-                key={src.sourceType}
-                className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+              <div key={src.sourceType} className={cn(nestedCardClass, 'p-4 space-y-3')}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     {renderSourceIcon(src.sourceType)}
-                    <span className="font-bold text-white text-sm">{src.label}</span>
+                    <span className="font-semibold text-[var(--color-text-primary)] text-sm truncate">
+                      {src.label}
+                    </span>
                   </div>
-                  <span className="text-xs font-mono font-bold text-cyan-300">
+                  <span className="text-xs af-tabular-num font-semibold text-[var(--color-accent-primary)] shrink-0">
                     {src.percentage}%
                   </span>
                 </div>
 
-                <div className="flex items-baseline justify-between">
-                  <div className="text-xl font-black font-mono text-white">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="text-xl font-semibold af-tabular-num text-[var(--color-text-primary)]">
                     {formatRupee(src.amount)}
                   </div>
-                  <div className="text-[11px] text-slate-400 font-mono">
+                  <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num shrink-0">
                     {src.count} expense{src.count === 1 ? '' : 's'}
                   </div>
                 </div>
 
-                {/* Account Entity List */}
-                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                <div className="pt-2.5 border-t border-[var(--color-divider)] space-y-1.5">
                   {src.entities.map((e, idx) => (
-                    <div key={idx} className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-slate-300 truncate max-w-[180px]">{e.name}</span>
-                      <span className="text-slate-400 font-semibold">{formatRupee(e.amount)}</span>
+                    <div key={idx} className="flex items-center justify-between gap-2 text-xs af-tabular-num">
+                      <span className="text-[var(--color-text-secondary)] truncate">{e.name}</span>
+                      <span className="text-[var(--color-text-primary)] font-medium shrink-0">
+                        {formatRupee(e.amount)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -1972,142 +1960,109 @@ export const CashflowAnalyticsView: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 9. SECTION 9: TRANSACTION TYPE ACTIVITY BREAKDOWN */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+      {/* 9. TRANSACTION TYPE ACTIVITY BREAKDOWN */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <Layers className="w-4 h-4 text-cyan-400" />
-              <span>Financial Activity &amp; Transaction Type Summary</span>
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[var(--color-accent-primary)]" />
+              <span>Activity &amp; Transaction Type Summary</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Read-only ledger activity visibility (Not added together into Net Income)
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Read-only ledger activity breakdown (not summed together into Net Income)
             </p>
           </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            Audit Ledger Layer
+          <span className="text-[10.5px] uppercase tracking-wider px-2.5 py-0.5 rounded bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] self-start sm:self-auto">
+            Audit Layer
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {/* Expenses */}
-          <div className="p-3.5 rounded-2xl bg-rose-950/20 border border-rose-800/30 space-y-1">
-            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wider font-heading">
-              Expenses
-            </span>
-            <div className="text-lg font-black font-mono text-rose-300">
-              {formatRupee(activitySummary.expenses.amount)}
+          {[
+            {
+              label: 'Expenses',
+              value: formatRupee(activitySummary.expenses.amount),
+              meta: `${activitySummary.expenses.count} transactions`,
+              tone: 'text-[var(--color-negative)]',
+              box: 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)]',
+            },
+            {
+              label: 'Income',
+              value: formatRupee(activitySummary.income.amount),
+              meta: `${activitySummary.income.count} transactions`,
+              tone: 'text-[var(--color-positive)]',
+              box: 'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)]',
+            },
+            {
+              label: 'Internal Transfers',
+              value: formatRupee(activitySummary.transfers.amount),
+              meta: `${activitySummary.transfers.count} movements`,
+              tone: 'text-[var(--color-info)]',
+              box: 'bg-[var(--color-info-soft)] border-[var(--color-info-border)]',
+            },
+            {
+              label: 'Card Payments',
+              value: formatRupee(activitySummary.cardPayments.amount),
+              meta: `${activitySummary.cardPayments.count} settlements`,
+              tone: 'text-[var(--color-accent-primary)]',
+              box: 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-default)]',
+            },
+            {
+              label: 'Cashback Earned',
+              value: formatRupee(activitySummary.cashback.amount),
+              meta: `${activitySummary.cashback.count} rewards`,
+              tone: 'text-[var(--color-info)]',
+              box: 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)]',
+            },
+            {
+              label: 'Refunds Received',
+              value: formatRupee(activitySummary.refunds.amount),
+              meta: `${activitySummary.refunds.count} refunds`,
+              tone: 'text-[var(--color-positive)]',
+              box: 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)]',
+            },
+            {
+              label: 'Smart Split Bills',
+              value: formatRupee(activitySummary.smartSplit.totalBill),
+              meta: `You: ${formatRupee(activitySummary.smartSplit.userShare)}`,
+              tone: 'text-[var(--color-warning)]',
+              box: 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)]',
+            },
+            {
+              label: 'Settlements',
+              value: formatRupee(activitySummary.settlements.amount),
+              meta: `${activitySummary.settlements.count} payouts`,
+              tone: 'text-[var(--color-positive)]',
+              box: 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)]',
+            },
+          ].map((item) => (
+            <div key={item.label} className={cn('p-3.5 rounded-[var(--radius-card)] border space-y-1', item.box)}>
+              <span className={cn('text-[10.5px] font-semibold uppercase tracking-wider', item.tone)}>
+                {item.label}
+              </span>
+              <div className="text-base sm:text-lg font-semibold af-tabular-num text-[var(--color-text-primary)]">
+                {item.value}
+              </div>
+              <div className="text-[11px] af-tabular-num text-[var(--color-text-muted)]">
+                {item.meta}
+              </div>
             </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.expenses.count} transactions
-            </div>
-          </div>
-
-          {/* Income */}
-          <div className="p-3.5 rounded-2xl bg-emerald-950/20 border border-emerald-800/30 space-y-1">
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider font-heading">
-              Income
-            </span>
-            <div className="text-lg font-black font-mono text-emerald-300">
-              {formatRupee(activitySummary.income.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.income.count} transactions
-            </div>
-          </div>
-
-          {/* Transfers */}
-          <div className="p-3.5 rounded-2xl bg-cyan-950/20 border border-cyan-800/30 space-y-1">
-            <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider font-heading">
-              Internal Transfers
-            </span>
-            <div className="text-lg font-black font-mono text-cyan-300">
-              {formatRupee(activitySummary.transfers.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.transfers.count} money movements
-            </div>
-          </div>
-
-          {/* Card Payments */}
-          <div className="p-3.5 rounded-2xl bg-purple-950/20 border border-purple-800/30 space-y-1">
-            <span className="text-[10px] font-bold text-purple-400 uppercase tracking-wider font-heading">
-              Card Payments
-            </span>
-            <div className="text-lg font-black font-mono text-purple-300">
-              {formatRupee(activitySummary.cardPayments.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.cardPayments.count} debt settlements
-            </div>
-          </div>
-
-          {/* Cashback */}
-          <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
-            <span className="text-[10px] font-bold text-purple-400 uppercase tracking-wider font-heading">
-              Cashback Earned
-            </span>
-            <div className="text-lg font-black font-mono text-purple-300">
-              {formatRupee(activitySummary.cashback.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.cashback.count} rewards credited
-            </div>
-          </div>
-
-          {/* Refunds */}
-          <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
-            <span className="text-[10px] font-bold text-teal-400 uppercase tracking-wider font-heading">
-              Refunds Received
-            </span>
-            <div className="text-lg font-black font-mono text-teal-300">
-              {formatRupee(activitySummary.refunds.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.refunds.count} purchase refunds
-            </div>
-          </div>
-
-          {/* Smart Split */}
-          <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
-            <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider font-heading">
-              Smart Split Bills
-            </span>
-            <div className="text-lg font-black font-mono text-amber-300">
-              {formatRupee(activitySummary.smartSplit.totalBill)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              You: {formatRupee(activitySummary.smartSplit.userShare)} • Friends: {formatRupee(activitySummary.smartSplit.othersShare)}
-            </div>
-          </div>
-
-          {/* Khatabook Settlements */}
-          <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider font-heading">
-              Settlements
-            </span>
-            <div className="text-lg font-black font-mono text-emerald-300">
-              {formatRupee(activitySummary.settlements.amount)}
-            </div>
-            <div className="text-[10.5px] font-mono text-slate-400">
-              {activitySummary.settlements.count} receivable payouts
-            </div>
-          </div>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* 10. SECTION 10: COMPLETE AUDIT TRAIL & TRANSACTION AUDITABILITY */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#090f1e]/90 border border-slate-800 shadow-xl space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+      {/* 10. COMPLETE TRANSACTION AUDIT TRAIL */}
+      <section className={cn(surfaceCardClass, 'p-4 sm:p-6 space-y-4')}>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--color-divider)]">
           <div>
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider font-heading flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-cyan-400" />
+            <h2 className="text-sm font-semibold text-[var(--color-text-primary)] uppercase tracking-wider font-heading flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[var(--color-accent-primary)]" />
               <span>Complete Transaction Audit Trail</span>
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Chronological financial records with full before &amp; after balance trace and inspector access
+            <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+              Chronological records with full before &amp; after balance trace
             </p>
           </div>
 
@@ -2116,164 +2071,169 @@ export const CashflowAnalyticsView: React.FC = () => {
             id="audit-trail-export-csv"
             onClick={handleExportCsv}
             disabled={filteredAuditTransactions.length === 0}
-            className="py-2 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-cyan-300 hover:text-cyan-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start md:self-auto font-heading shadow-sm"
+            className="py-2 px-3.5 min-h-[40px] rounded-[var(--radius-control)] bg-[var(--color-bg-surface)] hover:bg-[var(--color-bg-hover)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] font-semibold text-xs flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed self-start md:self-auto"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
             <span>Export Audit CSV</span>
           </button>
         </div>
 
         {/* Filter and Search Bar */}
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+        <div className="flex flex-col gap-2.5">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               id="audit-search-input"
               value={auditSearchQuery}
               onChange={(e) => setAuditSearchQuery(e.target.value)}
-              placeholder="Search by merchant, note, person or account..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60"
+              placeholder="Search merchant, note, person, or account..."
+              className="w-full pl-9 pr-4 py-2.5 min-h-[42px] rounded-[var(--radius-control)] bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-dim)] focus:outline-none focus:border-[var(--color-border-focus)]"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {['ALL', 'EXPENSE', 'INCOME', 'TRANSFER', 'CARD_PAYMENT', 'INVESTMENT', 'SPLIT', 'REFUND', 'CASHBACK'].map((typeKey) => (
-              <button
-                key={typeKey}
-                type="button"
-                onClick={() => setAuditTypeFilter(typeKey)}
-                className={cn(
-                  'px-2.5 py-1.5 rounded-xl text-[11px] font-bold font-mono transition-colors shrink-0 cursor-pointer',
-                  auditTypeFilter === typeKey
-                    ? 'bg-cyan-950 border border-cyan-800 text-cyan-300 shadow-sm'
-                    : 'bg-slate-900/70 border border-slate-800 text-slate-400 hover:text-white'
-                )}
-              >
-                {typeKey}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {['ALL', 'EXPENSE', 'INCOME', 'TRANSFER', 'CARD_PAYMENT', 'INVESTMENT', 'SPLIT', 'REFUND', 'CASHBACK'].map((typeKey) => {
+              const active = auditTypeFilter === typeKey;
+              return (
+                <button
+                  key={typeKey}
+                  type="button"
+                  onClick={() => setAuditTypeFilter(typeKey)}
+                  className={cn(
+                    'px-3 py-1.5 min-h-[34px] rounded-[var(--radius-control)] text-[11px] font-semibold transition-colors shrink-0 cursor-pointer border',
+                    active
+                      ? 'bg-[var(--color-accent-primary)] border-[var(--color-accent-primary)] text-[var(--color-accent-contrast)]'
+                      : 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-hover)]'
+                  )}
+                >
+                  {typeKey.replace('_', ' ')}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Audit Log Table / Cards */}
+        {/* Audit Log List */}
         {filteredAuditTransactions.length === 0 ? (
-          <div className="p-8 text-center rounded-2xl bg-slate-900/40 border border-dashed border-slate-800">
-            <div className="text-xs text-slate-400 font-medium">
+          <div className="p-8 text-center rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] border border-dashed border-[var(--color-border-default)]">
+            <div className="text-xs text-[var(--color-text-muted)] font-medium">
               No transactions match the selected audit filter or search query.
             </div>
           </div>
         ) : (
-          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
             {filteredAuditTransactions.map((tx) => (
               <div
                 key={tx.id}
-                className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/60 border border-slate-800/90 hover:border-cyan-900/60 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                className={cn(
+                  nestedCardClass,
+                  'p-3 sm:p-3.5 hover:border-[var(--color-border-strong)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3'
+                )}
               >
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
                   <div
                     className={cn(
-                      'w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0',
+                      'w-9 h-9 rounded-[var(--radius-control)] border flex items-center justify-center shrink-0 mt-0.5 sm:mt-0',
                       tx.type === 'INCOME'
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                        ? 'bg-[var(--color-positive-soft)] border-[var(--color-positive-border)] text-[var(--color-positive)]'
                         : tx.type === 'TRANSFER'
-                        ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300'
+                        ? 'bg-[var(--color-info-soft)] border-[var(--color-info-border)] text-[var(--color-info)]'
                         : tx.type === 'CARD_PAYMENT'
-                        ? 'bg-purple-500/10 border-purple-500/20 text-purple-300'
+                        ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-default)] text-[var(--color-accent-primary)]'
                         : tx.type === 'INVESTMENT'
-                        ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
-                        : 'bg-rose-500/10 border-rose-500/20 text-rose-400'
+                        ? 'bg-[var(--color-info-soft)] border-[var(--color-info-border)] text-[var(--color-info)]'
+                        : 'bg-[var(--color-negative-soft)] border-[var(--color-negative-border)] text-[var(--color-negative)]'
                     )}
                   >
                     {tx.type === 'INCOME' ? (
-                      <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
+                      <ArrowDownLeft className="w-4 h-4" />
                     ) : tx.type === 'TRANSFER' ? (
-                      <ArrowLeftRight className="w-4 h-4 stroke-[2.5]" />
+                      <ArrowLeftRight className="w-4 h-4" />
                     ) : tx.type === 'CARD_PAYMENT' ? (
-                      <CreditCardIcon className="w-4 h-4 stroke-[2.5]" />
+                      <CreditCardIcon className="w-4 h-4" />
                     ) : tx.type === 'INVESTMENT' ? (
-                      <Coins className="w-4 h-4 stroke-[2.5]" />
+                      <Coins className="w-4 h-4" />
                     ) : (
-                      <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
+                      <ArrowUpRight className="w-4 h-4" />
                     )}
                   </div>
 
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-bold text-white truncate max-w-[200px]">
+                      <span className="text-xs sm:text-sm font-semibold text-[var(--color-text-primary)] truncate max-w-[220px]">
                         {tx.merchant || tx.description || 'Financial Record'}
                       </span>
-                      <span className="text-[9.5px] uppercase font-bold tracking-wider font-heading px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                        {tx.type === 'INVESTMENT' ? 'INVESTMENT / SIP' : tx.type}
+                      <span className="text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0.5 rounded bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)]">
+                        {tx.type === 'INVESTMENT' ? 'Investment' : tx.type.replace('_', ' ')}
                       </span>
                       {tx.categoryName && (
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[11px] text-[var(--color-text-muted)]">
                           • {tx.categoryName}
                         </span>
                       )}
                     </div>
 
-                    <div className="text-[11px] text-slate-400 font-mono flex items-center gap-2 flex-wrap">
+                    <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num flex items-center gap-x-2 gap-y-0.5 flex-wrap">
                       <span>{tx.date}</span>
-                      <span>•</span>
+                      <span aria-hidden="true">•</span>
                       <span className="flex items-center gap-1">
                         {renderSourceIcon(tx.paymentSourceType)}
-                        <span className="truncate max-w-[120px]">{tx.paymentSourceName}</span>
+                        <span className="truncate max-w-[140px]">{tx.paymentSourceName}</span>
                       </span>
                       {tx.destinationName && (
                         <>
-                          <span className="text-cyan-400">→</span>
-                          <span className="text-slate-300 truncate max-w-[120px]">{tx.destinationName}</span>
+                          <span className="text-[var(--color-accent-primary)]">→</span>
+                          <span className="text-[var(--color-text-secondary)] truncate max-w-[140px]">
+                            {tx.destinationName}
+                          </span>
                         </>
                       )}
                       {tx.isSplit && (
-                        <span className="text-amber-300 font-semibold">• Split Bill</span>
+                        <span className="text-[var(--color-warning)] font-semibold">• Split Bill</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--color-divider)]">
                   <div className="text-left sm:text-right">
                     <div
                       className={cn(
-                        'text-sm font-black font-mono',
+                        'text-sm font-semibold af-tabular-num',
                         tx.type === 'INCOME'
-                          ? 'text-emerald-400'
+                          ? 'text-[var(--color-positive)]'
                           : tx.type === 'TRANSFER'
-                          ? 'text-cyan-300'
+                          ? 'text-[var(--color-info)]'
                           : tx.type === 'CARD_PAYMENT'
-                          ? 'text-purple-300'
+                          ? 'text-[var(--color-accent-primary)]'
                           : tx.type === 'INVESTMENT'
-                          ? 'text-indigo-400'
-                          : 'text-rose-400'
+                          ? 'text-[var(--color-info)]'
+                          : 'text-[var(--color-negative)]'
                       )}
                     >
                       {tx.type === 'INCOME'
                         ? `+${formatRupee(tx.amount)}`
                         : tx.type === 'TRANSFER'
                         ? `↔ ${formatRupee(tx.amount)}`
-                        : tx.type === 'CARD_PAYMENT'
-                        ? `${formatRupee(tx.amount)}`
-                        : tx.type === 'INVESTMENT'
-                        ? `${formatRupee(tx.amount)}`
+                        : tx.type === 'CARD_PAYMENT' || tx.type === 'INVESTMENT'
+                        ? formatRupee(tx.amount)
                         : `−${formatRupee(tx.amount)}`}
                     </div>
                     {tx.isSplit && tx.totalAmount && (
-                      <div className="text-[10px] text-slate-500 font-mono">
+                      <div className="text-[10.5px] text-[var(--color-text-muted)] af-tabular-num">
                         ({formatRupee(tx.totalAmount)} bill)
                       </div>
                     )}
                   </div>
 
-                  {/* Inspect Button */}
                   <button
                     type="button"
                     onClick={() => setInspectingTx(tx)}
-                    className="py-1.5 px-3 rounded-xl bg-slate-800/90 hover:bg-cyan-950 border border-slate-700/80 hover:border-cyan-700 text-slate-300 hover:text-cyan-300 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 font-heading shadow-sm"
+                    className="py-2 px-3 min-h-[38px] rounded-[var(--radius-control)] bg-[var(--color-bg-card)] hover:bg-[var(--color-accent-primary-soft)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
                     title="Inspect complete audit trail & balance changes"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
                     <span>Inspect</span>
                   </button>
                 </div>
@@ -2281,7 +2241,7 @@ export const CashflowAnalyticsView: React.FC = () => {
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Transaction Audit Inspector Modal */}
       <TransactionAuditInspectorModal

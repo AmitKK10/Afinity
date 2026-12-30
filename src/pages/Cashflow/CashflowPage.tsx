@@ -814,7 +814,7 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           })}
         </div>
 
-        <div className="hidden md:flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
+        <div className="hidden xl:flex items-center gap-2 text-xs text-[var(--color-text-muted)] shrink-0">
           <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
           <span>Local-first ledger · Double-entry audit trail</span>
           {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (

@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Smartphone, RefreshCw, Eye, EyeOff, ExternalLink, Sparkles } from 'lucide-react';
+import { Smartphone, RefreshCw, Eye, EyeOff, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { Modal } from '../ui/Modal';
 import { useWidgetSync } from '../../hooks/useWidgetSync';
+import { useSystemThemeSync } from '../../hooks/useSystemThemeSync';
 import { WidgetSize } from '../../types/widget';
 import { SmallWidgetView } from './SmallWidgetView';
 import { MediumWidgetView } from './MediumWidgetView';
 import { LargeWidgetView } from './LargeWidgetView';
+import { cn } from '../../utils/cn';
 
 interface AndroidWidgetModalProps {
   isOpen: boolean;
@@ -14,6 +17,7 @@ interface AndroidWidgetModalProps {
 
 export const AndroidWidgetModal: React.FC<AndroidWidgetModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const { appearance } = useSystemThemeSync();
   const {
     snapshot,
     previewDataSource,
@@ -25,172 +29,190 @@ export const AndroidWidgetModal: React.FC<AndroidWidgetModalProps> = ({ isOpen, 
   } = useWidgetSync();
 
   const [selectedSize, setSelectedSize] = useState<WidgetSize>('medium');
-  const [maskValues, setMaskValues] = useState<boolean>(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [maskValues, setMaskValues] = useState<boolean>(Boolean(appearance.privacyMode));
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen) {
+      setMaskValues(Boolean(appearance.privacyMode));
+    }
+  }, [isOpen, appearance.privacyMode]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showStatus = (msg: string) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(null), 2800);
   };
 
   const handleWidgetNavigate = (route: string) => {
-    showToast(`Widget deep-linked to ${route}`);
-    setTimeout(() => {
-      onClose();
-      navigate(route);
-    }, 500);
+    showStatus(`Opening ${route}`);
+    onClose();
+    navigate(route);
   };
 
   const handleSync = async () => {
     const res = await syncNow();
     if (res.success) {
-      showToast('Android widgets synchronized!');
+      showStatus(
+        isNative ? 'Android widget snapshot synchronized' : 'Local web preview snapshot refreshed'
+      );
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl rounded-3xl bg-[#080c16] border border-slate-800 p-6 shadow-2xl text-slate-100 max-h-[90vh] flex flex-col justify-between overflow-y-auto">
-        {/* Toast */}
-        {toastMessage && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-lg bg-cyan-950 border border-cyan-500/50 text-cyan-300 text-xs font-bold flex items-center gap-1.5 shadow-xl">
-            <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-            <span>{toastMessage}</span>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="max-w-xl"
+      title={
+        <div className="flex items-center gap-2.5" data-ui-v2="true">
+          <div className="w-9 h-9 rounded-xl border border-[var(--color-border-highlight)] bg-[var(--color-accent-primary-soft)] flex items-center justify-center text-[var(--color-accent-primary-hover)] shrink-0">
+            <Smartphone className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold font-heading text-[var(--color-text-primary)] leading-tight truncate">
+              Widget Gallery Preview
+            </h2>
+            <p className="text-[11px] text-[var(--color-text-muted)]">
+              {isNative
+                ? 'Native Android Companion (Capacitor APK)'
+                : 'PWA Web Preview Bridge (simulated home-screen view)'}
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-4 py-1" data-ui-v2="true">
+        {statusMessage && (
+          <div
+            role="status"
+            className="px-3.5 py-2.5 rounded-xl border border-[var(--color-positive-border)] bg-[var(--color-positive-soft)] text-[var(--color-positive)] text-xs font-medium flex items-center gap-2"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{statusMessage}</span>
           </div>
         )}
 
-        {/* Modal Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800/80">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <Smartphone className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-extrabold font-heading text-white">
-                Android Home Screen Widgets
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Live Afinity companion for your phone home screen
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+        {/* Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Widget size"
+            className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
           >
-            <X className="w-5 h-5" />
-          </button>
+            {(
+              [
+                ['small', 'Small 2×2'],
+                ['medium', 'Medium 4×2'],
+                ['large', 'Large 4×3'],
+              ] as Array<[WidgetSize, string]>
+            ).map(([size, label]) => {
+              const active = selectedSize === size;
+              return (
+                <button
+                  key={size}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedSize(size)}
+                  className={cn(
+                    'min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                    active
+                      ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)]'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPreviewDataSource(previewDataSource === 'live' ? 'demo' : 'live')}
+              className="min-h-[38px] px-2.5 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] text-[11px] font-semibold cursor-pointer"
+            >
+              {previewDataSource === 'live' ? 'Live Vault' : 'Sample Demo'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMaskValues((prev) => !prev)}
+              aria-pressed={maskValues}
+              aria-label={maskValues ? 'Reveal widget figures' : 'Mask widget figures'}
+              className="min-h-[38px] min-w-[38px] px-2 rounded-lg border border-[var(--color-border-default)] bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] flex items-center justify-center cursor-pointer"
+            >
+              {maskValues ? (
+                <EyeOff className="w-4 h-4 text-[var(--color-warning)]" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleSync()}
+              disabled={isSyncing}
+              className="min-h-[38px] px-3 rounded-lg border border-[var(--color-border-highlight)] bg-[var(--color-accent-primary-soft)] text-[var(--color-text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={cn('w-3.5 h-3.5', isSyncing && 'animate-spin')} />
+              <span>Sync</span>
+            </button>
+          </div>
         </div>
 
-        {/* Toolbar: Size Selector & Controls */}
-        <div className="py-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Size tabs */}
-            <div className="flex items-center p-1 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold">
-              <button
-                onClick={() => setSelectedSize('small')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  selectedSize === 'small'
-                    ? 'bg-cyan-500 text-slate-950 font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Small (2×2)
-              </button>
-              <button
-                onClick={() => setSelectedSize('medium')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  selectedSize === 'medium'
-                    ? 'bg-cyan-500 text-slate-950 font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Medium (4×2)
-              </button>
-              <button
-                onClick={() => setSelectedSize('large')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  selectedSize === 'large'
-                    ? 'bg-cyan-500 text-slate-950 font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Large (4×3)
-              </button>
-            </div>
-
-            {/* Quick Actions */}
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setMaskValues(!maskValues)}
-                className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold"
-                title="Mask figures"
-              >
-                {maskValues ? <EyeOff className="w-3.5 h-3.5 text-amber-400" /> : <Eye className="w-3.5 h-3.5" />}
-              </button>
-
-              <button
-                onClick={handleSync}
-                disabled={isSyncing}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold flex items-center gap-1.5 border border-slate-700 transition-colors"
-              >
-                <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>Sync</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Interactive Widget Display Box */}
-          <div className="p-6 rounded-2xl bg-[#040810] border border-slate-800/80 flex items-center justify-center min-h-[220px]">
-            {selectedSize === 'small' && (
-              <SmallWidgetView
-                snapshot={snapshot}
-                maskValues={maskValues}
-                onNavigate={handleWidgetNavigate}
-              />
-            )}
-            {selectedSize === 'medium' && (
-              <MediumWidgetView
-                snapshot={snapshot}
-                maskValues={maskValues}
-                onNavigate={handleWidgetNavigate}
-              />
-            )}
-            {selectedSize === 'large' && (
-              <LargeWidgetView
-                snapshot={snapshot}
-                maskValues={maskValues}
-                onNavigate={handleWidgetNavigate}
-              />
-            )}
-          </div>
-          <p className="text-[10px] text-slate-500 text-center">
-            Tap inside the widget to trigger deep-linking to dashboard, investments, accounts or credit!
-          </p>
+        {/* Preview Stage */}
+        <div className="p-5 sm:p-6 rounded-2xl bg-[var(--color-bg-primary)] border border-[var(--color-border-subtle)] flex items-center justify-center min-h-[230px]">
+          {selectedSize === 'small' && (
+            <SmallWidgetView
+              snapshot={snapshot}
+              maskValues={maskValues}
+              onNavigate={handleWidgetNavigate}
+            />
+          )}
+          {selectedSize === 'medium' && (
+            <MediumWidgetView
+              snapshot={snapshot}
+              maskValues={maskValues}
+              onNavigate={handleWidgetNavigate}
+            />
+          )}
+          {selectedSize === 'large' && (
+            <LargeWidgetView
+              snapshot={snapshot}
+              maskValues={maskValues}
+              onNavigate={handleWidgetNavigate}
+            />
+          )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-          <div className="text-[11px] text-slate-400">
-            {isNative ? 'Native Android' : 'PWA / Web Bridge'}{' '}
-            {lastSyncedTime && <span>• Synced: {lastSyncedTime}</span>}
-          </div>
+        <p className="text-[11px] text-[var(--color-text-muted)] text-center leading-relaxed">
+          Tap any metric inside the preview to test deep-linking.{' '}
+          {previewDataSource === 'demo'
+            ? 'Showing clearly labeled sample data.'
+            : 'Showing aggregated local vault totals (no card or account numbers exposed).'}
+        </p>
 
+        {/* Footer */}
+        <div className="pt-3 border-t border-[var(--color-border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
+            {isNative ? 'Native Android Bridge' : 'Web Preview Only'}
+            {lastSyncedTime ? ` · Updated ${lastSyncedTime}` : ''}
+          </span>
           <button
+            type="button"
             onClick={() => {
               onClose();
               navigate('/widgets');
             }}
-            className="text-cyan-400 hover:text-cyan-300 font-bold flex items-center gap-1 hover:underline"
+            className="min-h-[38px] text-[var(--color-accent-primary-hover)] font-semibold inline-flex items-center gap-1.5 hover:underline cursor-pointer"
           >
-            <span>Open Full Widget Studio</span>
-            <ExternalLink className="w-3 h-3" />
+            <span>Open Widget Gallery</span>
+            <ExternalLink className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

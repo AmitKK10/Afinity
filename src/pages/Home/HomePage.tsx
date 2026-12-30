@@ -37,13 +37,7 @@ import { QuickAction } from '../../components/ui/QuickAction';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { TimePeriod } from '../../types/navigation';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { CashDenominationEditorModal } from '../../components/cash/CashDenominationEditorModal';
-import { KhatabookHomeWidget } from '../../components/khatabook/KhatabookHomeWidget';
-import { AddKhatabookEntryModal } from '../../components/khatabook/AddKhatabookEntryModal';
-import { KhatabookSettlementModal } from '../../components/khatabook/KhatabookSettlementModal';
-import { DashboardCustomizationModal } from '../../components/dashboard/DashboardCustomizationModal';
 import { QuickFinancialSnapshot } from '../../components/dashboard/QuickFinancialSnapshot';
-import { AndroidWidgetModal } from '../../components/widgets/AndroidWidgetModal';
 import { FinancialHealthSummary } from '../../components/dashboard/FinancialHealthSummary';
 import { AvailableCashCommitmentsCard } from '../../components/dashboard/AvailableCashCommitmentsCard';
 import { ActionRequiredAlerts } from '../../components/dashboard/ActionRequiredAlerts';
@@ -61,8 +55,14 @@ import type { InitialIncomeValues } from '../../components/cashflow/AddIncomeMod
 import type { InitialTransferValues } from '../../components/cashflow/TransferMoneyModal';
 import type { InitialInvestmentContributionValues } from '../../components/cashflow/RecordInvestmentModal';
 import type { InitialCardPaymentValues } from '../../components/forms/RecordCardPaymentModal';
-import { TransactionAuditInspectorModal } from '../../components/cashflow/TransactionAuditInspectorModal';
+import { KhatabookHomeWidget } from '../../components/khatabook/KhatabookHomeWidget';
 
+const DashboardCustomizationModal = React.lazy(() => import('../../components/dashboard/DashboardCustomizationModal').then((m) => ({ default: m.DashboardCustomizationModal })));
+const AndroidWidgetModal = React.lazy(() => import('../../components/widgets/AndroidWidgetModal').then((m) => ({ default: m.AndroidWidgetModal })));
+const CashDenominationEditorModal = React.lazy(() => import('../../components/cash/CashDenominationEditorModal').then((m) => ({ default: m.CashDenominationEditorModal })));
+const AddKhatabookEntryModal = React.lazy(() => import('../../components/khatabook/AddKhatabookEntryModal').then((m) => ({ default: m.AddKhatabookEntryModal })));
+const KhatabookSettlementModal = React.lazy(() => import('../../components/khatabook/KhatabookSettlementModal').then((m) => ({ default: m.KhatabookSettlementModal })));
+const TransactionAuditInspectorModal = React.lazy(() => import('../../components/cashflow/TransactionAuditInspectorModal').then((m) => ({ default: m.TransactionAuditInspectorModal })));
 const AddExpenseModal = React.lazy(() => import('../../components/cashflow/AddExpenseModal').then((m) => ({ default: m.AddExpenseModal })));
 const AddIncomeModal = React.lazy(() => import('../../components/cashflow/AddIncomeModal').then((m) => ({ default: m.AddIncomeModal })));
 const TransferMoneyModal = React.lazy(() => import('../../components/cashflow/TransferMoneyModal').then((m) => ({ default: m.TransferMoneyModal })));
@@ -1504,43 +1504,48 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
         </div>
       )}
 
-      {/* Full Dashboard Customization Modal */}
-      <DashboardCustomizationModal
-        isOpen={isCustomizeModalOpen}
-        onClose={() => setIsCustomizeModalOpen(false)}
-        onSuccessToast={(msg) => showToast(msg)}
-      />
-
-      {/* Add Khatabook Entry Modal */}
-      <AddKhatabookEntryModal
-        isOpen={isAddKhatabookOpen}
-        onClose={() => setIsAddKhatabookOpen(false)}
-        onSuccess={(msg) => showToast(msg)}
-      />
-
-      {/* Settle Khatabook Modal */}
-      <KhatabookSettlementModal
-        isOpen={!!settleKhatabookTarget}
-        entry={settleKhatabookTarget}
-        onClose={() => setSettleKhatabookTarget(null)}
-        onSuccess={(msg) => showToast(msg)}
-      />
-
-      {/* Cash Denomination Recount Modal */}
-      <CashDenominationEditorModal
-        isOpen={isCashModalOpen}
-        onClose={() => setIsCashModalOpen(false)}
-        onSuccess={(msg) => showToast(msg)}
-      />
-
-      {/* Android Widget Companion Modal */}
-      <AndroidWidgetModal
-        isOpen={isWidgetModalOpen}
-        onClose={() => setIsWidgetModalOpen(false)}
-      />
-
-      {/* Lazy-loaded Transaction Studio Modals */}
+      {/* Lazy-loaded On-Demand Modals */}
       <React.Suspense fallback={null}>
+        {isCustomizeModalOpen && (
+          <DashboardCustomizationModal
+            isOpen={isCustomizeModalOpen}
+            onClose={() => setIsCustomizeModalOpen(false)}
+            onSuccessToast={(msg) => showToast(msg)}
+          />
+        )}
+
+        {isAddKhatabookOpen && (
+          <AddKhatabookEntryModal
+            isOpen={isAddKhatabookOpen}
+            onClose={() => setIsAddKhatabookOpen(false)}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
+
+        {!!settleKhatabookTarget && (
+          <KhatabookSettlementModal
+            isOpen={!!settleKhatabookTarget}
+            entry={settleKhatabookTarget}
+            onClose={() => setSettleKhatabookTarget(null)}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
+
+        {isCashModalOpen && (
+          <CashDenominationEditorModal
+            isOpen={isCashModalOpen}
+            onClose={() => setIsCashModalOpen(false)}
+            onSuccess={(msg) => showToast(msg)}
+          />
+        )}
+
+        {isWidgetModalOpen && (
+          <AndroidWidgetModal
+            isOpen={isWidgetModalOpen}
+            onClose={() => setIsWidgetModalOpen(false)}
+          />
+        )}
+
         {isAddExpenseOpen && (
           <AddExpenseModal
             isOpen={isAddExpenseOpen}
@@ -1604,18 +1609,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
             }}
           />
         )}
-      </React.Suspense>
 
-      {/* Transaction Audit Inspector Modal */}
-      <TransactionAuditInspectorModal
-        isOpen={!!inspectingTransaction}
-        transaction={inspectingTransaction}
-        onClose={() => setInspectingTransaction(null)}
-        auditEvents={auditEvents}
-        balanceHistory={balanceHistory}
-        khatabookEntries={khatabookEntries}
-        onCopyTransaction={handleCopyTransaction}
-      />
+        {!!inspectingTransaction && (
+          <TransactionAuditInspectorModal
+            isOpen={!!inspectingTransaction}
+            transaction={inspectingTransaction}
+            onClose={() => setInspectingTransaction(null)}
+            auditEvents={auditEvents}
+            balanceHistory={balanceHistory}
+            khatabookEntries={khatabookEntries}
+            onCopyTransaction={handleCopyTransaction}
+          />
+        )}
+      </React.Suspense>
 
       {/* Toast Notification */}
       {toastMessage && (

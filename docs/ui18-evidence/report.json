@@ -1,0 +1,784 @@
+{
+  "generatedAt": "2026-12-30T11:07:00.535Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "viewport": "390x844 (mobile baseline)",
+  "captures": [
+    {
+      "name": "cashflow_analytics_pearl_light",
+      "file": "docs/ui18-evidence/cashflow_analytics_pearl_light.png",
+      "route": "/cashflow/analytics",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Cashflow Analytics",
+      "overflowPx": 0
+    },
+    {
+      "name": "cashflow_analytics_pearl_light_scrolled",
+      "file": "docs/ui18-evidence/cashflow_analytics_pearl_light_scrolled.png",
+      "route": "/cashflow/analytics",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Cashflow Analytics",
+      "overflowPx": 0
+    },
+    {
+      "name": "cashflow_analytics_high_contrast_light",
+      "file": "docs/ui18-evidence/cashflow_analytics_high_contrast_light.png",
+      "route": "/cashflow/analytics",
+      "datasetTheme": "high_contrast_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(243, 244, 242)",
+      "bodyColor": "rgb(15, 20, 17)",
+      "bodyBgLuminance": 0.902,
+      "bodyTextContrast": 16.87,
+      "headingText": "Cashflow Analytics",
+      "overflowPx": 0
+    },
+    {
+      "name": "cashflow_analytics_titanium_dark",
+      "file": "docs/ui18-evidence/cashflow_analytics_titanium_dark.png",
+      "route": "/cashflow/analytics",
+      "datasetTheme": "titanium_dark",
+      "datasetThemeMode": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyColor": "rgb(245, 240, 232)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 16.86,
+      "headingText": "Cashflow Analytics",
+      "overflowPx": 0
+    },
+    {
+      "name": "categories_pearl_light",
+      "file": "docs/ui18-evidence/categories_pearl_light.png",
+      "route": "/categories/money-categories",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Afinity Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "categories_expanded_pearl_light",
+      "file": "docs/ui18-evidence/categories_expanded_pearl_light.png",
+      "route": "/categories/money-categories",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Afinity Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "categories_high_contrast_light",
+      "file": "docs/ui18-evidence/categories_high_contrast_light.png",
+      "route": "/categories/money-categories",
+      "datasetTheme": "high_contrast_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(243, 244, 242)",
+      "bodyColor": "rgb(15, 20, 17)",
+      "bodyBgLuminance": 0.902,
+      "bodyTextContrast": 16.87,
+      "headingText": "Afinity Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "categories_titanium_dark",
+      "file": "docs/ui18-evidence/categories_titanium_dark.png",
+      "route": "/categories/money-categories",
+      "datasetTheme": "titanium_dark",
+      "datasetThemeMode": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyColor": "rgb(245, 240, 232)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 16.86,
+      "headingText": "Afinity Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "home_pearl_light",
+      "file": "docs/ui18-evidence/home_pearl_light.png",
+      "route": "/",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Executive Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "home_titanium_dark",
+      "file": "docs/ui18-evidence/home_titanium_dark.png",
+      "route": "/",
+      "datasetTheme": "titanium_dark",
+      "datasetThemeMode": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyColor": "rgb(245, 240, 232)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 16.86,
+      "headingText": "Executive Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "home_privacy_pearl_light",
+      "file": "docs/ui18-evidence/home_privacy_pearl_light.png",
+      "route": "/",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Executive Command Center",
+      "overflowPx": 0
+    },
+    {
+      "name": "cashflow_analytics_custom_red_pearl_light",
+      "file": "docs/ui18-evidence/cashflow_analytics_custom_red_pearl_light.png",
+      "route": "/cashflow/analytics",
+      "datasetTheme": "pearl_light",
+      "datasetThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "headingText": "Cashflow Analytics",
+      "overflowPx": 0
+    }
+  ],
+  "themeMatrix": [
+    {
+      "themeId": "titanium_dark",
+      "expectedMode": "dark",
+      "actualTheme": "titanium_dark",
+      "actualMode": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyColor": "rgb(245, 240, 232)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 16.86,
+      "pass": true
+    },
+    {
+      "themeId": "midnight_amoled",
+      "expectedMode": "dark",
+      "actualTheme": "midnight_amoled",
+      "actualMode": "dark",
+      "bodyBg": "rgb(0, 0, 0)",
+      "bodyColor": "rgb(248, 247, 244)",
+      "bodyBgLuminance": 0,
+      "bodyTextContrast": 19.6,
+      "pass": true
+    },
+    {
+      "themeId": "royal_sapphire",
+      "expectedMode": "dark",
+      "actualTheme": "royal_sapphire",
+      "actualMode": "dark",
+      "bodyBg": "rgb(9, 14, 26)",
+      "bodyColor": "rgb(241, 243, 248)",
+      "bodyBgLuminance": 0.004,
+      "bodyTextContrast": 17.36,
+      "pass": true
+    },
+    {
+      "themeId": "emerald_wealth",
+      "expectedMode": "dark",
+      "actualTheme": "emerald_wealth",
+      "actualMode": "dark",
+      "bodyBg": "rgb(8, 17, 14)",
+      "bodyColor": "rgb(241, 246, 243)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 17.52,
+      "pass": true
+    },
+    {
+      "themeId": "luxury_gold",
+      "expectedMode": "dark",
+      "actualTheme": "luxury_gold",
+      "actualMode": "dark",
+      "bodyBg": "rgb(20, 15, 10)",
+      "bodyColor": "rgb(250, 244, 232)",
+      "bodyBgLuminance": 0.005,
+      "bodyTextContrast": 17.39,
+      "pass": true
+    },
+    {
+      "themeId": "graphite_silver",
+      "expectedMode": "dark",
+      "actualTheme": "graphite_silver",
+      "actualMode": "dark",
+      "bodyBg": "rgb(18, 19, 22)",
+      "bodyColor": "rgb(244, 245, 247)",
+      "bodyBgLuminance": 0.007,
+      "bodyTextContrast": 17.03,
+      "pass": true
+    },
+    {
+      "themeId": "aurora_violet",
+      "expectedMode": "dark",
+      "actualTheme": "aurora_violet",
+      "actualMode": "dark",
+      "bodyBg": "rgb(17, 12, 22)",
+      "bodyColor": "rgb(246, 242, 248)",
+      "bodyBgLuminance": 0.004,
+      "bodyTextContrast": 17.44,
+      "pass": true
+    },
+    {
+      "themeId": "pearl_light",
+      "expectedMode": "light",
+      "actualTheme": "pearl_light",
+      "actualMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyColor": "rgb(26, 23, 20)",
+      "bodyBgLuminance": 0.898,
+      "bodyTextContrast": 16.12,
+      "pass": true
+    },
+    {
+      "themeId": "high_contrast_light",
+      "expectedMode": "light",
+      "actualTheme": "high_contrast_light",
+      "actualMode": "light",
+      "bodyBg": "rgb(243, 244, 242)",
+      "bodyColor": "rgb(15, 20, 17)",
+      "bodyBgLuminance": 0.902,
+      "bodyTextContrast": 16.87,
+      "pass": true
+    }
+  ],
+  "systemModeCheck": [
+    {
+      "osScheme": "light",
+      "actualTheme": "pearl_light",
+      "actualMode": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bodyBgLuminance": 0.898,
+      "pass": true
+    },
+    {
+      "osScheme": "dark",
+      "actualTheme": "titanium_dark",
+      "actualMode": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bodyBgLuminance": 0.005,
+      "pass": true
+    }
+  ],
+  "responsiveMatrix": [
+    {
+      "route": "/cashflow/analytics",
+      "width": 320,
+      "scrollWidth": 320,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 375,
+      "scrollWidth": 375,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 412,
+      "scrollWidth": 412,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 430,
+      "scrollWidth": 430,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 768,
+      "scrollWidth": 768,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/cashflow/analytics",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 320,
+      "scrollWidth": 320,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 375,
+      "scrollWidth": 375,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 412,
+      "scrollWidth": 412,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 430,
+      "scrollWidth": 430,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 768,
+      "scrollWidth": 768,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflowPx": 0,
+      "pass": true
+    },
+    {
+      "route": "/categories/money-categories",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "overflowPx": 0,
+      "pass": true
+    }
+  ],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:3000/#/categories/money-categories"
+    }
+  ],
+  "network404s": [
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/cashflow/analytics"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "pageUrl": "http://127.0.0.1:3000/#/categories/money-categories"
+    }
+  ],
+  "pageErrors": []
+}

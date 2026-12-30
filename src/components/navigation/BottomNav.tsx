@@ -149,7 +149,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ onQuickUpdateClick }) => {
                   )}
                 />
                 {showLabels && (
-                  <span className="af-nav-label relative z-10 hidden min-[350px]:block text-[9px] min-[390px]:text-[9.5px] mt-1 tracking-[0.015em] leading-none truncate w-full text-center font-medium">
+                  <span className="af-nav-label relative z-10 hidden min-[350px]:block text-[9.5px] min-[390px]:text-[10px] mt-1 tracking-[0.01em] leading-none truncate w-full text-center font-medium">
                     {item.shortLabel}
                   </span>
                 )}

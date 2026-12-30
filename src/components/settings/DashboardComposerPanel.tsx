@@ -347,7 +347,7 @@ export const DashboardComposerPanel: React.FC<DashboardComposerPanelProps> = ({
               id="dashboard-reset-confirm-btn"
               type="button"
               onClick={() => void handleResetDashboard()}
-              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--color-warning)] text-[#110f0d] text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[var(--color-warning)] text-[var(--color-text-inverse)] text-xs font-semibold cursor-pointer"
             >
               Confirm Reset
             </button>

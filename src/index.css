@@ -983,7 +983,7 @@ html[data-effect-intensity="cinematic"] .af-header-surface {
 }
 
 /* Nav icon-only accessibility safety */
-html[data-nav-labels="false"] .af-nav-label {
+html[data-nav-labels="hidden"] .af-nav-label {
   position: absolute;
   width: 1px;
   height: 1px;

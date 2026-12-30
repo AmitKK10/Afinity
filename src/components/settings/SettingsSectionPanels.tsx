@@ -48,6 +48,7 @@ import {
 import { DEFAULT_DASHBOARD_ORDER } from '../../services/dashboardConfig';
 import { formatPriceUpdatedTime, formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
+import { DataManagementCenter } from './DataManagementCenter';
 
 /* ── 1. Financial & Recording Preferences Panel ────────────────────────────── */
 
@@ -609,9 +610,9 @@ export const DataBackupPanel: React.FC<{
     },
     {
       id: 'open-pdf-export-modal-btn',
-      title: 'Export Financial Statement (PDF)',
-      desc: 'Print-ready statements with totals, P/L, and editorial formatting.',
-      label: 'Export PDF',
+      title: 'Financial Report Studio (PDF)',
+      desc: 'Unencrypted print-ready local statements with Indian FY presets and editorial styles.',
+      label: 'Report Studio',
       icon: FileText,
       onClick: () => {
         onCloseParent();
@@ -621,7 +622,7 @@ export const DataBackupPanel: React.FC<{
     {
       id: 'open-csv-export-modal-btn',
       title: 'Export Spreadsheet (CSV)',
-      desc: 'Full IndexedDB ledger export for Excel, Sheets, or archival formulas.',
+      desc: 'Formula-safe unencrypted spreadsheet exports for Excel, Sheets, or archival review.',
       label: 'Export CSV',
       icon: FileSpreadsheet,
       onClick: () => {
@@ -631,9 +632,9 @@ export const DataBackupPanel: React.FC<{
     },
     {
       id: 'open-backup-modal-btn',
-      title: 'Local Vault Backup & Restore',
-      desc: 'Snapshot all 20 AfinityDB v11 stores with SHA-256 integrity checksum.',
-      label: 'Backup & Restore',
+      title: 'Vault Recovery Center',
+      desc: 'Unencrypted JSON snapshots (v2.1) across 20 AfinityDB stores with SHA-256 checksum.',
+      label: 'Recovery Center',
       icon: Database,
       onClick: () => {
         onCloseParent();
@@ -732,6 +733,12 @@ export const DataBackupPanel: React.FC<{
           </p>
         )}
       </div>
+
+      <DataManagementCenter
+        onOpenPdfModal={onOpenPdfModal}
+        onCloseParent={onCloseParent}
+        onSuccessToast={onSuccessToast}
+      />
     </div>
   );
 };
@@ -1128,7 +1135,7 @@ export const AppInfoResetsPanel: React.FC<{
                     id={`confirm-reset-${item.key}-btn`}
                     type="button"
                     onClick={() => void handleScopedReset(item.key)}
-                    className="min-h-[38px] px-3 rounded-lg bg-[var(--color-warning)] text-[#110f0d] text-xs font-semibold cursor-pointer"
+                    className="min-h-[38px] px-3 rounded-lg bg-[var(--color-warning)] text-[var(--color-text-inverse)] text-xs font-semibold cursor-pointer"
                   >
                     Confirm
                   </button>
