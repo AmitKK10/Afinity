@@ -43,6 +43,7 @@ const WidgetsPage = lazyWithRetry(() => import('./pages/Widgets/WidgetsPage').th
 const CategoriesPage = lazyWithRetry(() => import('./pages/Categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })));
 const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
+const CashflowDataManagementPage = lazyWithRetry(() => import('./components/cashflow/data-management/CashflowDataManagementPage').then((m) => ({ default: m.CashflowDataManagementPage })));
 const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
 const DeveloperProfilePage = lazyWithRetry(() => import('./pages/Developer/DeveloperProfilePage').then((m) => ({ default: m.DeveloperProfilePage })));
@@ -379,6 +380,10 @@ function LayoutWrapper() {
               <Route
                 path="/cashflow/reports"
                 element={<CashflowPage initialTab="reports" onToast={(msg) => showToast(msg)} />}
+              />
+              <Route
+                path="/cashflow/data-management"
+                element={<CashflowDataManagementPage />}
               />
 
               {/* Financial Health & Smart Insights (Task 16) */}

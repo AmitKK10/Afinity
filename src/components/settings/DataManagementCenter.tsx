@@ -172,6 +172,15 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
 
   const quickDestinations = [
     {
+      id: 'dmc-open-cashflow-data',
+      label: 'Cashflow Data Center',
+      icon: Database,
+      onClick: () => {
+        onCloseParent();
+        navigate('/cashflow/data-management');
+      },
+    },
+    {
       id: 'dmc-open-categories',
       label: 'Category Library',
       icon: Tags,

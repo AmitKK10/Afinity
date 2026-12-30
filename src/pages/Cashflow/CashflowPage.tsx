@@ -7,6 +7,7 @@ import {
   Calendar,
   CalendarClock,
   ChevronRight,
+  Database,
   FileText,
   GitCompare,
   RotateCcw,
@@ -1055,6 +1056,16 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
               </button>
             );
           })}
+          <button
+            type="button"
+            id="cashflow-open-data-center-btn"
+            onClick={() => navigate('/cashflow/data-management')}
+            className="min-h-[38px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+          >
+            <Database className="w-3.5 h-3.5 shrink-0 text-[var(--color-accent-primary)]" />
+            <span className="sm:hidden">Data</span>
+            <span className="hidden sm:inline">Data Center</span>
+          </button>
         </div>
 
         <div className="hidden xl:flex items-center gap-2 text-xs text-[var(--color-text-muted)] shrink-0">

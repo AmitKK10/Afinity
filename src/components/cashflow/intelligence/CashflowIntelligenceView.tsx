@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ChevronUp,
   Coins,
+  Database,
   FileText,
   Layers,
   PieChart as PieChartIcon,
@@ -971,6 +972,15 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
                 <span>Reports</span>
               </button>
             )}
+            <button
+              type="button"
+              id="cf02-open-data-center-btn"
+              onClick={() => navigate('/cashflow/data-management')}
+              className="af-btn-secondary px-3 min-h-[36px] rounded-[var(--radius-control)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Database className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Data</span>
+            </button>
             <button
               type="button"
               id="cf02-customize-btn"

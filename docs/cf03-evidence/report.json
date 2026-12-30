@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-30T17:54:56.460Z",
+  "themeTokens": {
+    "darkBgToken": "#110f0d",
+    "lightBgToken": "#f6f3ed",
+    "darkVerified": true,
+    "lightVerified": true
+  },
+  "overflowChecks": {
+    "dark_mobile_inventory": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "noOverflow": true
+    },
+    "dark_mobile_batches": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "noOverflow": true
+    },
+    "dark_mobile_erase": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "noOverflow": true
+    },
+    "light_mobile_inventory": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "noOverflow": true
+    },
+    "desktop_import": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "noOverflow": true
+    },
+    "desktop_export": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "noOverflow": true
+    },
+    "desktop_backup": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "noOverflow": true
+    },
+    "desktop_reconcile": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "noOverflow": true
+    }
+  },
+  "allNoOverflow": true,
+  "protectedEraseVerification": {
+    "eraseExecuted": true,
+    "beforeTxCount": 12,
+    "afterTxCount": 10,
+    "linkedAfter": 2,
+    "categoriesBefore": 4,
+    "categoriesAfter": 4,
+    "bankBefore": 150000,
+    "bankAfter": 150000,
+    "ccBefore": 12000,
+    "ccAfter": 12000,
+    "dbNeutralityPassed": true
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "screenshots": [
+    "01_datacenter_inventory_dark_mobile.png",
+    "02_datacenter_inventory_light_mobile.png",
+    "03_import_wizard_desktop.png",
+    "04_export_panel_desktop.png",
+    "05_backup_restore_desktop.png",
+    "06_batches_history_mobile.png",
+    "07_reconciliation_ledger_desktop.png",
+    "08_protected_erase_preview_mobile.png"
+  ]
+}

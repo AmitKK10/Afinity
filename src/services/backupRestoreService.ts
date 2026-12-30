@@ -720,6 +720,40 @@ export async function validateBackupPayload(
     };
   }
 
+  // Reject Cashflow-only backups and analytical report JSON exports from full vault restore
+  if (rawBackup.format === 'AFINITY_CASHFLOW_BACKUP') {
+    return {
+      isValid: false,
+      backupVersion: String(rawBackup.schemaVersion || '1.0'),
+      databaseVersion: 0,
+      totalRecords: 0,
+      storeCounts: {},
+      errors: [
+        'This file is an independent Cashflow-only backup (AFINITY_CASHFLOW_BACKUP), not a complete Afinity vault backup. Restore it from Cashflow → Data Management.',
+      ],
+      warnings: [],
+      conflicts: [],
+      checksum: '',
+      checksumAlgorithm: 'none',
+    };
+  }
+  if (rawBackup.exportKind === 'REPORT_EXPORT_NOT_RESTORABLE_BACKUP') {
+    return {
+      isValid: false,
+      backupVersion: 'report',
+      databaseVersion: 0,
+      totalRecords: 0,
+      storeCounts: {},
+      errors: [
+        'This file is a read-only analytical report export, not a restorable Afinity vault backup.',
+      ],
+      warnings: [],
+      conflicts: [],
+      checksum: '',
+      checksumAlgorithm: 'none',
+    };
+  }
+
   // Version and compatibility analysis
   const backupVersion = String(rawBackup.backupVersion || rawBackup.version || '1.0');
   const rawDbVersion = rawBackup.databaseVersion ?? rawBackup.metadata?.databaseVersion;
