@@ -48,7 +48,7 @@ import {
   Line,
 } from 'recharts';
 import { useFinancialData } from '../../context/FinancialDataContext';
-import { formatRupee } from '../../utils/formatters';
+import { formatRupee, getGlobalDisplayPreferences } from '../../utils/formatters';
 import {
   CashflowTransaction,
   AuditEvent,
@@ -66,6 +66,12 @@ import {
 } from '../../services/budgetService';
 import { getCategoryIconComponent } from '../categories/CategoryIconPicker';
 import { cn } from '../../utils/cn';
+import {
+  copyTextSafely,
+  formatDayHeading,
+  formatTransactionAmountText,
+  formatTransactionSummaryText,
+} from '../../utils/cashflowDisplayPrefs';
 import { TransactionAuditInspectorModal } from './TransactionAuditInspectorModal';
 
 export const CashflowAnalyticsView: React.FC = () => {
@@ -116,6 +122,14 @@ export const CashflowAnalyticsView: React.FC = () => {
 
   // Inspection modal state
   const [inspectingTx, setInspectingTx] = useState<CashflowTransaction | null>(null);
+  const [showDailySummaryTable, setShowDailySummaryTable] = useState<boolean>(false);
+  const [analyticsNotice, setAnalyticsNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!analyticsNotice) return;
+    const t = window.setTimeout(() => setAnalyticsNotice(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [analyticsNotice]);
 
   useEffect(() => {
     setAuditVisibleLimit(AUDIT_PAGE_SIZE);
@@ -485,6 +499,8 @@ export const CashflowAnalyticsView: React.FC = () => {
     expenses: number;
     net: number;
     txCount: number;
+    expenseDelta: number | null;
+    netDelta: number | null;
   }
 
   const monthlyTrends = useMemo<MonthlyTrendItem[]>(() => {
@@ -510,17 +526,23 @@ export const CashflowAnalyticsView: React.FC = () => {
     // Sort chronologically
     const sortedKeys = Array.from(monthMap.keys()).sort();
 
-    return sortedKeys.map((k) => {
+    return sortedKeys.map((k, idx) => {
       const data = monthMap.get(k)!;
       const [y, m] = k.split('-');
       const label = `${monthNames[Number(m) - 1]?.slice(0, 3)} ${y}`;
+      const net = data.income - data.expenses;
+      const prevKey = idx > 0 ? sortedKeys[idx - 1] : null;
+      const prevData = prevKey ? monthMap.get(prevKey)! : null;
+      const prevNet = prevData ? prevData.income - prevData.expenses : null;
       return {
         monthKey: k,
         label,
         income: data.income,
         expenses: data.expenses,
-        net: data.income - data.expenses,
+        net,
         txCount: data.count,
+        expenseDelta: prevData ? data.expenses - prevData.expenses : null,
+        netDelta: prevNet !== null ? net - prevNet : null,
       };
     });
   }, [cashflowTransactions]);
@@ -540,6 +562,7 @@ export const CashflowAnalyticsView: React.FC = () => {
     const dayMap = new Map<string, { expenses: number; refunds: number; cashback: number }>();
 
     for (const tx of periodTransactions) {
+      if (tx.type !== 'EXPENSE') continue;
       const d = tx.date;
       if (!d) continue;
 
@@ -548,14 +571,12 @@ export const CashflowAnalyticsView: React.FC = () => {
       }
 
       const entry = dayMap.get(d)!;
-      if (tx.type === 'EXPENSE') {
-        entry.expenses += Number(tx.amount || 0);
-        if (tx.refundDetails?.totalRefunded) {
-          entry.refunds += Number(tx.refundDetails.totalRefunded);
-        }
-        if (tx.cashbackDetails?.enabled && tx.cashbackDetails.amount > 0) {
-          entry.cashback += Number(tx.cashbackDetails.amount);
-        }
+      entry.expenses += Number(tx.amount || 0);
+      if (tx.refundDetails?.totalRefunded) {
+        entry.refunds += Number(tx.refundDetails.totalRefunded);
+      }
+      if (tx.cashbackDetails?.enabled && tx.cashbackDetails.amount > 0) {
+        entry.cashback += Number(tx.cashbackDetails.amount);
       }
     }
 
@@ -581,6 +602,34 @@ export const CashflowAnalyticsView: React.FC = () => {
     return dailySpendingTrend.reduce((max, cur) => cur.expenses > max.expenses ? cur : max, dailySpendingTrend[0]);
   }, [dailySpendingTrend]);
 
+  const lowestSpendingDay = useMemo(() => {
+    const activeSpendDays = dailySpendingTrend.filter((d) => d.expenses > 0);
+    if (activeSpendDays.length <= 1) return null;
+    return activeSpendDays.reduce((min, cur) => cur.expenses < min.expenses ? cur : min, activeSpendDays[0]);
+  }, [dailySpendingTrend]);
+
+  const dailyIncomeExpenseSummary = useMemo(() => {
+    const dayMap = new Map<string, { income: number; expenses: number; count: number }>();
+    for (const tx of periodTransactions) {
+      if (!tx.date) continue;
+      if (!dayMap.has(tx.date)) dayMap.set(tx.date, { income: 0, expenses: 0, count: 0 });
+      const entry = dayMap.get(tx.date)!;
+      entry.count += 1;
+      if (tx.type === 'INCOME') entry.income += Number(tx.amount || 0);
+      else if (tx.type === 'EXPENSE') entry.expenses += Number(tx.amount || 0);
+    }
+    return Array.from(dayMap.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, v]) => ({
+        date,
+        label: formatDayHeading(date).title,
+        income: v.income,
+        expenses: v.expenses,
+        net: v.income - v.expenses,
+        count: v.count,
+      }));
+  }, [periodTransactions]);
+
   const dailyAverageExpense = useMemo(() => {
     if (dailySpendingTrend.length === 0) return 0;
     return Math.round(totalExpenses / dailySpendingTrend.length);
@@ -595,7 +644,7 @@ export const CashflowAnalyticsView: React.FC = () => {
     amount: number;
     percentage: number;
     count: number;
-    entities: { name: string; amount: number; count: number }[];
+    entities: { name: string; amount: number; count: number; origin: 'linked' | 'mapped' | 'external' }[];
   }
 
   const paymentSourceAnalysis = useMemo<PaymentSourceBreakdown[]>(() => {
@@ -642,12 +691,37 @@ export const CashflowAnalyticsView: React.FC = () => {
 
     const results: PaymentSourceBreakdown[] = [];
 
+    const entityStatusMap = new Map<string, 'linked' | 'mapped' | 'external'>();
+    const knownNames = new Set(
+      [
+        ...bankAccounts.map((a) => a.name),
+        ...wallets.map((w) => w.name),
+        ...creditCards.map((c) => c.name),
+        ...cashHoldings.map((c) => c.name),
+      ]
+        .filter(Boolean)
+        .map((n) => n.toLowerCase())
+    );
+    for (const tx of periodTransactions) {
+      if (tx.type !== 'EXPENSE') continue;
+      const entityName = tx.paymentSourceName || 'Unknown Source';
+      const current = entityStatusMap.get(entityName);
+      if (tx.balanceImpactMode !== 'TRACKING_ONLY') {
+        entityStatusMap.set(entityName, 'linked');
+      } else if (knownNames.has(entityName.toLowerCase()) && current !== 'linked') {
+        entityStatusMap.set(entityName, 'mapped');
+      } else if (!current) {
+        entityStatusMap.set(entityName, 'external');
+      }
+    }
+
     typeMap.forEach((val, key) => {
       if (val.amount > 0) {
         const entities = Array.from(val.entityMap.entries()).map(([name, data]) => ({
           name,
           amount: data.amount,
           count: data.count,
+          origin: entityStatusMap.get(name) || 'external',
         })).sort((a, b) => b.amount - a.amount);
 
         results.push({
@@ -662,7 +736,7 @@ export const CashflowAnalyticsView: React.FC = () => {
     });
 
     return results.sort((a, b) => b.amount - a.amount);
-  }, [periodTransactions, totalExpenses]);
+  }, [periodTransactions, totalExpenses, bankAccounts, wallets, creditCards, cashHoldings]);
 
   // ==========================================
   // SECTION 9: TRANSACTION TYPE ACTIVITY BREAKDOWN (Read-only Audit Summary)
@@ -1320,7 +1394,7 @@ export const CashflowAnalyticsView: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-[11px] text-[var(--color-text-muted)] af-tabular-num">
-                          {cat.percentage}% of total expenses
+                          {cat.percentage}% of total expenses · Avg {formatRupee(Math.round(cat.amount / Math.max(1, cat.count)))}/tx
                         </div>
                       </div>
                     </div>
@@ -1835,7 +1909,10 @@ export const CashflowAnalyticsView: React.FC = () => {
                     title={`Open ${m.label} transactions in Ledger`}
                     className={cn(nestedCardClass, 'p-3 space-y-1 text-xs af-tabular-num text-left hover:border-[var(--color-accent-primary)] cursor-pointer transition-colors')}
                   >
-                    <div className="font-semibold text-[var(--color-text-primary)]">{m.label}</div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-semibold text-[var(--color-text-primary)]">{m.label}</span>
+                      <span className="text-[10px] text-[var(--color-text-dim)]">{m.txCount} tx</span>
+                    </div>
                     <div className="text-[var(--color-positive)] text-[11px]">+{formatRupee(m.income)}</div>
                     <div className="text-[var(--color-negative)] text-[11px]">−{formatRupee(m.expenses)}</div>
                     <div
@@ -1846,6 +1923,11 @@ export const CashflowAnalyticsView: React.FC = () => {
                     >
                       Net: {m.net >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.net))}
                     </div>
+                    {m.expenseDelta !== null && (
+                      <div className="text-[10px] text-[var(--color-text-muted)]">
+                        Spend vs prev: {m.expenseDelta >= 0 ? '+' : '−'}{formatRupee(Math.abs(m.expenseDelta))}
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -1873,6 +1955,14 @@ export const CashflowAnalyticsView: React.FC = () => {
                 <span className="text-[var(--color-text-muted)]">Peak: </span>
                 <span className="text-[var(--color-negative)] font-semibold">
                   {peakSpendingDay.displayDate} ({formatRupee(peakSpendingDay.expenses)})
+                </span>
+              </div>
+            )}
+            {lowestSpendingDay && (
+              <div>
+                <span className="text-[var(--color-text-muted)]">Lowest: </span>
+                <span className="text-[var(--color-positive)] font-semibold">
+                  {lowestSpendingDay.displayDate} ({formatRupee(lowestSpendingDay.expenses)})
                 </span>
               </div>
             )}
@@ -1965,9 +2055,67 @@ export const CashflowAnalyticsView: React.FC = () => {
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-[var(--color-text-dim)]">
-              Days with no recorded expenses are omitted rather than shown as ₹0 spending. Tap any date tile to view that day&apos;s entries in the Ledger.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-[var(--color-text-dim)]">
+                Days with no recorded expenses are omitted rather than shown as ₹0 spending. Tap any date tile to view that day&apos;s entries in the Ledger.
+              </p>
+              {dailyIncomeExpenseSummary.length > 0 && (
+                <button
+                  type="button"
+                  id="analytics-daily-table-toggle"
+                  onClick={() => setShowDailySummaryTable((prev) => !prev)}
+                  className="text-[11px] font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer shrink-0"
+                >
+                  {showDailySummaryTable ? 'Hide Daily Table' : `View Daily Summary Table (${dailyIncomeExpenseSummary.length})`}
+                </button>
+              )}
+            </div>
+            {showDailySummaryTable && dailyIncomeExpenseSummary.length > 0 && (
+              <div className="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--color-border-subtle)]">
+                <table className="w-full text-[11px] sm:text-xs af-tabular-num border-collapse">
+                  <thead className="bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] uppercase text-[10px] tracking-wider">
+                    <tr>
+                      <th className="text-left px-2.5 sm:px-3 py-2 font-semibold whitespace-nowrap">Date</th>
+                      <th className="hidden sm:table-cell text-right px-2.5 sm:px-3 py-2 font-semibold whitespace-nowrap">Tx</th>
+                      <th className="text-right px-2 sm:px-3 py-2 font-semibold whitespace-nowrap">Income</th>
+                      <th className="text-right px-2 sm:px-3 py-2 font-semibold whitespace-nowrap">Expenses</th>
+                      <th className="text-right px-2.5 sm:px-3 py-2 font-semibold whitespace-nowrap">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-divider)]">
+                    {dailyIncomeExpenseSummary.slice(0, 60).map((row) => {
+                      const parts = row.date.split('-');
+                      const shortDate =
+                        parts.length === 3
+                          ? `${Number(parts[2])} ${monthNames[Number(parts[1]) - 1]?.slice(0, 3)}`
+                          : row.label;
+                      return (
+                        <tr
+                          key={row.date}
+                          onClick={() => openLedgerDrilldown({ start: row.date, end: row.date })}
+                          className="hover:bg-[var(--color-bg-hover)] cursor-pointer transition-colors"
+                        >
+                          <td className="px-2.5 sm:px-3 py-2 font-medium text-[var(--color-text-primary)] whitespace-nowrap">
+                            <span className="sm:hidden">{shortDate}</span>
+                            <span className="hidden sm:inline">{row.label}</span>
+                          </td>
+                          <td className="hidden sm:table-cell px-2.5 sm:px-3 py-2 text-right text-[var(--color-text-muted)] whitespace-nowrap">{row.count}</td>
+                          <td className="px-2 sm:px-3 py-2 text-right text-[var(--color-positive)] whitespace-nowrap">
+                            {row.income > 0 ? `+${formatRupee(row.income)}` : '—'}
+                          </td>
+                          <td className="px-2 sm:px-3 py-2 text-right text-[var(--color-negative)] whitespace-nowrap">
+                            {row.expenses > 0 ? `−${formatRupee(row.expenses)}` : '—'}
+                          </td>
+                          <td className={cn('px-2.5 sm:px-3 py-2 text-right font-semibold whitespace-nowrap', row.net >= 0 ? 'text-[var(--color-positive)]' : 'text-[var(--color-negative)]')}>
+                            {formatSignedCashflow(row.net)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -2030,8 +2178,11 @@ export const CashflowAnalyticsView: React.FC = () => {
                       }
                       className="w-full flex items-center justify-between gap-2 text-xs af-tabular-num hover:text-[var(--color-accent-primary)] cursor-pointer text-left transition-colors"
                     >
-                      <span className="text-[var(--color-text-secondary)] hover:text-[var(--color-accent-primary)] truncate">
-                        {e.name}
+                      <span className="text-[var(--color-text-secondary)] hover:text-[var(--color-accent-primary)] truncate flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{e.name}</span>
+                        <span className="text-[9.5px] uppercase tracking-wider text-[var(--color-text-dim)] shrink-0">
+                          {e.origin === 'linked' ? 'Linked' : e.origin === 'mapped' ? 'Mapped' : 'External'}
+                        </span>
                       </span>
                       <span className="text-[var(--color-text-primary)] font-medium shrink-0">
                         {formatRupee(e.amount)} →
@@ -2207,9 +2358,17 @@ export const CashflowAnalyticsView: React.FC = () => {
         ) : (
           <div className="space-y-2.5">
           <div className="space-y-2">
-            {filteredAuditTransactions.slice(0, auditVisibleLimit).map((tx) => (
+            {filteredAuditTransactions.slice(0, auditVisibleLimit).map((tx, idx, slice) => {
+              const showDateHeader = idx === 0 || slice[idx - 1].date !== tx.date;
+              return (
+              <React.Fragment key={tx.id}>
+              {showDateHeader && (
+                <div className="pt-2 first:pt-0 pb-0.5 text-[11px] font-semibold text-[var(--color-text-secondary)] flex items-center justify-between border-b border-[var(--color-divider)]">
+                  <span>{formatDayHeading(tx.date).title}</span>
+                  <span className="text-[10px] font-normal text-[var(--color-text-dim)]">{formatDayHeading(tx.date).weekday}</span>
+                </div>
+              )}
               <div
-                key={tx.id}
                 className={cn(
                   nestedCardClass,
                   'p-3 sm:p-3.5 hover:border-[var(--color-border-strong)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3'
@@ -2322,7 +2481,9 @@ export const CashflowAnalyticsView: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ))}
+              </React.Fragment>
+              );
+            })}
           </div>
           {filteredAuditTransactions.length > AUDIT_PAGE_SIZE && (
             <div className="pt-3 border-t border-[var(--color-divider)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)] af-tabular-num">
@@ -2354,6 +2515,16 @@ export const CashflowAnalyticsView: React.FC = () => {
         )}
       </section>
 
+      {analyticsNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-strong)] text-xs font-semibold text-[var(--color-text-primary)] shadow-[var(--card-shadow-elevated)]"
+        >
+          {analyticsNotice}
+        </div>
+      )}
+
       {/* Transaction Audit Inspector Modal */}
       <TransactionAuditInspectorModal
         isOpen={Boolean(inspectingTx)}
@@ -2362,6 +2533,36 @@ export const CashflowAnalyticsView: React.FC = () => {
         auditEvents={auditEvents}
         balanceHistory={balanceHistory}
         khatabookEntries={khatabookEntries}
+        onCopyDetails={async (tx) => {
+          const privacyMode = Boolean(getGlobalDisplayPreferences().privacyMode);
+          const ok = await copyTextSafely(formatTransactionSummaryText(tx, { privacyMode }));
+          setAnalyticsNotice(
+            ok
+              ? privacyMode
+                ? 'Copied privacy-masked summary.'
+                : 'Transaction details copied.'
+              : 'Unable to copy to clipboard.'
+          );
+        }}
+        onCopyAmount={async (tx) => {
+          const privacyMode = Boolean(getGlobalDisplayPreferences().privacyMode);
+          const ok = await copyTextSafely(formatTransactionAmountText(tx, { privacyMode }));
+          setAnalyticsNotice(
+            ok
+              ? privacyMode
+                ? 'Copied masked amount.'
+                : 'Amount copied.'
+              : 'Unable to copy amount.'
+          );
+        }}
+        onFindSimilar={(tx) => {
+          setInspectingTx(null);
+          const q = (tx.merchant || tx.description || tx.subcategoryName || tx.categoryName || '').trim();
+          openLedgerDrilldown({
+            search: q || undefined,
+            category: !q ? tx.categoryName : undefined,
+          });
+        }}
       />
     </div>
   );

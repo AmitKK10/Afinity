@@ -1,38 +1,106 @@
 {
-  "checks": {
-    "seeded": {
-      "ok": true,
-      "count": 34,
-      "todayStr": "2026-12-28",
-      "prevYm": "2026-11"
+  "timestamp": "2026-12-30T16:31:54.643Z",
+  "environment": "Local isolated headless Chromium (synthetic dataset, no personal backup data)",
+  "workflows": {
+    "Daily Grouping & Exact Daily Totals Under Pagination": {
+      "status": "PASS",
+      "note": "Header displays full count vs visible slice (32 / 25 shown)"
     },
-    "ledgerTopYMobile": 429,
-    "defaultModeIsJournal": true,
-    "ledgerHeaderMatches": "Transaction Ledger\n(37)",
-    "dailyTotalShowsFullCount": true,
-    "reconcileBtnText": "Reconcile (18)",
-    "monthPickerOpens": true,
-    "globalSearchSummaryVisible": true,
-    "searchHighlightMarkCount": 4,
-    "filterSheetDateInputs": true,
-    "rowMenuOpens": true,
-    "inspectorCopyDetailsVisible": true,
-    "inspectorCopyAmountVisible": true,
-    "inspectorFindSimilarVisible": true,
-    "analyticsAuditLoadMoreVisible": true,
-    "returnAnalyticsBannerVisible": true
+    "Direct Month & Year Picker": {
+      "status": "PASS",
+      "note": "Opened in 458ms"
+    },
+    "Multi-Word Search & All Time Scope": {
+      "status": "PASS",
+      "note": "Cross-month query found Kindle Paperwhite Case in All Time scope"
+    },
+    "Exit All Time Restores Original Period": {
+      "status": "PASS",
+      "note": "Restored current month entries cleanly"
+    },
+    "Advanced Filter Sheet (incl. Dates)": {
+      "status": "PASS",
+      "note": "Opened and dismissed cleanly"
+    },
+    "Row Menu Stacking & Detail Inspector": {
+      "status": "PASS",
+      "note": "Menu floated cleanly above sibling rows and opened View Details"
+    },
+    "Copy Details & Copy Amount (Inspector)": {
+      "status": "PASS",
+      "note": "Actions triggered without mutating DB"
+    },
+    "Find Similar Transactions": {
+      "status": "PASS",
+      "note": "Banner filtered matching entries cleanly"
+    },
+    "Light Theme (Alabaster Ivory) Rendering": {
+      "status": "PASS",
+      "note": "data-theme=pearl_light, --color-bg-base=#f6f3ed, bodyBg=rgb(246, 243, 237)"
+    },
+    "Analytics Drill-Down & Return Banner": {
+      "status": "PASS",
+      "note": "Return to Cashflow Analytics banner rendered and active filter hydrated"
+    },
+    "Financial-State Neutrality Across Verification": {
+      "status": "PASS",
+      "note": "IndexedDB cashflowTransactions before=40, after=40"
+    }
+  },
+  "metrics": {
+    "seededRows": 36,
+    "dbCountBefore": 40,
+    "ledgerTopYMobile": 849,
+    "monthPickerOpenMs": 458,
+    "dbCountAfter": 40
+  },
+  "overflows": {
+    "mobileDark": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflows": false
+    },
+    "mobileLight": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflows": false
+    },
+    "analyticsLightMobile": {
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflows": false
+    },
+    "desktopDark": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "overflows": false
+    },
+    "analyticsDesktop": {
+      "scrollWidth": 1280,
+      "clientWidth": 1280,
+      "overflows": false
+    }
+  },
+  "themeChecks": {
+    "dark": {
+      "bgBase": "#110f0d",
+      "dataTheme": "titanium_dark",
+      "bodyBg": "rgb(17, 15, 13)"
+    },
+    "light": {
+      "bgBase": "#f6f3ed",
+      "dataTheme": "pearl_light",
+      "dataThemeMode": "light",
+      "bodyBg": "rgb(246, 243, 237)"
+    }
   },
   "pageErrors": [],
   "consoleErrors": [
     "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
     "Failed to load resource: the server responded with a status of 404 (Not Found)"
   ],
-  "overflows": {
-    "mobileDark": false,
-    "mobileLight": false,
-    "desktopDark": false,
-    "analyticsDesktop": false
-  },
   "screenshots": [
     "01_cashflow_journal_dark_mobile.png",
     "02_cashflow_month_picker_mobile.png",
@@ -41,6 +109,7 @@
     "05_cashflow_row_menu_mobile.png",
     "06_cashflow_detail_sheet_mobile.png",
     "07_cashflow_journal_light_mobile.png",
+    "11_cashflow_analytics_light_mobile.png",
     "08_cashflow_journal_desktop.png",
     "09_cashflow_analytics_drilldown_desktop.png",
     "10_cashflow_drilldown_return_desktop.png"

@@ -335,3 +335,17 @@ test('CF 01: Static hygiene & security checks across updated Cashflow files', ()
     }
   }
 });
+
+test('CF 01: Tracking-Only edit preserves original provenance and blocks LINKED_ACCOUNTING edits', () => {
+  const repoContent = fs.readFileSync(path.join(process.cwd(), 'src/services/repository.ts'), 'utf8');
+  const start = repoContent.indexOf('async updateTrackingOnlyTransaction(');
+  assert.ok(start !== -1, 'updateTrackingOnlyTransaction must exist');
+  const snippet = repoContent.slice(start, start + 1400);
+  assert.ok(snippet.includes("existing.balanceImpactMode !== 'TRACKING_ONLY'"));
+  assert.ok(snippet.includes('...existing,'));
+  assert.ok(snippet.includes("balanceImpactMode: 'TRACKING_ONLY'"));
+  assert.ok(!snippet.includes('sourceTransactionId: undefined'));
+  assert.ok(!snippet.includes('importBatchId: undefined'));
+  assert.ok(!snippet.includes('source: undefined'));
+});
+
