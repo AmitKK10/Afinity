@@ -1009,9 +1009,9 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
       {/* Primary Section Tabs */}
       <nav
         aria-label="Cashflow sections"
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1 min-w-0"
+        className="flex flex-col gap-2 pb-1 min-w-0"
       >
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] w-full sm:w-auto max-w-full">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] w-full max-w-full">
           {(
             [
               { id: 'transactions', label: 'Ledger', fullLabel: 'Transactions', icon: ArrowLeftRight },
@@ -1068,15 +1068,15 @@ export const CashflowPage: React.FC<CashflowPageProps> = ({ onToast, initialTab 
           </button>
         </div>
 
-        <div className="hidden xl:flex items-center gap-2 text-xs text-[var(--color-text-muted)] shrink-0">
-          <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-          <span>Local-first ledger · Double-entry audit trail</span>
+        <div className="hidden sm:flex items-center justify-end gap-2 text-[11px] text-[var(--color-text-muted)] px-1 min-w-0">
+          <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
+          <span className="truncate">Local-first ledger · Double-entry audit trail</span>
           {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
             <button
               type="button"
               id="cashflow-reset-test-data-btn"
               onClick={() => setIsResetTestModalOpen(true)}
-              className="ml-2 text-[11px] font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer"
+              className="ml-2 text-[11px] font-semibold text-[var(--color-accent-primary)] hover:underline cursor-pointer shrink-0"
             >
               Reset Test Data
             </button>

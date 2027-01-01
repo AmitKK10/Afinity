@@ -79,11 +79,40 @@ function LayoutWrapper() {
 
   const { isOffline, isLoading, loadError, retryInitialLoad } = useFinancialData();
 
+  // Clear initial boot transition guard after first frame and record startup marks
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as { __AFINITY_BOOT_MARKS__?: Record<string, number | string> };
+    w.__AFINITY_BOOT_MARKS__ = w.__AFINITY_BOOT_MARKS__ || {};
+    if (w.__AFINITY_BOOT_MARKS__.reactMounted === undefined) {
+      w.__AFINITY_BOOT_MARKS__.reactMounted = Math.round(performance.now());
+    }
+    const raf = window.requestAnimationFrame(() => {
+      document.documentElement.removeAttribute('data-booting');
+    });
     return () => {
+      window.cancelAnimationFrame(raf);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (isLoading || typeof window === 'undefined') return;
+    const w = window as unknown as { __AFINITY_BOOT_MARKS__?: Record<string, number | string> };
+    w.__AFINITY_BOOT_MARKS__ = w.__AFINITY_BOOT_MARKS__ || {};
+    if (w.__AFINITY_BOOT_MARKS__.vaultReady === undefined) {
+      w.__AFINITY_BOOT_MARKS__.vaultReady = Math.round(performance.now());
+    }
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (showSplash || isLoading || typeof window === 'undefined') return;
+    const w = window as unknown as { __AFINITY_BOOT_MARKS__?: Record<string, number | string> };
+    w.__AFINITY_BOOT_MARKS__ = w.__AFINITY_BOOT_MARKS__ || {};
+    if (w.__AFINITY_BOOT_MARKS__.firstUsableFrame === undefined) {
+      w.__AFINITY_BOOT_MARKS__.firstUsableFrame = Math.round(performance.now());
+    }
+  }, [showSplash, isLoading]);
 
   // Listen for external open PDF events across views
   useEffect(() => {
@@ -245,7 +274,9 @@ function LayoutWrapper() {
           {/* Page View Container */}
           <main id="main-content" tabIndex={-1} className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7 outline-none">
             <ErrorBoundary>
-              {isLoading ? (
+              {isLocked ? (
+                <div className="min-h-[40vh]" aria-hidden="true" />
+              ) : isLoading ? (
                 <PageSkeleton />
               ) : loadError ? (
                 <VaultLoadError message={loadError} onRetry={() => { void retryInitialLoad(); }} />

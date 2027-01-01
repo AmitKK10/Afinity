@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
-const CACHE_NAME = `${CACHE_PREFIX}v6`;
+const CACHE_NAME = `${CACHE_PREFIX}v7`;
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

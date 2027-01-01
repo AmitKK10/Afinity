@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-booting="true">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Afinity — Financial Command Center</title>
     <meta name="description" content="Afinity: Premium personal financial management and net-worth tracking PWA." />
-    
+
     <!-- PWA & Mobile Web App settings -->
     <link rel="manifest" href="/manifest.json?v=v3-18.1" />
     <meta name="theme-color" content="#110f0d" />
@@ -20,19 +20,23 @@
     <meta property="og:title" content="Afinity — Financial Command Center" />
     <meta property="og:description" content="Track • Analyze • Grow — Personal Financial Command Center" />
     <meta property="og:type" content="website" />
+
+    <!-- Early synchronous theme & appearance hydration BEFORE first paint -->
     <script>
       (function() {
+        var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        window.__AFINITY_BOOT_MARKS__ = { htmlParsed: Math.round(now) };
         try {
-          var metaColors = {
-            titanium_dark: ['#110f0d', 'dark'],
-            midnight_amoled: ['#000000', 'dark'],
-            royal_sapphire: ['#090e1a', 'dark'],
-            emerald_wealth: ['#08110e', 'dark'],
-            luxury_gold: ['#140f0a', 'dark'],
-            graphite_silver: ['#121316', 'dark'],
-            aurora_violet: ['#110c16', 'dark'],
-            pearl_light: ['#f6f3ed', 'light'],
-            high_contrast_light: ['#f3f4f2', 'light']
+          var themeTable = {
+            titanium_dark:       { bg: '#110f0d', elev: '#221e19', text: '#f5f0e8', muted: '#a59b8c', border: 'rgba(212,169,106,0.30)', accent: '#8a5d2e', hover: '#d4a96a', mode: 'dark' },
+            midnight_amoled:     { bg: '#000000', elev: '#131215', text: '#f8f7f4', muted: '#9c9890', border: 'rgba(201,184,150,0.30)', accent: '#c9b896', hover: '#e6d8be', mode: 'dark' },
+            royal_sapphire:      { bg: '#090e1a', elev: '#172138', text: '#f1f3f8', muted: '#92a0b8', border: 'rgba(159,184,217,0.30)', accent: '#2c5282', hover: '#7aa2d4', mode: 'dark' },
+            emerald_wealth:      { bg: '#08110e', elev: '#142620', text: '#f1f6f3', muted: '#91aba0', border: 'rgba(200,169,107,0.30)', accent: '#146c50', hover: '#52b788', mode: 'dark' },
+            luxury_gold:         { bg: '#140f0a', elev: '#291f15', text: '#faf4e8', muted: '#b2a288', border: 'rgba(212,166,83,0.34)',  accent: '#d4a653', hover: '#e8c47a', mode: 'dark' },
+            graphite_silver:     { bg: '#121316', elev: '#24272f', text: '#f4f5f7', muted: '#9da2ac', border: 'rgba(212,216,223,0.30)', accent: '#d4d8df', hover: '#eef0f3', mode: 'dark' },
+            aurora_violet:       { bg: '#110c16', elev: '#251a30', text: '#f6f2f8', muted: '#a698b0', border: 'rgba(195,162,219,0.32)', accent: '#6d458a', hover: '#c3a2db', mode: 'dark' },
+            pearl_light:         { bg: '#f6f3ed', elev: '#ffffff', text: '#1a1714', muted: '#635a4f', border: '#bcae9d',                accent: '#7a5026', hover: '#5e3c1b', mode: 'light' },
+            high_contrast_light: { bg: '#f3f4f2', elev: '#ffffff', text: '#0f1411', muted: '#414c45', border: '#69756d',                accent: '#164636', hover: '#0f3327', mode: 'light' }
           };
           var rawApp = localStorage.getItem('afinity_appearance');
           var rawTheme = localStorage.getItem('afinity_theme');
@@ -45,6 +49,9 @@
           var effectIntensity = 'balanced';
           var navigationStyle = 'floating';
           var showNavLabels = true;
+          var launchMode = 'cinematic';
+          var customAccentHex = null;
+          var accentPreset = 'theme_default';
           if (rawApp) {
             var parsed = JSON.parse(rawApp);
             if (parsed && typeof parsed === 'object') {
@@ -57,26 +64,35 @@
               if (typeof parsed.effectIntensity === 'string') effectIntensity = parsed.effectIntensity;
               if (typeof parsed.navigationStyle === 'string') navigationStyle = parsed.navigationStyle;
               if (typeof parsed.showNavLabels === 'boolean') showNavLabels = parsed.showNavLabels;
+              if (typeof parsed.launchMode === 'string') launchMode = parsed.launchMode;
+              if (typeof parsed.accentPreset === 'string') accentPreset = parsed.accentPreset;
+              if (typeof parsed.customAccentHex === 'string' && /^#[0-9a-fA-F]{6}$/.test(parsed.customAccentHex.trim())) {
+                customAccentHex = parsed.customAccentHex.trim().toLowerCase();
+              }
             }
           }
-          var t = String(themeId).toLowerCase();
-          if (t === 'dark' || t === 'titanium' || t === 'midnight' || t === 'midnight_dark') t = 'titanium_dark';
+          var t = String(themeId).toLowerCase().trim();
+          if (t === 'dark' || t === 'titanium' || t === 'midnight' || t === 'midnight_dark' || t === 'default') t = 'titanium_dark';
+          else if (t === 'amoled' || t === 'black') t = 'midnight_amoled';
+          else if (t === 'sapphire') t = 'royal_sapphire';
+          else if (t === 'emerald') t = 'emerald_wealth';
+          else if (t === 'gold') t = 'luxury_gold';
+          else if (t === 'graphite' || t === 'silver') t = 'graphite_silver';
+          else if (t === 'aurora' || t === 'violet') t = 'aurora_violet';
           else if (t === 'light' || t === 'pearl') t = 'pearl_light';
-          else if (t === 'light_contrast' || t === 'high_contrast') t = 'high_contrast_light';
+          else if (t === 'light_contrast' || t === 'high_contrast' || t === 'archival') t = 'high_contrast_light';
           else if (t === 'system') {
             var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
             t = prefersDark ? 'titanium_dark' : 'pearl_light';
           }
-          if (!metaColors[t]) t = 'titanium_dark';
-          var pair = metaColors[t];
-          var bg = pair[0];
-          var mode = pair[1];
+          if (!themeTable[t]) t = 'titanium_dark';
+          var tok = themeTable[t];
           var root = document.documentElement;
-          root.classList.toggle('dark', mode === 'dark');
-          root.classList.toggle('light', mode === 'light');
-          root.classList.toggle('theme-light', mode === 'light');
+          root.classList.toggle('dark', tok.mode === 'dark');
+          root.classList.toggle('light', tok.mode === 'light');
+          root.classList.toggle('theme-light', tok.mode === 'light');
           root.setAttribute('data-theme', t);
-          root.setAttribute('data-theme-mode', mode);
+          root.setAttribute('data-theme-mode', tok.mode);
           root.setAttribute('data-density', density);
           root.setAttribute('data-font-scale', fontScale);
           root.setAttribute('data-card-style', cardStyle);
@@ -85,20 +101,155 @@
           root.setAttribute('data-effect-intensity', effectIntensity);
           root.setAttribute('data-nav-style', navigationStyle);
           root.setAttribute('data-nav-labels', showNavLabels ? 'visible' : 'hidden');
-          root.style.colorScheme = mode;
-          root.style.setProperty('--color-bg-base', bg);
+          root.setAttribute('data-launch-mode', launchMode);
+          root.style.colorScheme = tok.mode;
+          root.style.backgroundColor = tok.bg;
+          root.style.setProperty('--color-bg-base', tok.bg);
+          root.style.setProperty('--color-bg-elevated', tok.elev);
+          root.style.setProperty('--color-text-primary', tok.text);
+          root.style.setProperty('--color-text-muted', tok.muted);
+          root.style.setProperty('--color-border-strong', tok.border);
+          var accentPrimary = (accentPreset === 'custom' && customAccentHex) ? customAccentHex : tok.accent;
+          var accentHover = (accentPreset === 'custom' && customAccentHex) ? customAccentHex : tok.hover;
+          root.style.setProperty('--color-accent-primary', accentPrimary);
+          root.style.setProperty('--color-accent-primary-hover', accentHover);
           if (localStorage.getItem('afinity_privacy_mode') === '1') {
             root.classList.add('af-privacy');
           }
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', bg);
-        } catch (e) {}
+          if (meta) meta.setAttribute('content', tok.bg);
+          window.__AFINITY_BOOT_MARKS__.themeHydrated = Math.round(
+            (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()
+          );
+          window.__AFINITY_BOOT_MARKS__.resolvedTheme = t;
+          window.__AFINITY_BOOT_MARKS__.resolvedMode = tok.mode;
+          window.__AFINITY_BOOT_MARKS__.launchMode = launchMode;
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = '#110f0d';
+        }
       })();
     </script>
+
+    <!-- Critical pre-mount CSS: guarantees zero blank/black flash across every theme -->
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--color-bg-base, #110f0d);
+        color: var(--color-text-primary, #f5f0e8);
+        min-height: 100%;
+        min-height: 100dvh;
+      }
+      html[data-booting="true"] body {
+        transition: none !important;
+      }
+      #afinity-boot-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: max(2rem, env(safe-area-inset-top, 0px)) 1.5rem max(1.75rem, env(safe-area-inset-bottom, 0px));
+        background-color: var(--color-bg-base, #110f0d);
+        color: var(--color-text-primary, #f5f0e8);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      #afinity-boot-shell .boot-glow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--color-accent-primary, #8a5d2e) 12%, transparent) 0%, transparent 56%);
+      }
+      #afinity-boot-shell .boot-center {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        margin: auto 0;
+      }
+      #afinity-boot-shell .boot-plate {
+        width: 96px;
+        height: 96px;
+        border-radius: 22px;
+        border: 1px solid var(--color-border-strong, rgba(212,169,106,0.30));
+        background-color: var(--color-bg-elevated, #221e19);
+        color: var(--color-text-primary, #f5f0e8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.30);
+      }
+      #afinity-boot-shell .boot-wordmark {
+        margin: 24px 0 0;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 36px;
+        font-weight: 500;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        color: var(--color-text-primary, #f5f0e8);
+      }
+      #afinity-boot-shell .boot-wordmark-a {
+        color: var(--color-accent-primary-hover, #d4a96a);
+      }
+      #afinity-boot-shell .boot-tagline {
+        margin: 10px 0 0;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+        color: var(--color-text-muted, #a59b8c);
+      }
+      #afinity-boot-shell .boot-footer {
+        position: relative;
+        z-index: 1;
+        text-align: center;
+        font-size: 10px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--color-text-muted, #a59b8c);
+      }
+      #afinity-boot-shell .boot-footer strong {
+        display: block;
+        margin-top: 3px;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 15px;
+        letter-spacing: -0.01em;
+        text-transform: none;
+        color: var(--color-text-primary, #f5f0e8);
+      }
+    </style>
   </head>
   <body class="bg-[var(--color-bg-base)] text-[var(--color-text-primary)] antialiased overflow-x-hidden min-h-screen">
-    <div id="root"></div>
+    <div id="root">
+      <!-- Theme-aware pre-mount Afinity shell: replaced seamlessly by React SplashScreen on mount -->
+      <div id="afinity-boot-shell" aria-label="Opening Afinity">
+        <div class="boot-glow" aria-hidden="true"></div>
+        <div style="height:16px"></div>
+        <div class="boot-center">
+          <div class="boot-plate">
+            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" width="64" height="64" aria-hidden="true">
+              <path d="M18 2.75L33.25 18L18 33.25L2.75 18L18 2.75Z" stroke="var(--color-border-strong, rgba(212,169,106,0.30))" stroke-width="1.25" />
+              <path d="M11.75 24.5L18 10.25L24.25 24.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter" />
+              <path d="M13.9 20.4H22.1" stroke="var(--color-accent-primary-hover, #d4a96a)" stroke-width="1.9" stroke-linecap="square" />
+              <circle cx="18" cy="6.75" r="1.35" fill="var(--color-accent-primary-hover, #d4a96a)" />
+            </svg>
+          </div>
+          <div class="boot-wordmark"><span class="boot-wordmark-a">A</span>finity</div>
+          <p class="boot-tagline">Track · Analyze · Grow</p>
+        </div>
+        <div class="boot-footer">
+          Developed &amp; Maintained by
+          <strong>Amit Kiran Kar</strong>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

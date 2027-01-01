@@ -139,7 +139,8 @@ test('UI 18.1: PWA manifest, index.html, and service worker enforce icon cache v
   assert.ok(indexHtml.includes('/apple-touch-icon.png?v=v3-18.1'));
 
   const sw = readUtf8('public/sw.js');
-  assert.ok(sw.includes('const CACHE_NAME = `${CACHE_PREFIX}v6`;'), 'SW cache version must be bumped to v6');
+  const cacheMatch = sw.match(/const CACHE_NAME = `\$\{CACHE_PREFIX\}v(\d+)`;/);
+  assert.ok(cacheMatch && Number(cacheMatch[1]) >= 6, 'SW cache version must be bumped to v6 or higher');
   assert.ok(sw.includes('/pwa-512x512.png?v=v3-18.1'));
   assert.ok(sw.includes('/pwa-maskable-512x512.png?v=v3-18.1'));
 });

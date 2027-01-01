@@ -1246,13 +1246,13 @@ html.light .bg-purple-500\/10, html.light .bg-purple-500\/15, html.light .bg-pur
 }
 
 @keyframes afSplashStrokeDraw {
-  from { stroke-dashoffset: var(--af-stroke-len, 100); opacity: 0.15; }
+  from { stroke-dashoffset: var(--af-stroke-len, 100); opacity: 0.72; }
   to { stroke-dashoffset: 0; opacity: 1; }
 }
 
 @keyframes afSplashCrestSettle {
-  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0.98; transform: scale(0.99); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes afSplashShimmer {
@@ -1262,43 +1262,48 @@ html.light .bg-purple-500\/10, html.light .bg-purple-500\/15, html.light .bg-pur
 }
 
 @keyframes afSplashDotReveal {
-  0% { opacity: 0; transform: scale(0.4); }
+  0% { opacity: 0.85; transform: scale(0.9); }
   65% { opacity: 1; transform: scale(1.12); }
   100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes afSplashEditorialIn {
-  0% { opacity: 0; transform: translateY(12px); }
+  0% { opacity: 0.92; transform: translateY(3px); }
   100% { opacity: 1; transform: translateY(0); }
 }
 
+html[data-booting="true"] body {
+  transition: none !important;
+}
+
 .af-splash-ambient {
-  animation: afSplashAmbient 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: afSplashAmbient 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .af-splash-crest {
-  animation: afSplashCrestSettle 750ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+  animation: afSplashCrestSettle 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .af-splash-stroke {
   stroke-dasharray: var(--af-stroke-len, 100);
   stroke-dashoffset: var(--af-stroke-len, 100);
-  animation: afSplashStrokeDraw var(--af-stroke-dur, 900ms) cubic-bezier(0.4, 0, 0.2, 1) var(--af-stroke-delay, 250ms) forwards;
+  animation: afSplashStrokeDraw var(--af-stroke-dur, 900ms) cubic-bezier(0.4, 0, 0.2, 1) var(--af-stroke-delay, 120ms) forwards;
 }
 
 .af-splash-shimmer {
-  animation: afSplashShimmer 1100ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-shimmer-delay, 1300ms) forwards;
+  animation: afSplashShimmer 1100ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-shimmer-delay, 980ms) forwards;
 }
 
 .af-splash-dot {
   transform-box: fill-box;
   transform-origin: center;
-  animation: afSplashDotReveal 480ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-dot-delay, 1150ms) both;
+  animation: afSplashDotReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-dot-delay, 900ms) both;
 }
 
 .af-splash-editorial {
-  opacity: 0;
-  animation: afSplashEditorialIn 700ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-in-delay, 1800ms) forwards;
+  opacity: 1;
+  animation: afSplashEditorialIn 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--af-in-delay, 180ms) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -46,19 +46,31 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const isAnimated = !prefersReducedMotion && !isDisabledMotion && (launchMode === 'cinematic' || launchMode === 'signature');
   const showShimmer = isAnimated && launchMode === 'cinematic' && effectIntensity !== 'minimal';
 
-  // Phase timings aligned to the selected launch mode
+  // Phase timings aligned to the selected launch mode — immediately visible crest, zero blank lead-in
   const isSignature = launchMode === 'signature';
-  const diamondDelay = isSignature ? '180ms' : '420ms';
-  const diamondDur = isSignature ? '750ms' : '950ms';
-  const archDelay = isSignature ? '480ms' : '820ms';
-  const archDur = isSignature ? '620ms' : '780ms';
-  const barDelay = isSignature ? '760ms' : '1180ms';
-  const barDur = isSignature ? '380ms' : '460ms';
-  const dotDelay = isSignature ? '880ms' : '1320ms';
-  const shimmerDelay = '1350ms';
-  const wordmarkDelay = isSignature ? '1150ms' : '1780ms';
-  const taglineDelay = isSignature ? '1420ms' : '2120ms';
-  const developerDelay = isSignature ? '1780ms' : '2520ms';
+  const diamondDelay = isSignature ? '60ms' : '120ms';
+  const diamondDur = isSignature ? '650ms' : '820ms';
+  const archDelay = isSignature ? '260ms' : '420ms';
+  const archDur = isSignature ? '540ms' : '680ms';
+  const barDelay = isSignature ? '500ms' : '780ms';
+  const barDur = isSignature ? '340ms' : '420ms';
+  const dotDelay = isSignature ? '620ms' : '920ms';
+  const shimmerDelay = '640ms';
+  const wordmarkDelay = isSignature ? '120ms' : '180ms';
+  const taglineDelay = isSignature ? '190ms' : '280ms';
+  const developerDelay = isSignature ? '260ms' : '380ms';
+
+  // Instrument first splash frame timing for startup diagnostics
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const w = window as unknown as { __AFINITY_BOOT_MARKS__?: Record<string, number | string> };
+    w.__AFINITY_BOOT_MARKS__ = w.__AFINITY_BOOT_MARKS__ || {};
+    if (w.__AFINITY_BOOT_MARKS__.splashMounted === undefined) {
+      w.__AFINITY_BOOT_MARKS__.splashMounted = Math.round(
+        typeof performance !== 'undefined' ? performance.now() : Date.now()
+      );
+    }
+  }, []);
 
   // Enforce selected minimum launch duration in parallel with real vault initialization
   useEffect(() => {
@@ -84,15 +96,23 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   useEffect(() => {
     if (!minElapsed || !isReady || finishedRef.current) return;
 
+    const recordDismiss = () => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = now - mountTimeRef.current;
+      if (typeof window !== 'undefined') {
+        const w = window as unknown as {
+          __AFINITY_LAST_SPLASH_MS__?: number;
+          __AFINITY_BOOT_MARKS__?: Record<string, number | string>;
+        };
+        w.__AFINITY_LAST_SPLASH_MS__ = Math.round(elapsed);
+        w.__AFINITY_BOOT_MARKS__ = w.__AFINITY_BOOT_MARKS__ || {};
+        w.__AFINITY_BOOT_MARKS__.splashDismissed = Math.round(now);
+      }
+    };
+
     if (exitDurationMs === 0) {
       finishedRef.current = true;
-      const elapsed =
-        (typeof performance !== 'undefined' ? performance.now() : Date.now()) -
-        mountTimeRef.current;
-      if (typeof window !== 'undefined') {
-        (window as unknown as { __AFINITY_LAST_SPLASH_MS__?: number }).__AFINITY_LAST_SPLASH_MS__ =
-          Math.round(elapsed);
-      }
+      recordDismiss();
       onFinish();
       return;
     }
@@ -101,13 +121,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     const finishTimer = setTimeout(() => {
       if (!finishedRef.current) {
         finishedRef.current = true;
-        const elapsed =
-          (typeof performance !== 'undefined' ? performance.now() : Date.now()) -
-          mountTimeRef.current;
-        if (typeof window !== 'undefined') {
-          (window as unknown as { __AFINITY_LAST_SPLASH_MS__?: number }).__AFINITY_LAST_SPLASH_MS__ =
-            Math.round(elapsed);
-        }
+        recordDismiss();
         onFinish();
       }
     }, exitDurationMs);
@@ -198,6 +212,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
             aria-hidden="true"
             className="w-16 h-16 sm:w-20 sm:h-20 relative z-10"
           >
+            {/* Continuous base silhouette so the crest never vanishes during handoff */}
+            {isAnimated && (
+              <g opacity="0.34">
+                <path d="M18 2.75L33.25 18L18 33.25L2.75 18L18 2.75Z" stroke="var(--color-border-strong)" strokeWidth="1.25" />
+                <path d="M11.75 24.5L18 10.25L24.25 24.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="square" strokeLinejoin="miter" />
+                <path d="M13.9 20.4H22.1" stroke="var(--color-accent-primary-hover)" strokeWidth="1.9" strokeLinecap="square" />
+              </g>
+            )}
             {/* Outer architectural diamond crest (perimeter ≈ 86.3) */}
             <path
               d="M18 2.75L33.25 18L18 33.25L2.75 18L18 2.75Z"

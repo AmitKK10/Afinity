@@ -1,0 +1,362 @@
+{
+  "cinematicBootMarks": {
+    "htmlParsed": 74,
+    "themeHydrated": 76,
+    "resolvedTheme": "titanium_dark",
+    "resolvedMode": "dark",
+    "launchMode": "cinematic",
+    "splashMounted": 1730,
+    "reactMounted": 1737,
+    "vaultReady": 2567,
+    "splashDismissed": 6253
+  },
+  "filmstrip": [
+    {
+      "elapsedMs": 255,
+      "targetMs": 0,
+      "bootShell": true,
+      "booting": "true",
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": null,
+      "devOp": null,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 474,
+      "targetMs": 100,
+      "bootShell": true,
+      "booting": "true",
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": null,
+      "devOp": null,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 856,
+      "targetMs": 250,
+      "bootShell": true,
+      "booting": "true",
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": null,
+      "devOp": null,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 1085,
+      "targetMs": 500,
+      "bootShell": true,
+      "booting": "true",
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": null,
+      "devOp": null,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 1733,
+      "targetMs": 1000,
+      "bootShell": false,
+      "booting": "true",
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 0.92,
+      "devOp": 0.92,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 2665,
+      "targetMs": 2000,
+      "bootShell": false,
+      "booting": null,
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 1,
+      "devOp": 0.999972,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 4348,
+      "targetMs": 3000,
+      "bootShell": false,
+      "booting": null,
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 1,
+      "devOp": 1,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 4577,
+      "targetMs": 4000,
+      "bootShell": false,
+      "booting": null,
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 1,
+      "devOp": 1,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 5190,
+      "targetMs": 5000,
+      "bootShell": false,
+      "booting": null,
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 1,
+      "devOp": 1,
+      "bg": "rgb(17, 15, 13)"
+    },
+    {
+      "elapsedMs": 6210,
+      "targetMs": 6000,
+      "bootShell": false,
+      "booting": null,
+      "hasBrandText": true,
+      "hasDevText": true,
+      "h1Op": 1,
+      "devOp": 1,
+      "bg": "rgb(17, 15, 13)"
+    }
+  ],
+  "launchModes": {
+    "cinematic": {
+      "firstUsable": 5854,
+      "splashMounted": 1249,
+      "vaultReady": 2010,
+      "splashDismissed": 5691,
+      "splashDwellMs": 4442,
+      "extraHoldAfterReadyMs": 3681
+    },
+    "signature": {
+      "firstUsable": 4895,
+      "splashMounted": 1258,
+      "vaultReady": 1966,
+      "splashDismissed": 4830,
+      "splashDwellMs": 3572,
+      "extraHoldAfterReadyMs": 2864
+    },
+    "minimal": {
+      "htmlParsed": 88,
+      "themeHydrated": 89,
+      "resolvedTheme": "titanium_dark",
+      "resolvedMode": "dark",
+      "launchMode": "minimal",
+      "splashMounted": 1700,
+      "reactMounted": 1703,
+      "vaultReady": 2568,
+      "splashDismissed": 4333,
+      "firstUsableFrame": 4437,
+      "splashDwellMs": 2633,
+      "pass": false
+    },
+    "instant": {
+      "firstUsable": 2212,
+      "splashMounted": 1179,
+      "vaultReady": 1864,
+      "splashDismissed": 1839,
+      "splashDwellMs": 660,
+      "extraHoldAfterReadyMs": 0
+    }
+  },
+  "reducedMotion": {
+    "htmlParsed": 23,
+    "themeHydrated": 24,
+    "resolvedTheme": "titanium_dark",
+    "resolvedMode": "dark",
+    "launchMode": "cinematic",
+    "splashMounted": 1255,
+    "reactMounted": 1262,
+    "vaultReady": 1998,
+    "splashDismissed": 2649,
+    "firstUsableFrame": 2966
+  },
+  "dbInfo": {
+    "rawVersion": 110,
+    "storeCount": 20,
+    "stores": [
+      "auditEvents",
+      "balanceHistory",
+      "bankAccounts",
+      "banks",
+      "cashHoldings",
+      "cashflowTransactions",
+      "creditCardPayments",
+      "creditCards",
+      "creditLimitGroups",
+      "fixedDeposits",
+      "investmentHoldings",
+      "ipoApplications",
+      "khatabookEntries",
+      "settings",
+      "sips",
+      "snapshots",
+      "transactionCategories",
+      "transfers",
+      "walletTransactions",
+      "wallets"
+    ]
+  },
+  "overflowReport": [
+    {
+      "viewport": "320x740",
+      "route": "/",
+      "scrollW": 320,
+      "innerW": 320,
+      "overflow": false
+    },
+    {
+      "viewport": "320x740",
+      "route": "/cashflow",
+      "scrollW": 320,
+      "innerW": 320,
+      "overflow": false
+    },
+    {
+      "viewport": "360x800",
+      "route": "/",
+      "scrollW": 360,
+      "innerW": 360,
+      "overflow": false
+    },
+    {
+      "viewport": "360x800",
+      "route": "/cashflow",
+      "scrollW": 360,
+      "innerW": 360,
+      "overflow": false
+    },
+    {
+      "viewport": "390x844",
+      "route": "/",
+      "scrollW": 390,
+      "innerW": 390,
+      "overflow": false
+    },
+    {
+      "viewport": "390x844",
+      "route": "/cashflow",
+      "scrollW": 390,
+      "innerW": 390,
+      "overflow": false
+    },
+    {
+      "viewport": "412x915",
+      "route": "/",
+      "scrollW": 412,
+      "innerW": 412,
+      "overflow": false
+    },
+    {
+      "viewport": "412x915",
+      "route": "/cashflow",
+      "scrollW": 412,
+      "innerW": 412,
+      "overflow": false
+    },
+    {
+      "viewport": "430x932",
+      "route": "/",
+      "scrollW": 430,
+      "innerW": 430,
+      "overflow": false
+    },
+    {
+      "viewport": "430x932",
+      "route": "/cashflow",
+      "scrollW": 430,
+      "innerW": 430,
+      "overflow": false
+    },
+    {
+      "viewport": "768x1024",
+      "route": "/",
+      "scrollW": 768,
+      "innerW": 768,
+      "overflow": false
+    },
+    {
+      "viewport": "768x1024",
+      "route": "/cashflow",
+      "scrollW": 768,
+      "innerW": 768,
+      "overflow": false
+    },
+    {
+      "viewport": "1024x768",
+      "route": "/",
+      "scrollW": 1024,
+      "innerW": 1024,
+      "overflow": false
+    },
+    {
+      "viewport": "1024x768",
+      "route": "/cashflow",
+      "scrollW": 1024,
+      "innerW": 1024,
+      "overflow": false
+    },
+    {
+      "viewport": "1280x800",
+      "route": "/",
+      "scrollW": 1280,
+      "innerW": 1280,
+      "overflow": false
+    },
+    {
+      "viewport": "1280x800",
+      "route": "/cashflow",
+      "scrollW": 1280,
+      "innerW": 1280,
+      "overflow": false
+    },
+    {
+      "viewport": "1440x900",
+      "route": "/",
+      "scrollW": 1440,
+      "innerW": 1440,
+      "overflow": false
+    },
+    {
+      "viewport": "1440x900",
+      "route": "/cashflow",
+      "scrollW": 1440,
+      "innerW": 1440,
+      "overflow": false
+    }
+  ],
+  "targetedRerun": {
+    "minimal": {
+      "htmlParsed": 88,
+      "themeHydrated": 89,
+      "resolvedTheme": "titanium_dark",
+      "resolvedMode": "dark",
+      "launchMode": "minimal",
+      "splashMounted": 1700,
+      "reactMounted": 1703,
+      "vaultReady": 2568,
+      "splashDismissed": 4333,
+      "firstUsableFrame": 4437,
+      "splashDwellMs": 2633,
+      "pass": false
+    },
+    "emptyVault": {
+      "hasZero": true,
+      "hasNoDemoCashflow": true,
+      "hasNoDemoCards": true,
+      "pass": true
+    },
+    "bankDelete": {
+      "existedBefore": true,
+      "clickedMenu": true,
+      "clickedDelete": true,
+      "clickedConfirm": true,
+      "existsAfter": false,
+      "unusedZeroAccountDeleted": true,
+      "pass": true
+    }
+  }
+}

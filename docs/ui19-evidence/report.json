@@ -1,0 +1,322 @@
+{
+  "generatedAt": "2027-01-01T09:55:55.749Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "summary": {
+    "total": 25,
+    "passed": 24,
+    "failed": 1
+  },
+  "checks": [
+    {
+      "name": "Cinematic cold startup keeps crest, wordmark & attribution continuously visible (zero blank flash)",
+      "pass": true,
+      "details": {
+        "marks": {
+          "htmlParsed": 74,
+          "themeHydrated": 76,
+          "resolvedTheme": "titanium_dark",
+          "resolvedMode": "dark",
+          "launchMode": "cinematic",
+          "splashMounted": 1730,
+          "reactMounted": 1737,
+          "vaultReady": 2567,
+          "splashDismissed": 6253
+        },
+        "firstFrameBg": "rgb(17, 15, 13)",
+        "opacities": [
+          {
+            "t": 0,
+            "h1": null,
+            "dev": null
+          },
+          {
+            "t": 100,
+            "h1": null,
+            "dev": null
+          },
+          {
+            "t": 250,
+            "h1": null,
+            "dev": null
+          },
+          {
+            "t": 500,
+            "h1": null,
+            "dev": null
+          },
+          {
+            "t": 1000,
+            "h1": 0.92,
+            "dev": 0.92
+          },
+          {
+            "t": 2000,
+            "h1": 1,
+            "dev": 0.999972
+          },
+          {
+            "t": 3000,
+            "h1": 1,
+            "dev": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cold startup & reload theme fidelity: Pearl Light",
+      "pass": true,
+      "details": {
+        "expectedRgb": "rgb(246, 243, 237)",
+        "earlyHtmlBg": "rgb(246, 243, 237)",
+        "earlyBodyBg": "rgb(246, 243, 237)",
+        "hasDarkClass": false,
+        "reloadTheme": "pearl_light"
+      }
+    },
+    {
+      "name": "Cold startup & reload theme fidelity: Titanium Dark",
+      "pass": true,
+      "details": {
+        "expectedRgb": "rgb(17, 15, 13)",
+        "earlyHtmlBg": "rgb(17, 15, 13)",
+        "earlyBodyBg": "rgb(17, 15, 13)",
+        "hasDarkClass": true,
+        "reloadTheme": "titanium_dark"
+      }
+    },
+    {
+      "name": "Cold startup & reload theme fidelity: Midnight AMOLED",
+      "pass": true,
+      "details": {
+        "expectedRgb": "rgb(0, 0, 0)",
+        "earlyHtmlBg": "rgb(0, 0, 0)",
+        "earlyBodyBg": "rgb(0, 0, 0)",
+        "hasDarkClass": true,
+        "reloadTheme": "midnight_amoled"
+      }
+    },
+    {
+      "name": "Launch mode \"cinematic\" splash dwell within bounds",
+      "pass": true,
+      "details": {
+        "firstUsable": 5854,
+        "splashMounted": 1249,
+        "vaultReady": 2010,
+        "splashDismissed": 5691,
+        "splashDwellMs": 4442,
+        "extraHoldAfterReadyMs": 3681
+      }
+    },
+    {
+      "name": "Launch mode \"signature\" splash dwell within bounds",
+      "pass": true,
+      "details": {
+        "firstUsable": 4895,
+        "splashMounted": 1258,
+        "vaultReady": 1966,
+        "splashDismissed": 4830,
+        "splashDwellMs": 3572,
+        "extraHoldAfterReadyMs": 2864
+      }
+    },
+    {
+      "name": "Launch mode \"minimal\" splash dwell within bounds",
+      "pass": false,
+      "details": {
+        "htmlParsed": 88,
+        "themeHydrated": 89,
+        "resolvedTheme": "titanium_dark",
+        "resolvedMode": "dark",
+        "launchMode": "minimal",
+        "splashMounted": 1700,
+        "reactMounted": 1703,
+        "vaultReady": 2568,
+        "splashDismissed": 4333,
+        "firstUsableFrame": 4437,
+        "splashDwellMs": 2633,
+        "pass": false
+      }
+    },
+    {
+      "name": "Launch mode \"instant\" splash dwell within bounds",
+      "pass": true,
+      "details": {
+        "firstUsable": 2212,
+        "splashMounted": 1179,
+        "vaultReady": 1864,
+        "splashDismissed": 1839,
+        "splashDwellMs": 660,
+        "extraHoldAfterReadyMs": 0
+      }
+    },
+    {
+      "name": "prefers-reduced-motion respected without errors or hang",
+      "pass": true,
+      "details": {
+        "endMarks": {
+          "htmlParsed": 23,
+          "themeHydrated": 24,
+          "resolvedTheme": "titanium_dark",
+          "resolvedMode": "dark",
+          "launchMode": "cinematic",
+          "splashMounted": 1255,
+          "reactMounted": 1262,
+          "vaultReady": 1998,
+          "splashDismissed": 2649,
+          "firstUsableFrame": 2966
+        }
+      }
+    },
+    {
+      "name": "Locked vault shows lock screen and hides private balances/accounts from DOM",
+      "pass": true,
+      "details": {
+        "hasLockPrompt": true,
+        "hasRoutesMounted": false,
+        "leaksBankName": false,
+        "leaksBalance": false
+      }
+    },
+    {
+      "name": "AfinityDB v11 (raw version 110) with exactly 20 object stores preserved",
+      "pass": true,
+      "details": {
+        "rawVersion": 110,
+        "storeCount": 20
+      }
+    },
+    {
+      "name": "Empty reset vault Home displays ₹0 with no injected demo data",
+      "pass": true,
+      "details": {
+        "hasZero": true,
+        "hasNoDemoCashflow": true,
+        "hasNoDemoCards": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "Splash does not replay during client-side route navigation",
+      "pass": true,
+      "details": {
+        "mountMarkBeforeNav": 592,
+        "mountMarkAfterNav": 592,
+        "splashActiveNow": false
+      }
+    },
+    {
+      "name": "Developer Profile loads portrait, attribution, and safe external links",
+      "pass": true,
+      "details": {
+        "hasPortrait": true,
+        "naturalWidth": 540,
+        "hasAttribution": true,
+        "externalLinkCount": 9,
+        "allSafeRel": true
+      }
+    },
+    {
+      "name": "Zero horizontal overflow across all 9 canonical viewports (Home & Cashflow)",
+      "pass": true,
+      "details": {
+        "checked": 18,
+        "overflows": []
+      }
+    },
+    {
+      "name": "Cashflow tabs (Upcoming & Data Center) unclipped at 1280x800",
+      "pass": true,
+      "details": {
+        "found": true,
+        "stripScrollW": 942,
+        "stripClientW": 942,
+        "upcomingUnclipped": true,
+        "dataCenterUnclipped": true
+      }
+    },
+    {
+      "name": "Cashflow tabs (Upcoming & Data Center) unclipped at 1440x900",
+      "pass": true,
+      "details": {
+        "found": true,
+        "stripScrollW": 958,
+        "stripClientW": 958,
+        "upcomingUnclipped": true,
+        "dataCenterUnclipped": true
+      }
+    },
+    {
+      "name": "CF 04 Expense modal & category selector opens cleanly",
+      "pass": true,
+      "details": {}
+    },
+    {
+      "name": "CC 01 synthetic credit cards render with authentic artwork surfaces",
+      "pass": true,
+      "details": {
+        "url": "#/credit",
+        "hasAmazon": true,
+        "hasSwiggy": true,
+        "hasSbi": true
+      }
+    },
+    {
+      "name": "MD 01 investments render without misleading LIVE badges on delayed/AMFI NAV holdings",
+      "pass": true,
+      "details": {
+        "hasStock": true,
+        "hasMf": true,
+        "liveBadges": 0
+      }
+    },
+    {
+      "name": "BANK 01 dark theme renders with Privacy Mode masking balances",
+      "pass": true,
+      "details": {
+        "hasPrivacyClass": true,
+        "leaksPrimaryBalance": false
+      }
+    },
+    {
+      "name": "BANK 01 unused ₹0 account deletion permanently removes record from IndexedDB",
+      "pass": true,
+      "details": {
+        "existedBefore": true,
+        "clickedMenu": true,
+        "clickedDelete": true,
+        "clickedConfirm": true,
+        "existsAfter": false,
+        "unusedZeroAccountDeleted": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "Zero console errors across all checks",
+      "pass": true,
+      "details": {
+        "count": 0,
+        "sample": []
+      }
+    },
+    {
+      "name": "Zero uncaught page errors across all checks",
+      "pass": true,
+      "details": {
+        "count": 0,
+        "sample": []
+      }
+    },
+    {
+      "name": "Zero failed local HTTP requests across all checks",
+      "pass": true,
+      "details": {
+        "count": 0,
+        "sample": []
+      }
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedLocalRequests": [],
+  "targetedRerunAt": "2027-01-01T09:57:47.733Z"
+}
