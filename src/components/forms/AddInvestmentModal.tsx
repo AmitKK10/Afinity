@@ -11,7 +11,8 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { formatRupee, formatPercentage } from '../../utils/formatters';
-import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
+import { resolveUnlistedSecurity, searchInstruments, InstrumentSearchResult } from '../../services/marketPrice/indianMarketDirectory';
+import { getCorporateActionRemap } from '../../services/marketPrice/marketSession';
 import { cn } from '../../utils/cn';
 
 interface AddInvestmentModalProps {
@@ -21,15 +22,16 @@ interface AddInvestmentModalProps {
 }
 
 const INDIAN_PRESETS = [
-  { name: 'SBI Small Cap Fund Direct-G', symbol: '125497', type: 'mutual_fund' as const, broker: 'Groww', price: 182.4, avg: 145.0, qty: 350 },
-  { name: 'SBI Nifty 50 ETF', symbol: 'SETFNIF50', type: 'etf' as const, broker: 'Zerodha', price: 264.0, avg: 242.0, qty: 100 },
-  { name: 'Nippon India ETF Nifty BeES', symbol: 'NIFTYBEES', type: 'etf' as const, broker: 'Groww', price: 268.5, avg: 245.0, qty: 100 },
-  { name: 'Tata Motors Ltd', symbol: 'TATAMOTORS', type: 'stock' as const, broker: 'Groww', price: 1025, avg: 840, qty: 50 },
-  { name: 'Infosys Limited', symbol: 'INFY', type: 'stock' as const, broker: 'Zerodha', price: 1820, avg: 1480, qty: 25 },
-  { name: 'Parag Parikh Flexi Cap Fund', symbol: '122639', type: 'mutual_fund' as const, broker: 'Groww', price: 82.5, avg: 65.0, qty: 1000 },
-  { name: 'Nippon India ETF Gold BeES', symbol: 'GOLDBEES', type: 'etf' as const, broker: 'Zerodha', price: 69.8, avg: 58.2, qty: 500 },
-  { name: 'Reliance Industries', symbol: 'RELIANCE', type: 'stock' as const, broker: 'Groww', price: 3020, avg: 2650, qty: 20 },
-  { name: 'Sovereign Gold Bond 2028', symbol: 'SGB2028', type: 'gold' as const, broker: 'Direct', price: 8650, avg: 6200, qty: 5 },
+  { name: 'SBI Small Cap Fund - Direct Plan - Growth', symbol: '125497', type: 'mutual_fund' as const, exchange: 'AMFI' as const, broker: 'Groww', qty: 350 },
+  { name: 'SBI Nifty 50 ETF', symbol: 'SETFNIF50', type: 'etf' as const, exchange: 'NSE' as const, broker: 'Zerodha', qty: 100 },
+  { name: 'Nippon India ETF Nifty 50 BeES', symbol: 'NIFTYBEES', type: 'etf' as const, exchange: 'NSE' as const, bseCode: '590132', isin: 'INF204KB14I2', broker: 'Groww', qty: 100 },
+  { name: 'Tata Motors Passenger Vehicles Ltd', symbol: 'TMPV', type: 'stock' as const, exchange: 'NSE' as const, bseCode: '500570', isin: 'INE155A01022', broker: 'Groww', qty: 50 },
+  { name: 'Tata Motors Ltd (Commercial Vehicles)', symbol: 'TMCV', type: 'stock' as const, exchange: 'NSE' as const, bseCode: '544569', isin: 'INE1TAE01010', broker: 'Groww', qty: 50 },
+  { name: 'Infosys Limited', symbol: 'INFY', type: 'stock' as const, exchange: 'NSE' as const, bseCode: '500209', isin: 'INE009A01021', broker: 'Zerodha', qty: 25 },
+  { name: 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth', symbol: '122639', type: 'mutual_fund' as const, exchange: 'AMFI' as const, broker: 'Groww', qty: 1000 },
+  { name: 'Nippon India ETF Gold BeES', symbol: 'GOLDBEES', type: 'etf' as const, exchange: 'NSE' as const, bseCode: '590095', isin: 'INF204KB17I5', broker: 'Zerodha', qty: 500 },
+  { name: 'Reliance Industries Limited', symbol: 'RELIANCE', type: 'stock' as const, exchange: 'NSE' as const, bseCode: '500325', isin: 'INE002A01018', broker: 'Groww', qty: 20 },
+  { name: 'Sovereign Gold Bond 2028', symbol: 'SGB2028', type: 'gold' as const, exchange: 'MANUAL' as const, broker: 'Direct', qty: 5 },
 ];
 
 const inputClass =
@@ -46,14 +48,18 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
 
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
+  const [exchange, setExchange] = useState<'NSE' | 'BSE' | 'AMFI' | 'MANUAL'>('NSE');
+  const [bseCode, setBseCode] = useState('');
+  const [isin, setIsin] = useState('');
   const [type, setType] = useState<InvestmentType>('stock');
   const [broker, setBroker] = useState<string>('Groww');
   const [unitsHeld, setUnitsHeld] = useState('10');
   const [unit, setUnit] = useState<string>('UNIT');
-  const [averageBuyPrice, setAverageBuyPrice] = useState('1000');
-  const [currentPrice, setCurrentPrice] = useState('1200');
+  const [averageBuyPrice, setAverageBuyPrice] = useState('0');
+  const [currentPrice, setCurrentPrice] = useState('0');
   const [includeInNetWorth, setIncludeInNetWorth] = useState(true);
   const [notes, setNotes] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -83,15 +89,35 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
     type === 'gold' &&
     (name.toLowerCase().includes('sgb') || name.toLowerCase().includes('sovereign'));
 
+  const searchQuery = name.trim().length >= 2 ? name.trim() : symbol.trim();
+  const suggestions =
+    showSuggestions && (isStock || isETF || isMF)
+      ? searchInstruments(searchQuery, isStock ? 'stock' : isETF ? 'etf' : 'mutual_fund', 6)
+      : [];
+  const remapHint = getCorporateActionRemap(symbol) || getCorporateActionRemap(name);
+
+  const applySearchResult = (item: InstrumentSearchResult) => {
+    setName(item.name);
+    setSymbol(item.symbol);
+    setType(item.assetType === 'ETF' ? 'etf' : item.assetType === 'MUTUAL_FUND' ? 'mutual_fund' : 'stock');
+    setExchange(item.exchange);
+    setBseCode(item.bseCode || '');
+    setIsin(item.isin || '');
+    setUnit('UNIT');
+    setShowSuggestions(false);
+  };
+
   const applyPreset = (preset: (typeof INDIAN_PRESETS)[0]) => {
     setName(preset.name);
     setSymbol(preset.symbol);
     setType(preset.type);
+    setExchange(preset.exchange);
+    setBseCode('bseCode' in preset && preset.bseCode ? preset.bseCode : '');
+    setIsin('isin' in preset && preset.isin ? preset.isin : '');
     setBroker(preset.broker);
     setUnitsHeld(preset.qty.toString());
-    setAverageBuyPrice(preset.avg.toString());
-    setCurrentPrice(preset.price.toString());
     setUnit(preset.type === 'gold' && !preset.symbol.startsWith('SGB') ? 'GRAM' : 'UNIT');
+    setShowSuggestions(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -134,6 +160,16 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         name: name.trim(),
         displayName: name.trim(),
         symbol: symbol.toUpperCase().trim() || undefined,
+        schemeCode: isMF && /^\d{5,7}$/.test(symbol.trim()) ? symbol.trim() : undefined,
+        exchange: isUnlisted
+          ? 'MANUAL'
+          : isMF
+          ? 'AMFI'
+          : isStock || isETF
+          ? exchange
+          : 'MANUAL',
+        bseCode: bseCode.trim() || undefined,
+        isin: isin.toUpperCase().trim() || undefined,
         assetType: normAssetType as any,
         type: isUnlisted ? ('unlisted_equity' as any) : type,
         category: isUnlisted ? 'unlisted_equity' : type,
@@ -149,7 +185,7 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
         unrealizedProfitLoss: pnl,
         unrealizedProfitLossPercentage: pnlPct,
         priceSource: 'MANUAL',
-        priceStatus: isUnlisted ? 'unlisted' : undefined,
+        priceStatus: isUnlisted ? 'unlisted' : 'manual',
         priceFailureReason: isUnlisted
           ? 'Unlisted equity (Pre-IPO). Public market quote unavailable.'
           : undefined,
@@ -162,6 +198,8 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
       onSuccess?.(`Added holding: ${name.trim()}`);
       setName('');
       setSymbol('');
+      setBseCode('');
+      setIsin('');
       setNotes('');
       onClose();
     } catch (err: unknown) {
@@ -205,14 +243,14 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
           </div>
         </div>
 
-        <div>
+        <div className="relative">
           <label className={labelClass}>
             {isStock
-              ? 'Company Name *'
+              ? 'Company Name * (search by name, ticker, BSE code or ISIN)'
               : isETF
               ? 'ETF Name / Scheme *'
               : isMF
-              ? 'Fund Scheme Name *'
+              ? 'Fund Scheme Name * (search name or 6-digit AMFI code)'
               : 'Asset / Bond Name *'}
           </label>
           <input
@@ -220,20 +258,80 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
             required
             placeholder={
               isStock
-                ? 'e.g. Tata Motors or Infosys'
+                ? 'e.g. TMPV, TMCV, SBIN, 500112 or Infosys'
                 : isETF
-                ? 'e.g. Nippon India ETF Nifty BeES'
+                ? 'e.g. Nippon India ETF Nifty 50 BeES'
                 : isMF
-                ? 'e.g. Parag Parikh Flexi Cap Fund Direct-G'
+                ? 'e.g. Parag Parikh Flexi Cap Fund Direct-G or 122639'
                 : 'e.g. Sovereign Gold Bond 2028 or 24K Gold Coins'
             }
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setShowSuggestions(true);
+            }}
             className={inputClass}
           />
+
+          {suggestions.length > 0 && (
+            <div className="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-bg-modal)] shadow-xl overflow-hidden max-h-52 overflow-y-auto">
+              {suggestions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => applySearchResult(item)}
+                  className="w-full px-3 py-2.5 text-left hover:bg-[var(--color-bg-hover)] border-b border-[var(--color-divider)] last:border-b-0 flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-xs font-medium text-[var(--color-text-primary)] truncate">
+                      {item.name}
+                    </span>
+                    <span className="block text-[10px] text-[var(--color-text-dim)] truncate">
+                      {item.subtitle}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-[var(--color-accent-primary-hover)] shrink-0">
+                    {item.symbol}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {remapHint && (
+          <div className="p-3 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] space-y-2 text-[11px]">
+            <p className="font-semibold text-[var(--color-warning)]">
+              Corporate Action Remapping Required ({remapHint.legacySymbol})
+            </p>
+            <p className="text-[var(--color-text-secondary)] leading-relaxed">
+              {remapHint.summary}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {remapHint.candidates.map((c) => (
+                <button
+                  key={c.symbol}
+                  type="button"
+                  onClick={() => {
+                    setName(c.name);
+                    setSymbol(c.symbol);
+                    setExchange(c.exchange);
+                    setBseCode(c.bseCode);
+                    setIsin(c.isin);
+                    setType('stock');
+                    setShowSuggestions(false);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] font-semibold cursor-pointer hover:bg-[var(--color-bg-hover)]"
+                >
+                  Use {c.symbol} · BSE {c.bseCode}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <SelectField
               label="Asset Category"
@@ -271,18 +369,83 @@ export const AddInvestmentModal: React.FC<AddInvestmentModalProps> = ({
               triggerClassName="min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-xs"
             />
           </div>
+        </div>
 
+        {(isStock || isETF) ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelClass}>Ticker / Code</label>
+                <input
+                  type="text"
+                  placeholder={isETF ? 'NIFTYBEES' : 'RELIANCE'}
+                  value={symbol}
+                  onChange={(e) => setSymbol(e.target.value)}
+                  className={cn(inputClass, 'uppercase tabular-nums')}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Exchange</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['NSE', 'BSE'] as const).map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      aria-pressed={exchange === ex}
+                      onClick={() => setExchange(ex)}
+                      className={cn(
+                        'min-h-[42px] rounded-xl border text-xs font-semibold cursor-pointer transition-colors',
+                        exchange === ex
+                          ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                          : 'bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-[var(--color-text-muted)]'
+                      )}
+                    >
+                      {ex}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className={labelClass}>BSE Code (Opt.)</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="500112"
+                  value={bseCode}
+                  onChange={(e) => setBseCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className={cn(inputClass, 'tabular-nums')}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>ISIN (Opt.)</label>
+                <input
+                  type="text"
+                  maxLength={12}
+                  placeholder="INE062A01020"
+                  value={isin}
+                  onChange={(e) => setIsin(e.target.value.toUpperCase().slice(0, 12))}
+                  className={cn(inputClass, 'uppercase tabular-nums')}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
           <div>
-            <label className={labelClass}>Ticker / Code</label>
+            <label className={labelClass}>
+              {isMF ? 'AMFI Scheme Code' : 'Ticker / Code'}
+            </label>
             <input
               type="text"
-              placeholder={isETF ? 'NIFTYBEES' : isMF ? '122639' : 'RELIANCE'}
+              placeholder={isMF ? '122639' : 'SYMBOL'}
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
               className={cn(inputClass, 'uppercase tabular-nums')}
             />
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <div>

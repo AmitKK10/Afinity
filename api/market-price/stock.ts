@@ -13,6 +13,15 @@ export default async function handler(req: ApiRequestLike, res: ApiResponseLike)
   }
   const symbol = getQueryParam(req, 'symbol');
   const name = getQueryParam(req, 'name');
-  const result = await resolveStockQuote(symbol, name);
+  const exchange = getQueryParam(req, 'exchange');
+  const bseCode = getQueryParam(req, 'bseCode');
+  const isin = getQueryParam(req, 'isin');
+  const providerSymbol = getQueryParam(req, 'providerSymbol');
+  const result = await resolveStockQuote(symbol, name, {
+    exchange: exchange || undefined,
+    bseCode: bseCode || undefined,
+    isin: isin || undefined,
+    providerSymbol: providerSymbol || undefined,
+  });
   sendJson(res, result.status, result.payload);
 }

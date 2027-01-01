@@ -10,11 +10,14 @@
 export interface StockDirectoryItem {
   name: string;
   symbol: string;
+  bseCode?: string;
+  isin?: string;
   sector: string;
   exchange: 'NSE' | 'BSE';
   benchmarkPrice?: number;
   aliases?: string[];
   isEtf?: boolean;
+  isLegacySymbol?: boolean;
 }
 
 export interface MutualFundDirectoryItem {
@@ -38,17 +41,18 @@ export interface UnlistedSecurityItem {
  * Top NSE Equities with exact tickers, search aliases and realistic 2026 benchmark prices
  */
 export const INDIAN_STOCKS_DIRECTORY: StockDirectoryItem[] = [
-  { name: 'Reliance Industries Limited', symbol: 'RELIANCE', sector: 'Energy & Conglomerate', exchange: 'NSE', benchmarkPrice: 3020, aliases: ['RIL', 'RELIANCE IND'] },
-  { name: 'Tata Consultancy Services', symbol: 'TCS', sector: 'Information Technology', exchange: 'NSE', benchmarkPrice: 4250, aliases: ['TATA CONSULTANCY'] },
-  { name: 'HDFC Bank Limited', symbol: 'HDFCBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1650, aliases: ['HDFC', 'HDFC BANK'] },
-  { name: 'Infosys Limited', symbol: 'INFY', sector: 'Information Technology', exchange: 'NSE', benchmarkPrice: 1820, aliases: ['INFOSYS'] },
-  { name: 'ICICI Bank Limited', symbol: 'ICICIBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1240, aliases: ['ICICI'] },
-  { name: 'State Bank of India', symbol: 'SBIN', sector: 'Public Sector Banking', exchange: 'NSE', benchmarkPrice: 830, aliases: ['STATE BANK OF INDIA', 'STATE BANK', 'SBIN'] },
-  { name: 'SBI Cards and Payment Services Limited', symbol: 'SBICARD', sector: 'Financial Services / Credit Cards', exchange: 'NSE', benchmarkPrice: 680, aliases: ['SBICARD', 'SBI CARD', 'SBI CARDS', 'SBI CARDS AND PAYMENT SERVICES'] },
-  { name: 'Bharti Airtel Limited', symbol: 'BHARTIARTL', sector: 'Telecommunications', exchange: 'NSE', benchmarkPrice: 1540, aliases: ['AIRTEL', 'BHARTI'] },
-  { name: 'Tata Motors Limited', symbol: 'TATAMOTORS', sector: 'Automobile', exchange: 'NSE', benchmarkPrice: 1025, aliases: ['TATA MOTORS', 'TATAMTR'] },
-  { name: 'ITC Limited', symbol: 'ITC', sector: 'FMCG & Diversified', exchange: 'NSE', benchmarkPrice: 510, aliases: ['ITC LTD'] },
-  { name: 'Larsen & Toubro Limited', symbol: 'LT', sector: 'Engineering & Infrastructure', exchange: 'NSE', benchmarkPrice: 3680, aliases: ['L&T', 'LARSEN'] },
+  { name: 'Reliance Industries Limited', symbol: 'RELIANCE', bseCode: '500325', isin: 'INE002A01018', sector: 'Energy & Conglomerate', exchange: 'NSE', aliases: ['RIL', 'RELIANCE IND'] },
+  { name: 'Tata Consultancy Services', symbol: 'TCS', bseCode: '532540', isin: 'INE467B01029', sector: 'Information Technology', exchange: 'NSE', aliases: ['TATA CONSULTANCY'] },
+  { name: 'HDFC Bank Limited', symbol: 'HDFCBANK', bseCode: '500180', isin: 'INE040A01034', sector: 'Banking & Financials', exchange: 'NSE', aliases: ['HDFC', 'HDFC BANK'] },
+  { name: 'Infosys Limited', symbol: 'INFY', bseCode: '500209', isin: 'INE009A01021', sector: 'Information Technology', exchange: 'NSE', aliases: ['INFOSYS'] },
+  { name: 'ICICI Bank Limited', symbol: 'ICICIBANK', bseCode: '532174', isin: 'INE090A01021', sector: 'Banking & Financials', exchange: 'NSE', aliases: ['ICICI'] },
+  { name: 'State Bank of India', symbol: 'SBIN', bseCode: '500112', isin: 'INE062A01020', sector: 'Public Sector Banking', exchange: 'NSE', aliases: ['STATE BANK OF INDIA', 'STATE BANK', 'SBIN'] },
+  { name: 'SBI Cards and Payment Services Limited', symbol: 'SBICARD', bseCode: '543066', isin: 'INE018E01016', sector: 'Financial Services / Credit Cards', exchange: 'NSE', aliases: ['SBICARD', 'SBI CARD', 'SBI CARDS', 'SBI CARDS AND PAYMENT SERVICES'] },
+  { name: 'Bharti Airtel Limited', symbol: 'BHARTIARTL', bseCode: '532454', isin: 'INE397D01024', sector: 'Telecommunications', exchange: 'NSE', aliases: ['AIRTEL', 'BHARTI'] },
+  { name: 'Tata Motors Passenger Vehicles Limited', symbol: 'TMPV', bseCode: '500570', isin: 'INE155A01022', sector: 'Automobile (PV, EV & JLR)', exchange: 'NSE', aliases: ['TMPV', 'TATA MOTORS PV', 'TATA MOTORS PASSENGER VEHICLES'] },
+  { name: 'Tata Motors Limited (Commercial Vehicles)', symbol: 'TMCV', bseCode: '544569', isin: 'INE1TAE01010', sector: 'Automobile (Commercial Vehicles)', exchange: 'NSE', aliases: ['TMCV', 'TML CV', 'TATA MOTORS CV', 'TATA MOTORS COMMERCIAL VEHICLES'] },
+  { name: 'ITC Limited', symbol: 'ITC', bseCode: '500875', isin: 'INE154A01025', sector: 'FMCG & Diversified', exchange: 'NSE', aliases: ['ITC LTD'] },
+  { name: 'Larsen & Toubro Limited', symbol: 'LT', bseCode: '500510', isin: 'INE018A01030', sector: 'Engineering & Infrastructure', exchange: 'NSE', aliases: ['L&T', 'LARSEN'] },
   { name: 'Hindustan Unilever Limited', symbol: 'HINDUNILVR', sector: 'FMCG', exchange: 'NSE', benchmarkPrice: 2780, aliases: ['HUL', 'HINDUSTAN UNILEVER'] },
   { name: 'Kotak Mahindra Bank', symbol: 'KOTAKBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1820, aliases: ['KOTAK', 'KOTAK MAHINDRA'] },
   { name: 'Axis Bank Limited', symbol: 'AXISBANK', sector: 'Banking & Financials', exchange: 'NSE', benchmarkPrice: 1190, aliases: ['AXIS', 'AXIS BANK'] },
@@ -127,9 +131,9 @@ export const INDIAN_STOCKS_DIRECTORY: StockDirectoryItem[] = [
  * Top Exchange Traded Funds (ETFs) in India with accurate symbols and benchmarks
  */
 export const INDIAN_ETFS_DIRECTORY: StockDirectoryItem[] = [
-  { name: 'Nippon India ETF Nifty 50 BeES', symbol: 'NIFTYBEES', sector: 'Large Cap Index ETF', exchange: 'NSE', benchmarkPrice: 268.5, isEtf: true, aliases: ['NIFTY BEES', 'NIFTYBEES', 'NIPPON NIFTY 50 ETF'] },
-  { name: 'Nippon India ETF Nifty Bank BeES', symbol: 'BANKBEES', sector: 'Banking Sector ETF', exchange: 'NSE', benchmarkPrice: 520.4, isEtf: true, aliases: ['BANK BEES', 'BANKBEES', 'NIPPON BANK ETF'] },
-  { name: 'Nippon India ETF Gold BeES', symbol: 'GOLDBEES', sector: 'Precious Metals ETF', exchange: 'NSE', benchmarkPrice: 69.8, isEtf: true, aliases: ['GOLD BEES', 'GOLDBEES', 'NIPPON GOLD'] },
+  { name: 'Nippon India ETF Nifty 50 BeES', symbol: 'NIFTYBEES', bseCode: '590132', isin: 'INF204KB14I2', sector: 'Large Cap Index ETF', exchange: 'NSE', isEtf: true, aliases: ['NIFTY BEES', 'NIFTYBEES', 'NIPPON NIFTY 50 ETF'] },
+  { name: 'Nippon India ETF Nifty Bank BeES', symbol: 'BANKBEES', sector: 'Banking Sector ETF', exchange: 'NSE', isEtf: true, aliases: ['BANK BEES', 'BANKBEES', 'NIPPON BANK ETF'] },
+  { name: 'Nippon India ETF Gold BeES', symbol: 'GOLDBEES', bseCode: '590095', isin: 'INF204KB17I5', sector: 'Precious Metals ETF', exchange: 'NSE', isEtf: true, aliases: ['GOLD BEES', 'GOLDBEES', 'NIPPON GOLD'] },
   { name: 'Nippon India Silver ETF', symbol: 'SILVERBEES', sector: 'Precious Metals ETF', exchange: 'NSE', benchmarkPrice: 94.2, isEtf: true, aliases: ['SILVER BEES', 'SILVERBEES', 'NIPPON SILVER'] },
   { name: 'Nippon India ETF Nifty IT', symbol: 'ITBEES', sector: 'IT Sector ETF', exchange: 'NSE', benchmarkPrice: 42.5, isEtf: true, aliases: ['IT BEES', 'ITBEES'] },
   { name: 'Nippon India ETF Nifty Next 50 Junior BeES', symbol: 'JUNIORBEES', sector: 'Mid/Large Cap ETF', exchange: 'NSE', benchmarkPrice: 745.0, isEtf: true, aliases: ['JUNIOR BEES', 'JUNIORBEES'] },
@@ -754,4 +758,123 @@ export function resolveMutualFundPreset(input: string): MutualFundDirectoryItem 
   }
 
   return undefined;
+}
+
+export interface InstrumentSearchResult {
+  id: string;
+  assetType: 'STOCK' | 'ETF' | 'MUTUAL_FUND';
+  name: string;
+  symbol: string;
+  exchange: 'NSE' | 'BSE' | 'AMFI';
+  bseCode?: string;
+  isin?: string;
+  schemeCode?: string;
+  plan?: 'Direct' | 'Regular';
+  option?: 'Growth' | 'IDCW';
+  subtitle: string;
+}
+
+export function extractMfPlanOption(schemeName: string): {
+  plan?: 'Direct' | 'Regular';
+  option?: 'Growth' | 'IDCW';
+} {
+  const lower = (schemeName || '').toLowerCase();
+  const plan = lower.includes('direct') ? 'Direct' : lower.includes('regular') ? 'Regular' : undefined;
+  const option = lower.includes('growth')
+    ? 'Growth'
+    : lower.includes('idcw') || lower.includes('dividend')
+    ? 'IDCW'
+    : undefined;
+  return { plan, option };
+}
+
+/**
+ * Fast local directory search across stocks, ETFs, and mutual funds.
+ * Matches name, symbol, BSE scrip code, ISIN, or AMFI scheme code.
+ */
+export function searchInstruments(
+  query: string,
+  filterType?: 'stock' | 'etf' | 'mutual_fund' | 'all',
+  limit: number = 12
+): InstrumentSearchResult[] {
+  const q = (query || '').trim().toLowerCase();
+  if (q.length < 2) return [];
+
+  const results: InstrumentSearchResult[] = [];
+
+  if (!filterType || filterType === 'all' || filterType === 'stock') {
+    for (const s of INDIAN_STOCKS_DIRECTORY) {
+      const match =
+        s.symbol.toLowerCase().includes(q) ||
+        s.name.toLowerCase().includes(q) ||
+        (s.bseCode && s.bseCode.includes(q)) ||
+        (s.isin && s.isin.toLowerCase().includes(q)) ||
+        s.aliases?.some((a) => a.toLowerCase().includes(q));
+      if (match) {
+        results.push({
+          id: `STOCK:${s.symbol}`,
+          assetType: 'STOCK',
+          name: s.name,
+          symbol: s.symbol,
+          exchange: s.exchange,
+          bseCode: s.bseCode,
+          isin: s.isin,
+          subtitle: [s.exchange, s.bseCode ? `BSE ${s.bseCode}` : undefined, s.sector]
+            .filter(Boolean)
+            .join(' · '),
+        });
+      }
+      if (results.length >= limit) break;
+    }
+  }
+
+  if (results.length < limit && (!filterType || filterType === 'all' || filterType === 'etf')) {
+    for (const e of INDIAN_ETFS_DIRECTORY) {
+      const match =
+        e.symbol.toLowerCase().includes(q) ||
+        e.name.toLowerCase().includes(q) ||
+        (e.bseCode && e.bseCode.includes(q)) ||
+        (e.isin && e.isin.toLowerCase().includes(q)) ||
+        e.aliases?.some((a) => a.toLowerCase().includes(q));
+      if (match) {
+        results.push({
+          id: `ETF:${e.symbol}`,
+          assetType: 'ETF',
+          name: e.name,
+          symbol: e.symbol,
+          exchange: e.exchange,
+          bseCode: e.bseCode,
+          isin: e.isin,
+          subtitle: [e.exchange, 'ETF', e.sector].filter(Boolean).join(' · '),
+        });
+      }
+      if (results.length >= limit) break;
+    }
+  }
+
+  if (results.length < limit && (!filterType || filterType === 'all' || filterType === 'mutual_fund')) {
+    for (const mf of POPULAR_MUTUAL_FUNDS) {
+      const match =
+        mf.name.toLowerCase().includes(q) ||
+        mf.schemeCode.includes(q) ||
+        mf.aliases?.some((a) => a.toLowerCase().includes(q));
+      if (match) {
+        const { plan, option } = extractMfPlanOption(mf.name);
+        results.push({
+          id: `MF:${mf.schemeCode}`,
+          assetType: 'MUTUAL_FUND',
+          name: mf.name,
+          symbol: mf.schemeCode,
+          exchange: 'AMFI',
+          schemeCode: mf.schemeCode,
+          plan,
+          option,
+          subtitle: [`AMFI ${mf.schemeCode}`, mf.category, plan, option].filter(Boolean).join(' · '),
+        });
+      }
+      if (results.length >= limit) break;
+    }
+  }
+
+  return results;
 }

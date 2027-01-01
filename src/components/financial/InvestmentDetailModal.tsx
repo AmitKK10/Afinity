@@ -27,6 +27,7 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
+import { getCorporateActionRemap } from '../../services/marketPrice/marketSession';
 import { cn } from '../../utils/cn';
 
 interface InvestmentDetailModalProps {
@@ -108,6 +109,7 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
   const isArchived = holding.status === 'archived';
   const isFailed = !isUnlisted && holding.priceStatus === 'failed';
   const isStale = !isUnlisted && holding.priceStatus === 'stale';
+  const remapHint = getCorporateActionRemap(holding.symbol);
 
   const assetLabel = isStock
     ? 'Equity'
@@ -283,11 +285,51 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
         {/* Source & Identifiers */}
         <div className="space-y-2 text-xs pt-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[var(--color-text-dim)]">Price Source</span>
+            <span className="text-[var(--color-text-dim)]">Price Source / Exchange</span>
             <span className="font-medium text-[var(--color-text-secondary)]">
-              {isUnlisted ? 'Manual (Private Market)' : sourceName}
+              {isUnlisted
+                ? 'Manual (Private Market)'
+                : holding.manualPriceLocked
+                ? 'Manual (Locked)'
+                : `${sourceName}${holding.exchange && holding.exchange !== sourceName ? ` · ${holding.exchange}` : ''}`}
             </span>
           </div>
+
+          {holding.priceProvider && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--color-text-dim)]">Provider</span>
+              <span className="font-medium text-[var(--color-text-secondary)] truncate max-w-[60%] text-right">
+                {holding.priceProvider}
+              </span>
+            </div>
+          )}
+
+          {holding.quoteClassification && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--color-text-dim)]">Quote Status</span>
+              <span className="font-medium text-[var(--color-text-secondary)]">
+                {holding.quoteClassification}
+              </span>
+            </div>
+          )}
+
+          {holding.priceTradingDate && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--color-text-dim)]">Trading Date</span>
+              <span className="font-medium text-[var(--color-text-secondary)] tabular-nums">
+                {holding.priceTradingDate}
+              </span>
+            </div>
+          )}
+
+          {holding.previousClose !== undefined && holding.previousClose > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--color-text-dim)]">Previous Close</span>
+              <span className="font-medium text-[var(--color-text-secondary)] tabular-nums">
+                {formatRupee(holding.previousClose, { decimals: 2 })}
+              </span>
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-[var(--color-text-dim)]">Last Updated</span>
@@ -295,6 +337,15 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
               {priceTime || 'Not recorded'}
             </span>
           </div>
+
+          {holding.bseCode && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--color-text-dim)]">BSE Scrip Code</span>
+              <span className="font-medium text-[var(--color-text-secondary)] tabular-nums">
+                {holding.bseCode}
+              </span>
+            </div>
+          )}
 
           {holding.isin && (
             <div className="flex items-center justify-between gap-2">
@@ -311,6 +362,13 @@ export const InvestmentDetailModal: React.FC<InvestmentDetailModalProps> = ({
               <span className="font-medium text-[var(--color-text-secondary)] tabular-nums">
                 {holding.schemeCode}
               </span>
+            </div>
+          )}
+
+          {remapHint && (
+            <div className="flex items-start gap-2 pt-2 text-[var(--color-warning)] border-t border-[var(--color-divider)]">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{remapHint.summary} Use Edit to choose TMPV or TMCV.</span>
             </div>
           )}
 

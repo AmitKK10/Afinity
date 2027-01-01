@@ -31,6 +31,7 @@ import {
   calculateInvestmentReturnPercentage,
 } from '../../services/calculations';
 import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
+import { getCorporateActionRemap } from '../../services/marketPrice/marketSession';
 import { cn } from '../../utils/cn';
 
 export type HoldingCardVariant = 'portfolio' | 'ledger' | 'terminal';
@@ -159,6 +160,12 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
     holding.priceUpdatedAt || holding.updatedAt || holding.lastUpdated
   );
   const sourceName = (holding.priceSource || 'MANUAL').toUpperCase();
+  const exchangeLabel =
+    holding.exchange && holding.exchange !== 'MANUAL'
+      ? holding.exchange.toUpperCase()
+      : sourceName === 'NSE' || sourceName === 'BSE' || sourceName === 'AMFI'
+      ? sourceName
+      : undefined;
   const isMarket =
     sourceName === 'AMFI' ||
     sourceName === 'NSE' ||
@@ -166,21 +173,48 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
     sourceName === 'MARKET';
   const hasFailed = !isUnlisted && holding.priceStatus === 'failed';
   const isStale = !isUnlisted && holding.priceStatus === 'stale';
+  const isManualLocked = Boolean(holding.manualPriceLocked);
+  const remapHint = getCorporateActionRemap(holding.symbol);
   const rawPriceStatus = String(holding.priceStatus || '').toLowerCase();
   const isCached = rawPriceStatus === 'cached';
+  const freshnessLabel =
+    holding.priceFreshness === 'DELAYED'
+      ? 'Delayed'
+      : holding.priceFreshness === 'CLOSING_PRICE'
+      ? 'Closing'
+      : holding.priceFreshness === 'WEEKEND_CLOSE'
+      ? 'Weekend Close'
+      : holding.priceFreshness === 'RECENT_CLOSE'
+      ? 'Prev. Close'
+      : holding.priceFreshness === 'LATEST_AVAILABLE'
+      ? 'Latest Avail.'
+      : holding.priceFreshness === 'STALE'
+      ? 'Stale'
+      : undefined;
 
   const statusMeta = !hasValuation
     ? { label: 'Unavailable', tone: 'text-[var(--color-text-dim)]', icon: Clock }
     : isUnlisted
     ? { label: 'Manual · Private', tone: 'text-[var(--color-text-muted)]', icon: Lock }
+    : remapHint
+    ? { label: 'Remap Ticker', tone: 'text-[var(--color-warning)]', icon: AlertCircle }
+    : isManualLocked
+    ? { label: 'Manual · Locked', tone: 'text-[var(--color-text-secondary)]', icon: Lock }
     : hasFailed
     ? { label: 'Quote Failed', tone: 'text-[var(--color-negative)]', icon: AlertCircle }
     : isStale
-    ? { label: 'Stale Quote', tone: 'text-[var(--color-warning)]', icon: Clock }
+    ? { label: `Stale${exchangeLabel ? ` · ${exchangeLabel}` : ''}`, tone: 'text-[var(--color-warning)]', icon: Clock }
     : isCached
     ? { label: `Cached · ${sourceName}`, tone: 'text-[var(--color-text-muted)]', icon: Clock }
     : isMarket
-    ? { label: `Updated · ${sourceName}`, tone: 'text-[var(--color-positive)]', icon: Radio }
+    ? {
+        label: `${freshnessLabel || 'Updated'} · ${exchangeLabel || sourceName}`,
+        tone:
+          holding.priceFreshness === 'STALE'
+            ? 'text-[var(--color-warning)]'
+            : 'text-[var(--color-positive)]',
+        icon: Radio,
+      }
     : { label: 'Manual Valuation', tone: 'text-[var(--color-text-muted)]', icon: CheckCircle2 };
 
   const StatusIcon = statusMeta.icon;
@@ -671,9 +705,11 @@ export const InvestmentHoldingCard: React.FC<InvestmentHoldingCardProps> = ({
           <StatusIcon className="w-3 h-3 shrink-0" />
           <span className="truncate">{statusMeta.label}</span>
         </span>
-        <span className="text-[var(--color-text-dim)] shrink-0">
+        <span className="text-[var(--color-text-dim)] shrink-0 tabular-nums">
           {holding.schemeCode
-            ? `AMFI ${holding.schemeCode}`
+            ? `AMFI ${holding.schemeCode}${holding.priceTradingDate ? ` · ${holding.priceTradingDate}` : ''}`
+            : holding.priceTradingDate
+            ? holding.priceTradingDate
             : priceTime || 'No timestamp'}
         </span>
       </div>

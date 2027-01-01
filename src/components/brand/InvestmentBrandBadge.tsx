@@ -52,6 +52,8 @@ const BRAND_PRESETS: Record<string, BrandPreset> = {
   ITC: { abbr: 'ITC', bg: 'from-[#301602] via-[#572704] to-[#803a06]', border: 'border-amber-500/50', text: 'text-amber-200', logoType: 'itc' },
   LT: { abbr: 'L&T', bg: 'from-[#021d38] via-[#0b3c66] to-[#00204a]', border: 'border-amber-500/50', text: 'text-amber-200', logoType: 'lt' },
   TATAMOTORS: { abbr: 'TATA', bg: 'from-[#031d44] via-[#004d7a] to-[#001f3f]', border: 'border-sky-500/50', text: 'text-sky-200', logoType: 'tata' },
+  TMPV: { abbr: 'TMPV', bg: 'from-[#031d44] via-[#004d7a] to-[#001f3f]', border: 'border-sky-500/50', text: 'text-sky-200', logoType: 'tata' },
+  TMCV: { abbr: 'TMCV', bg: 'from-[#031d44] via-[#003a5c] to-[#001933]', border: 'border-blue-400/50', text: 'text-blue-200', logoType: 'tata' },
   TATASTEEL: { abbr: 'TATA', bg: 'from-[#0a192f] via-[#172a45] to-[#203a43]', border: 'border-blue-400/50', text: 'text-blue-200', logoType: 'tata' },
   TATA: { abbr: 'TATA', bg: 'from-[#031d44] via-[#004d7a] to-[#001f3f]', border: 'border-sky-500/50', text: 'text-sky-200', logoType: 'tata' },
   HEROMOTOCO: { abbr: 'HERO', bg: 'from-[#2e0407] via-[#590a0f] to-[#801017]', border: 'border-red-500/50', text: 'text-red-200' },

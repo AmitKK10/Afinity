@@ -1,0 +1,38 @@
+{
+  "capturedAt": "2027-01-01T04:29:13.476Z",
+  "base": "http://127.0.0.1:3000",
+  "checks": [
+    {
+      "name": "investments_page_loaded",
+      "hasMarketSyncText": true,
+      "hasNoLiveBadgeFake": true,
+      "hasPortfolioTotal": true
+    },
+    {
+      "name": "holdings_cards_honest_freshness",
+      "hasRemapOrManualOrDelayed": true,
+      "hasTataMotorsDemo": true
+    },
+    {
+      "name": "add_investment_modal_remap",
+      "modalOpened": true,
+      "showsTmpvOrTmcv": true,
+      "showsExchangeSelector": true
+    },
+    {
+      "name": "price_settings_modal",
+      "modalOpened": true,
+      "hasTwiceDaily": true,
+      "hasOnceDaily": true,
+      "hasManualOnly": true
+    },
+    {
+      "name": "settings_market_data_panel",
+      "loaded": true,
+      "hasHonestLegend": true,
+      "hasNoLegacyAutoOption": true
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": []
+}

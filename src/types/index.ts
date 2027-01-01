@@ -790,21 +790,52 @@ export type InvestmentPriceRefreshFrequency =
 export interface MarketPriceResult {
   symbolOrIdentifier: string;
   price: number;
+  previousClose?: number;
   currency: string;
   source: InvestmentPriceSource;
+  exchange?: 'NSE' | 'BSE' | 'AMFI' | 'MANUAL' | string;
+  requestedExchange?: 'NSE' | 'BSE' | string;
+  providerSymbol?: string;
+  bseCode?: string;
+  isin?: string;
+  schemeName?: string;
   timestamp: string; // ISO 8601 (when fetched)
   fetchedAt?: string; // ISO timestamp
+  retrievedAt?: string; // ISO timestamp alias
   asOfDate?: string; // Market / NAV trade date or timestamp
   dataAsOf?: string; // Normalized alias
+  tradingDate?: string; // Normalized YYYY-MM-DD trading date in IST
+  quoteTimestamp?: string; // ISO timestamp of quote from provider
   marketDate?: string;
-  freshness?: 'LIVE' | 'RECENT_CLOSE' | 'WEEKEND_CLOSE' | 'STALE' | 'MANUAL';
+  freshness?:
+    | 'DELAYED'
+    | 'CLOSING_PRICE'
+    | 'LATEST_AVAILABLE'
+    | 'RECENT_CLOSE'
+    | 'WEEKEND_CLOSE'
+    | 'STALE'
+    | 'MANUAL'
+    | 'UNAVAILABLE'
+    | 'LIVE';
+  quoteClassification?: string;
   changeAmount?: number;
   changePercentage?: number;
   isSuccess: boolean;
   isUnlisted?: boolean;
   isStale?: boolean;
+  needsRemapping?: boolean;
+  remappingReason?: string;
+  remappingCandidates?: Array<{
+    symbol: string;
+    name: string;
+    exchange: 'NSE' | 'BSE';
+    bseCode: string;
+    isin: string;
+    segment: string;
+  }>;
   errorMessage?: string;
   providerName?: string;
+  provider?: string;
   instrumentType?: 'STOCK' | 'ETF' | 'MUTUAL_FUND' | 'GOLD' | 'UNLISTED_EQUITY';
   latencyMs?: number;
 }
@@ -818,6 +849,15 @@ export interface PriceRefreshFailureItem {
   reason: string;
   lastKnownPrice?: number;
   isUnlisted?: boolean;
+  needsRemapping?: boolean;
+  remappingCandidates?: Array<{
+    symbol: string;
+    name: string;
+    exchange: 'NSE' | 'BSE';
+    bseCode: string;
+    isin: string;
+    segment: string;
+  }>;
 }
 
 export interface PriceRefreshSuccessItem {
@@ -829,6 +869,8 @@ export interface PriceRefreshSuccessItem {
   newPrice: number;
   source: string;
   asOfDate?: string;
+  tradingDate?: string;
+  freshness?: string;
   priceChanged?: boolean;
 }
 
@@ -893,7 +935,10 @@ export interface InvestmentHolding extends BaseEntity {
   assetType?: InvestmentAssetType;
   type?: InvestmentType | string; // backwards compatibility alias
   category?: string; // backwards compatibility alias
-  symbol?: string; // Ticker / Symbol (e.g. TATAMOTORS, INFY, PPFAS)
+  symbol?: string; // Ticker / Symbol (e.g. TMPV, TMCV, INFY, PPFAS)
+  exchange?: 'NSE' | 'BSE' | 'AMFI' | 'MANUAL' | string; // Preferred/authoritative exchange
+  bseCode?: string; // 6-digit numeric BSE scrip code (e.g. 500112, 500570)
+  providerSymbol?: string; // Exact upstream symbol (e.g. SBIN.BO, TMPV.NS)
   isin?: string; // ISIN Code
 
   // Platform / Broker
@@ -912,7 +957,12 @@ export interface InvestmentHolding extends BaseEntity {
   currentValue: number;
   previousPrice?: number;
   previousValue?: number;
+  previousClose?: number; // Previous market session close
   priceSource?: InvestmentPriceSource;
+  priceProvider?: string;
+  priceFreshness?: string;
+  quoteClassification?: string;
+  priceTradingDate?: string; // Normalized YYYY-MM-DD trading date in IST
   priceUpdatedAt?: string;
   priceAsOfDate?: string; // Date/timestamp from market exchange or AMFI
   priceFetchedAt?: string; // Timestamp when price fetch was performed
@@ -921,6 +971,11 @@ export interface InvestmentHolding extends BaseEntity {
   priceStatus?: InvestmentPriceStatus;
   priceFailureReason?: string;
   lastPriceAttemptAt?: string;
+  manualPriceLocked?: boolean; // When true, auto-refresh will not overwrite manual valuation
+  lastAutoPrice?: number; // Preserved last automated market quote for restore
+  lastAutoPriceAt?: string;
+  lastAutoSource?: InvestmentPriceSource;
+  lastAutoAsOfDate?: string;
 
   // Performance (P&L)
   unrealizedProfitLoss?: number;
@@ -1444,6 +1499,8 @@ export interface UserSettings {
   lastBackupAt?: string;
   priceRefreshFrequency?: InvestmentPriceRefreshFrequency; // Default: 'twice_daily'
   lastMarketPriceRefreshAt?: string;
+  lastMarketPriceFailureAt?: string;
+  lastMarketPriceError?: string;
   dataVersion: number;
   // Security & PIN Passcode Lock
   passcodeEnabled?: boolean;

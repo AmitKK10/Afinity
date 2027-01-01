@@ -3488,6 +3488,15 @@ class RepositoryService {
       dayChange?: number;
       dayChangePercentage?: number;
       priceFailureReason?: string;
+      priceProvider?: string;
+      priceFreshness?: string;
+      quoteClassification?: string;
+      priceTradingDate?: string;
+      previousClose?: number;
+      providerSymbol?: string;
+      exchange?: string;
+      manualPriceLocked?: boolean;
+      restoreAutoPrice?: boolean;
     }
   ): Promise<InvestmentHolding> {
     const existing = await db.investmentHoldings.get(id);
@@ -3504,19 +3513,64 @@ class RepositoryService {
     const pnlPct = calculateInvestmentReturnPercentage(investedAmount, newCurrentValue);
     const now = new Date().toISOString();
 
+    const nextSource = ((priceSource as string) || 'MANUAL').toUpperCase();
+    const prevSource = (existing.priceSource || 'MANUAL').toString().toUpperCase();
+    const isPrevAuto =
+      prevSource === 'NSE' || prevSource === 'BSE' || prevSource === 'AMFI' || prevSource === 'MARKET';
+    const isNextAuto =
+      nextSource === 'NSE' || nextSource === 'BSE' || nextSource === 'AMFI' || nextSource === 'MARKET';
+
+    // Preserve last automated quote when the user switches to a manual override
+    const preservedAuto =
+      !isNextAuto && isPrevAuto && Number(existing.currentPrice || 0) > 0
+        ? {
+            lastAutoPrice: existing.currentPrice,
+            lastAutoPriceAt: existing.priceUpdatedAt || existing.updatedAt,
+            lastAutoSource: existing.priceSource,
+            lastAutoAsOfDate: existing.priceTradingDate || existing.priceAsOfDate,
+          }
+        : isNextAuto
+        ? {
+            lastAutoPrice: validPrice,
+            lastAutoPriceAt: metadata?.priceUpdatedAt || now,
+            lastAutoSource: nextSource as any,
+            lastAutoAsOfDate: metadata?.priceTradingDate || metadata?.priceAsOfDate || now,
+          }
+        : {
+            lastAutoPrice: existing.lastAutoPrice,
+            lastAutoPriceAt: existing.lastAutoPriceAt,
+            lastAutoSource: existing.lastAutoSource,
+            lastAutoAsOfDate: existing.lastAutoAsOfDate,
+          };
+
     const updated: InvestmentHolding = {
       ...existing,
+      ...preservedAuto,
       previousPrice: existing.currentPrice,
       previousValue: existing.currentValue,
+      previousClose: metadata?.previousClose !== undefined ? metadata.previousClose : existing.previousClose,
       currentPrice: validPrice,
       currentValue: newCurrentValue,
       unrealizedProfitLoss: pnl,
       unrealizedProfitLossPercentage: pnlPct,
-      priceSource: (priceSource as any) || 'MANUAL',
+      priceSource: nextSource as any,
+      priceProvider: metadata?.priceProvider ?? (isNextAuto ? existing.priceProvider : 'Manual Entry'),
+      priceFreshness: metadata?.priceFreshness ?? (isNextAuto ? existing.priceFreshness : 'MANUAL'),
+      quoteClassification:
+        metadata?.quoteClassification ?? (isNextAuto ? existing.quoteClassification : 'Manual Valuation'),
+      priceTradingDate: metadata?.priceTradingDate ?? (isNextAuto ? existing.priceTradingDate : undefined),
+      providerSymbol: metadata?.providerSymbol ?? existing.providerSymbol,
+      exchange: metadata?.exchange ?? existing.exchange,
       priceUpdatedAt: metadata?.priceUpdatedAt || now,
-      priceAsOfDate: metadata?.priceAsOfDate || existing.priceAsOfDate,
+      priceAsOfDate: metadata?.priceAsOfDate ?? (isNextAuto ? existing.priceAsOfDate : now),
       priceFetchedAt: metadata?.priceFetchedAt || now,
-      priceStatus: metadata?.priceStatus || 'updated',
+      priceStatus: metadata?.priceStatus || (isNextAuto ? 'updated' : 'manual'),
+      manualPriceLocked:
+        metadata?.restoreAutoPrice
+          ? false
+          : metadata?.manualPriceLocked !== undefined
+          ? metadata.manualPriceLocked
+          : existing.manualPriceLocked,
       dayChange: metadata?.dayChange !== undefined ? metadata.dayChange : existing.dayChange,
       dayChangePercentage: metadata?.dayChangePercentage !== undefined ? metadata.dayChangePercentage : existing.dayChangePercentage,
       priceFailureReason: metadata?.priceFailureReason || undefined,
@@ -3536,6 +3590,7 @@ class RepositoryService {
       newValue: newCurrentValue,
       priceSource: updated.priceSource,
       priceAsOfDate: updated.priceAsOfDate,
+      manualPriceLocked: updated.manualPriceLocked,
     });
 
     return updated;

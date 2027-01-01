@@ -6,6 +6,8 @@ import {
   Zap,
   AlertCircle,
   CheckCircle2,
+  Lock,
+  RotateCcw,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { InvestmentHolding, MarketPriceResult } from '../../types';
@@ -45,6 +47,7 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
 }) => {
   const [newPrice, setNewPrice] = useState<string>('');
   const [selectedSource, setSelectedSource] = useState<string>('MANUAL');
+  const [lockManual, setLockManual] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isFetchingLive, setIsFetchingLive] = useState<boolean>(false);
   const [liveResult, setLiveResult] = useState<MarketPriceResult | null>(null);
@@ -54,6 +57,7 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
     if (holding) {
       setNewPrice(holding.currentPrice?.toString() || '');
       setSelectedSource(holding.priceSource || 'MANUAL');
+      setLockManual(Boolean(holding.manualPriceLocked));
       setLiveResult(null);
       setError(null);
     }
@@ -121,15 +125,25 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
       }
 
       let res: MarketPriceResult;
+      const queryOpts = {
+        exchange:
+          holding.exchange === 'NSE' || holding.exchange === 'BSE'
+            ? holding.exchange
+            : undefined,
+        bseCode: holding.bseCode,
+        isin: holding.isin,
+        providerSymbol: holding.providerSymbol,
+        name: holding.name,
+      };
       if (rawType === 'MUTUAL_FUND' || rawType === 'MUTUAL_FUNDS') {
         const codeOrName = holding.schemeCode || holding.symbol || holding.name;
         res = await provider.getMutualFundNAV(codeOrName, holding.name);
-      } else if (rawType === 'GOLD' || rawType === 'SGB') {
-        res = await provider.getGoldPrice(holding.unit || 'GRAM');
+      } else if (rawType === 'GOLD' || rawType === 'SGB' || rawType === 'JEWELLERY') {
+        res = await provider.getGoldPrice(holding.unit || 'GRAM', rawType);
       } else if (rawType === 'ETF' && provider.getEtfPrice) {
-        res = await provider.getEtfPrice(holding.symbol || holding.name);
+        res = await provider.getEtfPrice(holding.symbol || holding.bseCode || holding.name, queryOpts);
       } else {
-        res = await provider.getStockPrice(holding.symbol || holding.name);
+        res = await provider.getStockPrice(holding.symbol || holding.bseCode || holding.name, queryOpts);
       }
 
       setLiveResult(res);
@@ -172,20 +186,33 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
     setError(null);
     try {
       const now = new Date().toISOString();
-      const metadata = liveResult?.isSuccess
-        ? {
-            priceUpdatedAt: now,
-            priceAsOfDate: liveResult.asOfDate || liveResult.dataAsOf || now,
-            priceFetchedAt: liveResult.fetchedAt || now,
-            priceStatus: 'updated' as const,
-            dayChange: liveResult.changeAmount,
-            dayChangePercentage: liveResult.changePercentage,
-          }
-        : {
-            priceUpdatedAt: now,
-            priceFetchedAt: now,
-            priceStatus: 'updated' as const,
-          };
+      const metadata =
+        selectedSource !== 'MANUAL' && liveResult?.isSuccess
+          ? {
+              priceUpdatedAt: now,
+              priceAsOfDate: liveResult.asOfDate || liveResult.dataAsOf || liveResult.quoteTimestamp || now,
+              priceFetchedAt: liveResult.fetchedAt || now,
+              priceStatus: liveResult.freshness === 'STALE' ? ('stale' as const) : ('updated' as const),
+              dayChange: liveResult.changeAmount,
+              dayChangePercentage: liveResult.changePercentage,
+              priceProvider: liveResult.provider || liveResult.providerName,
+              priceFreshness: liveResult.freshness,
+              quoteClassification: liveResult.quoteClassification,
+              priceTradingDate: liveResult.tradingDate,
+              previousClose: liveResult.previousClose,
+              providerSymbol: liveResult.providerSymbol,
+              exchange: liveResult.exchange,
+              manualPriceLocked: false,
+            }
+          : {
+              priceUpdatedAt: now,
+              priceFetchedAt: now,
+              priceStatus: 'manual' as const,
+              priceProvider: 'Manual Entry',
+              priceFreshness: 'MANUAL',
+              quoteClassification: 'Manual Valuation',
+              manualPriceLocked: lockManual,
+            };
 
       await onUpdatePrice(holding.id, parsedNewPrice, selectedSource, metadata);
       onSuccess?.(
@@ -265,21 +292,64 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
         </div>
 
         {liveResult && liveResult.isSuccess && (
-          <div className="p-3 rounded-xl bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] text-[var(--color-positive)] space-y-0.5">
+          <div className="p-3 rounded-xl bg-[var(--color-positive-soft)] border border-[var(--color-positive-border)] text-[var(--color-positive)] space-y-1">
             <div className="flex items-center justify-between font-semibold tabular-nums">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{liveResult.providerName}</span>
+                <span>{liveResult.provider || liveResult.providerName} · {liveResult.exchange || liveResult.source}</span>
               </span>
               <span className="text-sm">
                 {formatRupee(liveResult.price, { decimals: 2 })}
               </span>
             </div>
-            {liveResult.asOfDate && (
-              <span className="text-[11px] opacity-80 block">
-                As of {liveResult.asOfDate}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-85">
+              <span>{liveResult.quoteClassification || liveResult.freshness || 'Market quote'}</span>
+              <span>{liveResult.tradingDate || liveResult.asOfDate || ''}</span>
+            </div>
+            {liveResult.previousClose !== undefined && liveResult.previousClose > 0 && (
+              <span className="text-[11px] opacity-80 block tabular-nums">
+                Prev. close: {formatRupee(liveResult.previousClose, { decimals: 2 })}
               </span>
             )}
+          </div>
+        )}
+
+        {holding.lastAutoPrice !== undefined && holding.lastAutoPrice > 0 && (holding.manualPriceLocked || selectedSource === 'MANUAL') && (
+          <div className="p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[11px] text-[var(--color-text-muted)] block tabular-nums">
+                Last auto quote: <strong className="text-[var(--color-text-primary)]">{formatRupee(holding.lastAutoPrice, { decimals: 2 })}</strong> ({holding.lastAutoSource || 'Market'})
+              </span>
+              {holding.lastAutoAsOfDate && (
+                <span className="text-[10px] text-[var(--color-text-dim)] block">
+                  {holding.lastAutoAsOfDate}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setIsSubmitting(true);
+                try {
+                  await onUpdatePrice(holding.id, holding.lastAutoPrice!, holding.lastAutoSource || 'NSE', {
+                    restoreAutoPrice: true,
+                    manualPriceLocked: false,
+                    priceStatus: 'updated',
+                    priceAsOfDate: holding.lastAutoAsOfDate,
+                  });
+                  onSuccess?.(`Restored automatic pricing for ${holding.displayName || holding.name}`);
+                  onClose();
+                } catch (err: unknown) {
+                  setError(err instanceof Error ? err.message : 'Failed to restore automatic price');
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }}
+              className="px-2.5 min-h-[34px] rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-strong)] text-[11px] font-semibold text-[var(--color-text-primary)] inline-flex items-center gap-1 cursor-pointer shrink-0 hover:bg-[var(--color-bg-hover)]"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Restore Auto</span>
+            </button>
           </div>
         )}
 
@@ -307,6 +377,21 @@ export const UpdateInvestmentPriceModal: React.FC<UpdateInvestmentPriceModalProp
             />
           </div>
         </div>
+
+        {selectedSource === 'MANUAL' && (
+          <label className="p-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3 cursor-pointer">
+            <span className="flex items-center gap-2 text-[var(--color-text-primary)] font-medium">
+              <Lock className="w-3.5 h-3.5 text-[var(--color-text-muted)] shrink-0" />
+              <span>Lock manual valuation (skip during auto-refresh)</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={lockManual}
+              onChange={(e) => setLockManual(e.target.checked)}
+              className="w-4 h-4 accent-[var(--color-accent-primary)] rounded cursor-pointer"
+            />
+          </label>
+        )}
 
         {/* Impact Preview */}
         {isValidPrice && (

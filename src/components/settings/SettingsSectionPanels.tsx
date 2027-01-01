@@ -54,6 +54,7 @@ import { DEVELOPER_PROFILE } from '../../config/developerProfile';
 import { formatPriceUpdatedTime, formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import { DataManagementCenter } from './DataManagementCenter';
+import { getIndianMarketSession } from '../../services/marketPrice/marketSession';
 
 /* ── 1. Financial & Recording Preferences Panel ────────────────────────────── */
 
@@ -755,10 +756,20 @@ export const MarketIntegrationsPanel: React.FC<{
 }> = ({ onSuccessToast }) => {
   const {
     settings,
+    investments,
     updatePriceRefreshFrequency,
     refreshInvestmentPrices,
     isPriceRefreshing,
   } = useFinancialData();
+
+  const activeInvestments = investments.filter((h) => (h.status || 'active') === 'active');
+  const staleCount = activeInvestments.filter((h) => h.priceStatus === 'stale' || h.priceFreshness === 'STALE').length;
+  const manualLockedCount = activeInvestments.filter((h) => h.manualPriceLocked).length;
+  const unsupportedCount = activeInvestments.filter((h) => {
+    const t = String(h.assetType || h.type || '').toUpperCase();
+    return t === 'UNLISTED_EQUITY' || t === 'IPO' || t === 'GOLD' || t === 'SGB' || t === 'JEWELLERY' || h.priceStatus === 'unlisted';
+  }).length;
+  const marketSession = getIndianMarketSession();
 
   const handleFrequencyChange = async (freq: InvestmentPriceRefreshFrequency) => {
     try {
@@ -776,7 +787,7 @@ export const MarketIntegrationsPanel: React.FC<{
         onSuccessToast(
           summary.totalUpdated > 0
             ? `✓ Updated ${summary.totalUpdated} investment price${summary.totalUpdated === 1 ? '' : 's'}`
-            : summary.statusHeadline || '✓ All investment prices checked'
+            : summary.statusHeadline || '✓ All eligible investment prices checked'
         );
       } else {
         onSuccessToast(
@@ -789,11 +800,11 @@ export const MarketIntegrationsPanel: React.FC<{
   };
 
   const provenanceLegend = [
-    { label: 'Live', desc: 'Fetched directly during the active refresh cycle.', tone: 'text-[var(--color-positive)]' },
-    { label: 'Cached', desc: 'Recently stored market price reused offline or within TTL.', tone: 'text-[var(--color-info)]' },
-    { label: 'Stale', desc: 'Older than the refresh window; tap Sync Now when online.', tone: 'text-[var(--color-warning)]' },
-    { label: 'Manual', desc: 'User-entered price retained without automated overwrite.', tone: 'text-[var(--color-text-secondary)]' },
-    { label: 'Unavailable', desc: 'External quote endpoint unreachable or ticker unlisted.', tone: 'text-[var(--color-negative)]' },
+    { label: 'Delayed', desc: 'Public exchange quote (~15m delayed during IST trading hours).', tone: 'text-[var(--color-info)]' },
+    { label: 'Closing', desc: 'Latest completed trading session close or daily AMFI NAV.', tone: 'text-[var(--color-positive)]' },
+    { label: 'Stale', desc: 'Older than the latest completed trading session; tap Refresh All.', tone: 'text-[var(--color-warning)]' },
+    { label: 'Manual', desc: 'User-entered valuation; lockable to skip automatic refreshes.', tone: 'text-[var(--color-text-secondary)]' },
+    { label: 'Unavailable', desc: 'Endpoint unreachable, unlisted equity, or ticker needs remapping.', tone: 'text-[var(--color-negative)]' },
   ];
 
   return (
@@ -806,9 +817,14 @@ export const MarketIntegrationsPanel: React.FC<{
             </h4>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
               {settings.lastMarketPriceRefreshAt
-                ? `Last update: ${formatPriceUpdatedTime(settings.lastMarketPriceRefreshAt)}`
+                ? `Last successful sync: ${formatPriceUpdatedTime(settings.lastMarketPriceRefreshAt)}`
                 : 'No automated price sync recorded yet.'}
             </p>
+            {settings.lastMarketPriceFailureAt && (
+              <p className="text-[11px] text-[var(--color-warning)] mt-0.5">
+                Last failed check: {formatPriceUpdatedTime(settings.lastMarketPriceFailureAt)}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -817,16 +833,15 @@ export const MarketIntegrationsPanel: React.FC<{
             className="min-h-[42px] px-4 rounded-xl bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={cn('w-3.5 h-3.5', isPriceRefreshing && 'animate-spin')} />
-            <span>{isPriceRefreshing ? 'Syncing…' : 'Sync Now'}</span>
+            <span>{isPriceRefreshing ? 'Syncing…' : 'Refresh All'}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
-            { key: 'auto', label: 'Auto (Smart)' },
-            { key: 'once_daily', label: 'Once Daily' },
-            { key: 'twice_daily', label: 'Twice Daily' },
-            { key: 'manual_only', label: 'Manual Only' },
+            { key: 'twice_daily' as const, label: 'Twice Daily (12h)' },
+            { key: 'once_daily' as const, label: 'Once Daily (24h)' },
+            { key: 'manual_only' as const, label: 'Manual Only' },
           ].map((opt) => {
             const active = (settings.priceRefreshFrequency || 'twice_daily') === opt.key;
             return (
@@ -834,7 +849,7 @@ export const MarketIntegrationsPanel: React.FC<{
                 key={opt.key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => void handleFrequencyChange(opt.key as InvestmentPriceRefreshFrequency)}
+                onClick={() => void handleFrequencyChange(opt.key)}
                 className={cn(
                   'min-h-[44px] px-3 rounded-xl border text-xs font-semibold cursor-pointer',
                   active
@@ -847,6 +862,52 @@ export const MarketIntegrationsPanel: React.FC<{
             );
           })}
         </div>
+      </div>
+
+      {/* Active Providers & Portfolio Coverage */}
+      <div className="p-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-card)] space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+            Active Data Providers &amp; Session
+          </h4>
+          <span className="text-[11px] text-[var(--color-text-dim)]">
+            {marketSession.label}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-3 rounded-lg bg-[var(--color-bg-subtle)]">
+            <span className="font-semibold text-[var(--color-text-primary)] block">Stocks &amp; ETFs (NSE / BSE)</span>
+            <span className="text-[11px] text-[var(--color-text-muted)] block mt-0.5">
+              Same-origin proxy · Yahoo Finance v8 Chart (delayed, no key required)
+            </span>
+          </div>
+          <div className="p-3 rounded-lg bg-[var(--color-bg-subtle)]">
+            <span className="font-semibold text-[var(--color-text-primary)] block">Mutual Funds (AMFI)</span>
+            <span className="text-[11px] text-[var(--color-text-muted)] block mt-0.5">
+              AMFI Open API (api.mfapi.in) · Daily closing NAV (no key required)
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--color-border-subtle)] tabular-nums text-center">
+          <div>
+            <span className="block text-sm font-semibold text-[var(--color-warning)]">{staleCount}</span>
+            <span className="block text-[10px] text-[var(--color-text-dim)]">Stale</span>
+          </div>
+          <div>
+            <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{manualLockedCount}</span>
+            <span className="block text-[10px] text-[var(--color-text-dim)]">Manual Locked</span>
+          </div>
+          <div>
+            <span className="block text-sm font-semibold text-[var(--color-text-muted)]">{unsupportedCount}</span>
+            <span className="block text-[10px] text-[var(--color-text-dim)]">Manual / Unlisted</span>
+          </div>
+        </div>
+
+        <p className="text-[10px] text-[var(--color-text-dim)]">
+          {marketSession.holidayCalendarNotice}
+        </p>
       </div>
 
       {/* Honest Provenance Legend */}
@@ -864,7 +925,7 @@ export const MarketIntegrationsPanel: React.FC<{
         </div>
         <p className="text-[11px] text-[var(--color-text-dim)] pt-2 border-t border-[var(--color-border-subtle)] flex items-start gap-1.5">
           <WifiOff className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          <span>Public ticker lookups never transmit your holding quantities, cost basis, or portfolio value.</span>
+          <span>Public ticker lookups never transmit your holding quantities, cost basis, portfolio value, or API keys.</span>
         </p>
       </div>
     </div>

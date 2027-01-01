@@ -28,7 +28,16 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/market-price/stock', async (req, res) => {
   const symbol = typeof req.query.symbol === 'string' ? req.query.symbol : '';
   const name = typeof req.query.name === 'string' ? req.query.name : undefined;
-  const result = await resolveStockQuote(symbol, name);
+  const exchange = typeof req.query.exchange === 'string' ? req.query.exchange : undefined;
+  const bseCode = typeof req.query.bseCode === 'string' ? req.query.bseCode : undefined;
+  const isin = typeof req.query.isin === 'string' ? req.query.isin : undefined;
+  const providerSymbol = typeof req.query.providerSymbol === 'string' ? req.query.providerSymbol : undefined;
+  const result = await resolveStockQuote(symbol, name, {
+    exchange,
+    bseCode,
+    isin,
+    providerSymbol,
+  });
   res.status(result.status).json(result.payload);
 });
 

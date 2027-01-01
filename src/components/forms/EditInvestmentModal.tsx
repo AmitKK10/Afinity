@@ -11,6 +11,7 @@ import {
 } from '../../services/calculations';
 import { formatRupee, formatPercentage } from '../../utils/formatters';
 import { resolveUnlistedSecurity } from '../../services/marketPrice/indianMarketDirectory';
+import { getCorporateActionRemap } from '../../services/marketPrice/marketSession';
 import { cn } from '../../utils/cn';
 
 interface EditInvestmentModalProps {
@@ -35,6 +36,10 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [symbol, setSymbol] = useState('');
+  const [exchange, setExchange] = useState<'NSE' | 'BSE' | 'AMFI' | 'MANUAL'>('NSE');
+  const [bseCode, setBseCode] = useState('');
+  const [isin, setIsin] = useState('');
+  const [manualPriceLocked, setManualPriceLocked] = useState(false);
   const [type, setType] = useState<InvestmentType>('stock');
   const [broker, setBroker] = useState<string>('Groww');
   const [quantity, setQuantity] = useState<string>('');
@@ -64,6 +69,21 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
           : 'other';
 
       setType(initialType);
+      const rawEx = String(holding.exchange || holding.priceSource || '').toUpperCase();
+      setExchange(
+        rawEx === 'BSE'
+          ? 'BSE'
+          : rawEx === 'NSE'
+          ? 'NSE'
+          : initialType === 'mutual_fund'
+          ? 'AMFI'
+          : initialType === 'stock' || initialType === 'etf'
+          ? 'NSE'
+          : 'MANUAL'
+      );
+      setBseCode(holding.bseCode || '');
+      setIsin(holding.isin || '');
+      setManualPriceLocked(Boolean(holding.manualPriceLocked));
       setBroker(holding.broker || holding.platform || 'Groww');
       setQuantity(
         (holding.quantity !== undefined ? holding.quantity : holding.unitsHeld || '').toString()
@@ -104,6 +124,7 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
   const isGold = type === 'gold';
   const wasSGB = (holding.assetType || '').toUpperCase() === 'SGB';
   const wasJewellery = (holding.assetType || '').toUpperCase() === 'JEWELLERY';
+  const remapHint = getCorporateActionRemap(symbol) || getCorporateActionRemap(holding.symbol);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,10 +168,21 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
         name: name.trim(),
         displayName: name.trim(),
         symbol: symbol.toUpperCase().trim() || undefined,
+        schemeCode: isMF && /^\d{5,7}$/.test(symbol.trim()) ? symbol.trim() : holding.schemeCode,
+        exchange: isUnlisted
+          ? 'MANUAL'
+          : isMF
+          ? 'AMFI'
+          : isStock || isETF
+          ? exchange
+          : 'MANUAL',
+        bseCode: bseCode.trim() || undefined,
+        isin: isin.toUpperCase().trim() || undefined,
+        manualPriceLocked,
         assetType: normAssetType as any,
         type: isUnlisted ? ('unlisted_equity' as any) : type,
         category: isUnlisted ? 'unlisted_equity' : type,
-        priceStatus: isUnlisted ? 'unlisted' : holding.priceStatus,
+        priceStatus: isUnlisted ? 'unlisted' : manualPriceLocked ? 'manual' : holding.priceStatus,
         priceSource: isUnlisted ? 'MANUAL' : holding.priceSource,
         broker,
         platform: broker,
@@ -246,16 +278,97 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
           </div>
 
           <div>
-            <label className={labelClass}>Ticker / Code</label>
+            <label className={labelClass}>
+              {isMF ? 'AMFI Scheme Code' : 'Ticker / Code'}
+            </label>
             <input
               type="text"
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              placeholder={isETF ? 'NIFTYBEES' : 'INFY'}
+              placeholder={isETF ? 'NIFTYBEES' : isMF ? '122639' : 'INFY'}
               className={cn(inputClass, 'uppercase tabular-nums')}
             />
           </div>
         </div>
+
+        {remapHint && (
+          <div className="p-3 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] space-y-2 text-[11px]">
+            <p className="font-semibold text-[var(--color-warning)]">
+              Remap Legacy Ticker ({remapHint.legacySymbol})
+            </p>
+            <p className="text-[var(--color-text-secondary)] leading-relaxed">
+              {remapHint.summary}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {remapHint.candidates.map((c) => (
+                <button
+                  key={c.symbol}
+                  type="button"
+                  onClick={() => {
+                    setName(c.name);
+                    setSymbol(c.symbol);
+                    setExchange(c.exchange);
+                    setBseCode(c.bseCode);
+                    setIsin(c.isin);
+                    setType('stock');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-[var(--color-bg-card)] border border-[var(--color-border-strong)] text-[var(--color-text-primary)] font-semibold cursor-pointer hover:bg-[var(--color-bg-hover)]"
+                >
+                  Remap to {c.symbol} · BSE {c.bseCode}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(isStock || isETF) && (
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className={labelClass}>Exchange</label>
+              <div className="grid grid-cols-2 gap-1">
+                {(['NSE', 'BSE'] as const).map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    aria-pressed={exchange === ex}
+                    onClick={() => setExchange(ex)}
+                    className={cn(
+                      'min-h-[42px] rounded-xl border text-xs font-semibold cursor-pointer transition-colors',
+                      exchange === ex
+                        ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-highlight)] text-[var(--color-text-primary)]'
+                        : 'bg-[var(--color-bg-input)] border-[var(--color-border-default)] text-[var(--color-text-muted)]'
+                    )}
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className={labelClass}>BSE Code</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="500112"
+                value={bseCode}
+                onChange={(e) => setBseCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                className={cn(inputClass, 'tabular-nums')}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>ISIN</label>
+              <input
+                type="text"
+                maxLength={12}
+                placeholder="INE062A01020"
+                value={isin}
+                onChange={(e) => setIsin(e.target.value.toUpperCase().slice(0, 12))}
+                className={cn(inputClass, 'uppercase tabular-nums')}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <div>
@@ -358,6 +471,24 @@ export const EditInvestmentModal: React.FC<EditInvestmentModalProps> = ({
             type="checkbox"
             checked={includeInNetWorth}
             onChange={(e) => setIncludeInNetWorth(e.target.checked)}
+            className="w-4 h-4 accent-[var(--color-accent-primary)] rounded cursor-pointer"
+          />
+        </label>
+
+        {/* Manual Price Lock */}
+        <label className="p-3.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-3 cursor-pointer">
+          <div>
+            <span className="text-[var(--color-text-primary)] font-semibold block">
+              Lock Manual Valuation
+            </span>
+            <span className="text-[11px] text-[var(--color-text-dim)]">
+              Prevents automatic daily quote refreshes from overwriting your price
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={manualPriceLocked}
+            onChange={(e) => setManualPriceLocked(e.target.checked)}
             className="w-4 h-4 accent-[var(--color-accent-primary)] rounded cursor-pointer"
           />
         </label>

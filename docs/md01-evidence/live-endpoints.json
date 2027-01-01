@@ -1,0 +1,532 @@
+{
+  "checkedAt": "2027-01-01T04:25:46.656Z",
+  "base": "http://127.0.0.1:3000",
+  "results": [
+    {
+      "label": "health",
+      "url": "/api/health",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 7,
+      "body": {
+        "status": "ok",
+        "timestamp": "2027-01-01T04:25:44.323Z",
+        "marketSession": {
+          "timezone": "Asia/Kolkata",
+          "status": "OPEN",
+          "isOpen": true,
+          "currentIstDate": "2027-01-01",
+          "currentIstTime": "09:55 IST",
+          "lastCompletedTradingDate": "2026-12-31"
+        },
+        "providers": {
+          "equities": {
+            "active": "Yahoo Finance v8 Chart (Delayed Public Feed)",
+            "supported": [
+              "NSE",
+              "BSE",
+              "ETF"
+            ],
+            "requiresKey": false
+          },
+          "mutualFunds": {
+            "active": "AMFI Open API (api.mfapi.in)",
+            "supported": [
+              "MUTUAL_FUND"
+            ],
+            "requiresKey": false
+          },
+          "optionalKeysConfigured": {
+            "twelveData": false,
+            "alphaVantage": false,
+            "finnhub": false
+          }
+        }
+      }
+    },
+    {
+      "label": "sbin_nse",
+      "url": "/api/market-price/stock?symbol=SBIN&exchange=NSE",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 373,
+      "body": {
+        "symbolOrIdentifier": "SBIN",
+        "providerSymbol": "SBIN.NS",
+        "exchange": "NSE",
+        "requestedExchange": "NSE",
+        "price": 1073.6,
+        "previousClose": 1083,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:44.330Z",
+        "retrievedAt": "2027-01-01T04:25:44.330Z",
+        "quoteTimestamp": "2027-01-01T04:25:41.000Z",
+        "asOfDate": "2027-01-01T04:25:41.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -9.4,
+        "changePercentage": -0.87,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "sbin_bse",
+      "url": "/api/market-price/stock?symbol=SBIN&exchange=BSE",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 113,
+      "body": {
+        "symbolOrIdentifier": "SBIN",
+        "providerSymbol": "SBIN.BO",
+        "exchange": "BSE",
+        "requestedExchange": "BSE",
+        "price": 1076.9,
+        "previousClose": 1081,
+        "currency": "INR",
+        "source": "BSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:44.702Z",
+        "retrievedAt": "2027-01-01T04:25:44.702Z",
+        "quoteTimestamp": "2027-01-01T04:10:40.000Z",
+        "asOfDate": "2027-01-01T04:10:40.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -4.1,
+        "changePercentage": -0.38,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "bse_500112",
+      "url": "/api/market-price/stock?bseCode=500112&exchange=BSE",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 56,
+      "body": {
+        "symbolOrIdentifier": "SBIN",
+        "providerSymbol": "SBIN.BO",
+        "exchange": "BSE",
+        "requestedExchange": "BSE",
+        "bseCode": "500112",
+        "price": 1076.9,
+        "previousClose": 1081,
+        "currency": "INR",
+        "source": "BSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:44.814Z",
+        "retrievedAt": "2027-01-01T04:25:44.814Z",
+        "quoteTimestamp": "2027-01-01T04:10:40.000Z",
+        "asOfDate": "2027-01-01T04:10:40.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -4.1,
+        "changePercentage": -0.38,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "reliance",
+      "url": "/api/market-price/stock?symbol=RELIANCE",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 147,
+      "body": {
+        "symbolOrIdentifier": "RELIANCE",
+        "providerSymbol": "RELIANCE.NS",
+        "exchange": "NSE",
+        "price": 1229.4,
+        "previousClose": 1231,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:44.870Z",
+        "retrievedAt": "2027-01-01T04:25:44.870Z",
+        "quoteTimestamp": "2027-01-01T04:25:42.000Z",
+        "asOfDate": "2027-01-01T04:25:42.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -1.6,
+        "changePercentage": -0.13,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "tcs",
+      "url": "/api/market-price/stock?symbol=TCS",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 142,
+      "body": {
+        "symbolOrIdentifier": "TCS",
+        "providerSymbol": "TCS.NS",
+        "exchange": "NSE",
+        "price": 2510.8,
+        "previousClose": 2518.9,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.018Z",
+        "retrievedAt": "2027-01-01T04:25:45.018Z",
+        "quoteTimestamp": "2027-01-01T04:25:41.000Z",
+        "asOfDate": "2027-01-01T04:25:41.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -8.1,
+        "changePercentage": -0.32,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "hdfcbank",
+      "url": "/api/market-price/stock?symbol=HDFCBANK",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 134,
+      "body": {
+        "symbolOrIdentifier": "HDFCBANK",
+        "providerSymbol": "HDFCBANK.NS",
+        "exchange": "NSE",
+        "price": 841.7,
+        "previousClose": 847.9,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.159Z",
+        "retrievedAt": "2027-01-01T04:25:45.159Z",
+        "quoteTimestamp": "2027-01-01T04:25:43.000Z",
+        "asOfDate": "2027-01-01T04:25:43.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -6.2,
+        "changePercentage": -0.73,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "tatamotors",
+      "url": "/api/market-price/stock?symbol=TATAMOTORS",
+      "status": 404,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 5,
+      "body": {
+        "symbolOrIdentifier": "TATAMOTORS",
+        "price": 0,
+        "currency": "INR",
+        "source": "MANUAL",
+        "freshness": "UNAVAILABLE",
+        "quoteClassification": "Corporate Action Remapping Required",
+        "timestamp": "2027-01-01T04:25:45.294Z",
+        "retrievedAt": "2027-01-01T04:25:45.294Z",
+        "isSuccess": false,
+        "needsRemapping": true,
+        "remappingReason": "TATAMOTORS is no longer listed under the legacy ticker following its late-2025 demerger into Passenger Vehicles (TMPV) and Commercial Vehicles (TMCV). Please explicitly remap this holding.",
+        "remappingCandidates": [
+          {
+            "symbol": "TMPV",
+            "name": "Tata Motors Passenger Vehicles Limited",
+            "exchange": "NSE",
+            "bseCode": "500570",
+            "isin": "INE155A01022",
+            "segment": "Passenger Vehicles, EV & JLR"
+          },
+          {
+            "symbol": "TMCV",
+            "name": "Tata Motors Limited (Commercial Vehicles)",
+            "exchange": "NSE",
+            "bseCode": "544569",
+            "isin": "INE1TAE01010",
+            "segment": "Commercial Vehicles (formerly TML CV)"
+          }
+        ],
+        "errorMessage": "TATAMOTORS is no longer listed under the legacy ticker following its late-2025 demerger into Passenger Vehicles (TMPV) and Commercial Vehicles (TMCV). Please explicitly remap this holding."
+      }
+    },
+    {
+      "label": "tmpv",
+      "url": "/api/market-price/stock?symbol=TMPV",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 163,
+      "body": {
+        "symbolOrIdentifier": "TMPV",
+        "providerSymbol": "TMPV.NS",
+        "exchange": "NSE",
+        "price": 245.51,
+        "previousClose": 246.4,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.298Z",
+        "retrievedAt": "2027-01-01T04:25:45.298Z",
+        "quoteTimestamp": "2027-01-01T04:25:41.000Z",
+        "asOfDate": "2027-01-01T04:25:41.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -0.89,
+        "changePercentage": -0.36,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "tmcv",
+      "url": "/api/market-price/stock?symbol=TMCV",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 120,
+      "body": {
+        "symbolOrIdentifier": "TMCV",
+        "providerSymbol": "TMCV.NS",
+        "exchange": "NSE",
+        "price": 386.65,
+        "previousClose": 388.5,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.461Z",
+        "retrievedAt": "2027-01-01T04:25:45.461Z",
+        "quoteTimestamp": "2027-01-01T04:25:42.000Z",
+        "asOfDate": "2027-01-01T04:25:42.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": -1.85,
+        "changePercentage": -0.48,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "niftybees",
+      "url": "/api/market-price/stock?symbol=NIFTYBEES",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 115,
+      "body": {
+        "symbolOrIdentifier": "NIFTYBEES",
+        "providerSymbol": "NIFTYBEES.NS",
+        "exchange": "NSE",
+        "price": 288.31,
+        "previousClose": 288.06,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.581Z",
+        "retrievedAt": "2027-01-01T04:25:45.581Z",
+        "quoteTimestamp": "2027-01-01T04:25:39.000Z",
+        "asOfDate": "2027-01-01T04:25:39.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": 0.25,
+        "changePercentage": 0.09,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "goldbees",
+      "url": "/api/market-price/stock?symbol=GOLDBEES",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 116,
+      "body": {
+        "symbolOrIdentifier": "GOLDBEES",
+        "providerSymbol": "GOLDBEES.NS",
+        "exchange": "NSE",
+        "price": 101.72,
+        "previousClose": 101.44,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-01T04:25:45.696Z",
+        "retrievedAt": "2027-01-01T04:25:45.696Z",
+        "quoteTimestamp": "2027-01-01T04:25:43.000Z",
+        "asOfDate": "2027-01-01T04:25:43.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "DELAYED",
+        "quoteClassification": "Delayed Quote (~15m)",
+        "changeAmount": 0.28,
+        "changePercentage": 0.28,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "amfi_122639",
+      "url": "/api/market-price/mf?schemeCode=122639",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 602,
+      "body": {
+        "symbolOrIdentifier": "122639",
+        "providerSymbol": "122639",
+        "exchange": "AMFI",
+        "schemeName": "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+        "price": 95.64,
+        "currency": "INR",
+        "source": "AMFI",
+        "provider": "AMFI Open API (api.mfapi.in)",
+        "timestamp": "2027-01-01T04:25:45.813Z",
+        "retrievedAt": "2027-01-01T04:25:45.813Z",
+        "asOfDate": "24-12-2026",
+        "tradingDate": "2026-12-24",
+        "freshness": "STALE",
+        "quoteClassification": "Stale NAV",
+        "changeAmount": -0.68,
+        "changePercentage": -0.71,
+        "isSuccess": true
+      }
+    },
+    {
+      "label": "unknown_api",
+      "url": "/api/unknown-route",
+      "status": 404,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 2,
+      "body": {
+        "error": "API endpoint not found"
+      }
+    },
+    {
+      "label": "batch_mixed",
+      "url": "/api/market-price/batch",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "durationMs": 241,
+      "body": {
+        "timestamp": "2027-01-01T04:25:46.432Z",
+        "marketSession": {
+          "timezone": "Asia/Kolkata",
+          "status": "OPEN",
+          "isOpen": true,
+          "currentIstDate": "2027-01-01",
+          "currentIstTime": "09:55 IST",
+          "lastCompletedTradingDate": "2026-12-31"
+        },
+        "results": [
+          {
+            "identifier": "SBIN",
+            "type": "STOCK",
+            "providerSymbol": "SBIN.NS",
+            "exchange": "NSE",
+            "requestedExchange": "NSE",
+            "price": 1073.6,
+            "previousClose": 1083,
+            "currency": "INR",
+            "source": "NSE",
+            "provider": "Yahoo Finance v8 Chart",
+            "asOfDate": "2027-01-01T04:25:41.000Z",
+            "quoteTimestamp": "2027-01-01T04:25:41.000Z",
+            "tradingDate": "2027-01-01",
+            "freshness": "DELAYED",
+            "quoteClassification": "Delayed Quote (~15m)",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "changeAmount": -9.4,
+            "changePercentage": -0.87,
+            "isSuccess": true
+          },
+          {
+            "identifier": "SBIN",
+            "type": "STOCK",
+            "providerSymbol": "SBIN.BO",
+            "exchange": "BSE",
+            "requestedExchange": "BSE",
+            "bseCode": "500112",
+            "price": 1076.9,
+            "previousClose": 1081,
+            "currency": "INR",
+            "source": "BSE",
+            "provider": "Yahoo Finance v8 Chart",
+            "asOfDate": "2027-01-01T04:10:40.000Z",
+            "quoteTimestamp": "2027-01-01T04:10:40.000Z",
+            "tradingDate": "2027-01-01",
+            "freshness": "DELAYED",
+            "quoteClassification": "Delayed Quote (~15m)",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "changeAmount": -4.1,
+            "changePercentage": -0.38,
+            "isSuccess": true
+          },
+          {
+            "identifier": "TATAMOTORS",
+            "type": "STOCK",
+            "price": 0,
+            "currency": "INR",
+            "source": "MANUAL",
+            "freshness": "UNAVAILABLE",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "isSuccess": false,
+            "needsRemapping": true,
+            "remappingReason": "TATAMOTORS is no longer listed under the legacy ticker following its late-2025 demerger into Passenger Vehicles (TMPV) and Commercial Vehicles (TMCV). Please explicitly remap this holding.",
+            "remappingCandidates": [
+              {
+                "symbol": "TMPV",
+                "name": "Tata Motors Passenger Vehicles Limited",
+                "exchange": "NSE",
+                "bseCode": "500570",
+                "isin": "INE155A01022",
+                "segment": "Passenger Vehicles, EV & JLR"
+              },
+              {
+                "symbol": "TMCV",
+                "name": "Tata Motors Limited (Commercial Vehicles)",
+                "exchange": "NSE",
+                "bseCode": "544569",
+                "isin": "INE1TAE01010",
+                "segment": "Commercial Vehicles (formerly TML CV)"
+              }
+            ],
+            "errorMessage": "TATAMOTORS is no longer listed under the legacy ticker following its late-2025 demerger into Passenger Vehicles (TMPV) and Commercial Vehicles (TMCV). Please explicitly remap this holding."
+          },
+          {
+            "identifier": "122639",
+            "type": "MUTUAL_FUND",
+            "price": 95.64,
+            "currency": "INR",
+            "source": "AMFI",
+            "exchange": "AMFI",
+            "provider": "AMFI Open API (api.mfapi.in)",
+            "schemeName": "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+            "asOfDate": "24-12-2026",
+            "tradingDate": "2026-12-24",
+            "freshness": "STALE",
+            "quoteClassification": "Stale NAV",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "changeAmount": -0.68,
+            "changePercentage": -0.71,
+            "isSuccess": true
+          },
+          {
+            "identifier": "GOLD_24K",
+            "type": "GOLD",
+            "price": 0,
+            "currency": "INR",
+            "source": "MANUAL",
+            "freshness": "MANUAL",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "isSuccess": false,
+            "errorMessage": "Automated GOLD valuation is unavailable via public stock/MF feeds. Retaining manual valuation."
+          },
+          {
+            "identifier": "SBIFML",
+            "type": "STOCK",
+            "price": 0,
+            "currency": "INR",
+            "source": "MANUAL",
+            "freshness": "UNAVAILABLE",
+            "retrievedAt": "2027-01-01T04:25:46.432Z",
+            "isSuccess": false,
+            "isUnlisted": true,
+            "errorMessage": "SBIFML is an unlisted equity / pre-listing IPO. Public market quote unavailable."
+          }
+        ]
+      }
+    }
+  ]
+}

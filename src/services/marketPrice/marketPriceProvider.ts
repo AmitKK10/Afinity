@@ -1,25 +1,27 @@
 /**
-/**
  * Canonical Market Price Providers for Indian Financial Markets.
- * Implements real-time fetching from:
+ * Implements market quote fetching from:
  * 1. AMFI Open Data API (api.mfapi.in) for Indian Mutual Funds Daily NAV
- * 2. NSE / BSE Real-Time Market Quotes (Yahoo Finance & Local Backend Proxy)
- * 3. Bullion / Gold / SGB Market Feeds
+ * 2. NSE / BSE Delayed Public Quotes (same-origin server proxy -> Yahoo Finance v8 Chart)
+ * 3. Honest manual fallback for Bullion / Gold / SGB / Unlisted securities
  *
- * STRICT STALE-DATA RULE:
- * Absolutely NO hardcoded demo/benchmark prices are returned as live market data.
- * If a live quote cannot be obtained, the provider reports an explicit failure
- * with diagnostic error details, preserving user manual valuations safely.
+ * STRICT STALE-DATA & PROVENANCE RULES:
+ * - Absolutely NO hardcoded demo/benchmark prices are returned as market data.
+ * - Delayed public quotes and daily AMFI NAVs are NEVER labeled as 'LIVE'.
+ * - Exchange-specific requests (NSE vs BSE) are passed through explicitly.
+ * - Demerged legacy tickers (e.g. TATAMOTORS) return explicit remapping guidance
+ *   instead of silently substituting another entity.
  */
 
-import { MarketPriceProvider } from './types';
-import { MarketPriceResult, InvestmentPriceSource } from '../../types';
+import { MarketPriceProvider, StockQuoteQueryOptions } from './types';
+import { MarketPriceResult } from '../../types';
 import {
   resolveIndianStockSymbol,
   resolveMutualFundPreset,
   resolveUnlistedSecurity,
   POPULAR_MUTUAL_FUNDS,
 } from './indianMarketDirectory';
+import { classifyQuoteFreshness, getCorporateActionRemap } from './marketSession';
 
 /**
  * AMFI Open API Mutual Fund NAV Provider
@@ -40,8 +42,11 @@ export class MutualFundNavProvider {
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
+        exchange: 'MANUAL',
+        freshness: 'UNAVAILABLE',
         timestamp: fetchedAt,
         fetchedAt,
+        retrievedAt: fetchedAt,
         isSuccess: false,
         isUnlisted: true,
         instrumentType: 'UNLISTED_EQUITY',
@@ -64,22 +69,28 @@ export class MutualFundNavProvider {
       if (result.isSuccess) return result;
     }
 
-    // 3. Dynamic AMFI scheme search by keywords
+    // 3. Dynamic AMFI scheme search by keywords (prefers Direct Plan - Growth only when unspecified)
     const searchTarget = fundName || cleanCode;
     if (searchTarget && searchTarget.length >= 2) {
       try {
         const matchingSchemes = await this.searchSchemes(searchTarget);
         if (matchingSchemes.length > 0) {
-          // Prioritize Direct Plan Growth
-          const directGrowth =
-            matchingSchemes.find(
-              (s) =>
-                (s.schemeName.toLowerCase().includes('direct') && s.schemeName.toLowerCase().includes('growth')) ||
-                s.schemeName.toLowerCase().includes('growth')
-            ) || matchingSchemes[0];
+          const targetLower = searchTarget.toLowerCase();
+          const wantsRegular = targetLower.includes('regular');
+          const wantsIdcw = targetLower.includes('idcw') || targetLower.includes('dividend');
 
-          if (directGrowth?.schemeCode && /^\d{5,7}$/.test(directGrowth.schemeCode)) {
-            const result = await this.fetchBySchemeCode(directGrowth.schemeCode);
+          const preferred =
+            matchingSchemes.find((s) => {
+              const sl = s.schemeName.toLowerCase();
+              const planOk = wantsRegular ? sl.includes('regular') : sl.includes('direct');
+              const optOk = wantsIdcw ? (sl.includes('idcw') || sl.includes('dividend')) : sl.includes('growth');
+              return planOk && optOk;
+            }) ||
+            matchingSchemes.find((s) => s.schemeName.toLowerCase().includes('growth')) ||
+            matchingSchemes[0];
+
+          if (preferred?.schemeCode && /^\d{5,7}$/.test(preferred.schemeCode)) {
+            const result = await this.fetchBySchemeCode(preferred.schemeCode);
             if (result.isSuccess) return result;
           }
         }
@@ -94,13 +105,16 @@ export class MutualFundNavProvider {
       price: 0,
       currency: 'INR',
       source: 'MANUAL',
+      exchange: 'AMFI',
+      freshness: 'UNAVAILABLE',
       timestamp: fetchedAt,
       fetchedAt,
+      retrievedAt: fetchedAt,
       isSuccess: false,
       isStale: true,
       instrumentType: 'MUTUAL_FUND',
       providerName: 'AMFI Open API',
-      errorMessage: `Could not retrieve live NAV for "${fundName || cleanCode}". Please ensure the 6-digit AMFI Scheme Code is set in holding details.`,
+      errorMessage: `Could not retrieve NAV for "${fundName || cleanCode}". Please verify the 6-digit AMFI Scheme Code in holding details.`,
       latencyMs: Date.now() - startTime,
     };
   }
@@ -121,12 +135,20 @@ export class MutualFundNavProvider {
       if (serverRes.ok) {
         const json = await serverRes.json();
         if (json && json.isSuccess && typeof json.price === 'number' && Number.isFinite(json.price) && json.price > 0) {
+          const classified = classifyQuoteFreshness({
+            source: 'AMFI',
+            asOfDate: json.asOfDate || json.tradingDate,
+          });
           return {
             ...json,
             fetchedAt,
+            retrievedAt: json.retrievedAt || fetchedAt,
             dataAsOf: json.asOfDate,
+            tradingDate: json.tradingDate || classified.tradingDate,
+            freshness: json.freshness && json.freshness !== 'LIVE' ? json.freshness : classified.freshness,
+            quoteClassification: json.quoteClassification || classified.quoteClassification,
             instrumentType: 'MUTUAL_FUND',
-            providerName: 'Afinity Server + AMFI',
+            providerName: json.provider || 'AMFI Open API (via Afinity Server)',
             latencyMs: Date.now() - startTime,
           };
         }
@@ -152,40 +174,52 @@ export class MutualFundNavProvider {
         if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
           const latest = data.data[0];
           const nav = parseFloat(latest.nav);
-          if (!isNaN(nav) && nav > 0) {
+          if (!isNaN(nav) && Number.isFinite(nav) && nav > 0) {
             let changeAmount: number | undefined;
             let changePercentage: number | undefined;
 
             if (data.data.length > 1) {
               const prevNav = parseFloat(data.data[1].nav);
-              if (!isNaN(prevNav) && prevNav > 0) {
+              if (!isNaN(prevNav) && Number.isFinite(prevNav) && prevNav > 0) {
                 changeAmount = Math.round((nav - prevNav) * 100) / 100;
                 changePercentage = Math.round((changeAmount / prevNav) * 10000) / 100;
               }
             }
 
+            const classified = classifyQuoteFreshness({
+              source: 'AMFI',
+              asOfDate: latest.date,
+            });
+
             return {
               symbolOrIdentifier: schemeCode,
+              providerSymbol: schemeCode,
+              schemeName: data?.meta?.scheme_name,
               price: Math.round(nav * 100) / 100,
               currency: 'INR',
               source: 'AMFI',
+              exchange: 'AMFI',
               timestamp: fetchedAt,
               fetchedAt,
+              retrievedAt: fetchedAt,
               asOfDate: latest.date,
               dataAsOf: latest.date,
+              tradingDate: classified.tradingDate,
               marketDate: latest.date,
-              freshness: 'LIVE',
+              freshness: classified.freshness,
+              quoteClassification: classified.quoteClassification,
               changeAmount,
               changePercentage,
               isSuccess: true,
               instrumentType: 'MUTUAL_FUND',
               providerName: 'AMFI Open API (api.mfapi.in)',
+              provider: 'AMFI Open API (api.mfapi.in)',
               latencyMs: Date.now() - startTime,
             };
           }
         }
       }
-    } catch (err: any) {
+    } catch {
       // Direct network failure
     }
 
@@ -194,8 +228,11 @@ export class MutualFundNavProvider {
       price: 0,
       currency: 'INR',
       source: 'AMFI',
+      exchange: 'AMFI',
+      freshness: 'UNAVAILABLE',
       timestamp: fetchedAt,
       fetchedAt,
+      retrievedAt: fetchedAt,
       isSuccess: false,
       isStale: true,
       instrumentType: 'MUTUAL_FUND',
@@ -209,7 +246,6 @@ export class MutualFundNavProvider {
     if (!query || query.trim().length < 2) return [];
     const cleanQ = query.trim();
 
-    // Do NOT match mutual fund schemes for AMC corporate equity queries
     if (
       cleanQ.toUpperCase().includes('AMC') ||
       cleanQ.toUpperCase().includes('MANAGEMENT LIMITED') ||
@@ -231,7 +267,7 @@ export class MutualFundNavProvider {
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data) && data.length > 0) {
-          return data.slice(0, 15).map((item: any) => ({
+          return data.slice(0, 15).map((item: { schemeCode: string | number; schemeName: string }) => ({
             schemeCode: String(item.schemeCode),
             schemeName: item.schemeName,
           }));
@@ -242,7 +278,6 @@ export class MutualFundNavProvider {
     }
 
     const qLower = cleanQ.toLowerCase();
-    // Match only scheme name, scheme code, or exact alias; NEVER match AMC name alone
     return POPULAR_MUTUAL_FUNDS.filter(
       (f) =>
         f.name.toLowerCase().includes(qLower) ||
@@ -256,24 +291,27 @@ export class MutualFundNavProvider {
 }
 
 /**
- * Indian Equities & ETF Live Stock Price Provider (NSE / BSE)
+ * Indian Equities & ETF Stock Price Provider (Exchange-specific NSE / BSE)
  */
 export class StockPriceProvider {
-  async getPrice(symbolOrName: string): Promise<MarketPriceResult> {
+  async getPrice(symbolOrName: string, options: StockQuoteQueryOptions = {}): Promise<MarketPriceResult> {
     const startTime = Date.now();
     const fetchedAt = new Date().toISOString();
     const rawInput = (symbolOrName || '').trim();
 
     // 0. Check if this is an unlisted security first (e.g., SBI Funds Management Limited)
-    const unlisted = resolveUnlistedSecurity(rawInput);
+    const unlisted = resolveUnlistedSecurity(rawInput) || (options.name ? resolveUnlistedSecurity(options.name) : undefined);
     if (unlisted) {
       return {
         symbolOrIdentifier: unlisted.symbol,
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
+        exchange: 'MANUAL',
+        freshness: 'UNAVAILABLE',
         timestamp: fetchedAt,
         fetchedAt,
+        retrievedAt: fetchedAt,
         isSuccess: false,
         isUnlisted: true,
         instrumentType: 'UNLISTED_EQUITY',
@@ -290,10 +328,37 @@ export class StockPriceProvider {
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
+        exchange: 'MANUAL',
+        freshness: 'UNAVAILABLE',
         timestamp: fetchedAt,
         fetchedAt,
+        retrievedAt: fetchedAt,
         isSuccess: false,
-        errorMessage: "Ambiguous ticker 'SBI'. Specify SBIN for State Bank of India, SBICARD for SBI Cards, SBILIFE for SBI Life, or SBIFML for SBI Funds Management.",
+        errorMessage:
+          "Ambiguous ticker 'SBI'. Specify SBIN for State Bank of India, SBICARD for SBI Cards, SBILIFE for SBI Life, or SBIFML for SBI Funds Management.",
+        latencyMs: Date.now() - startTime,
+      };
+    }
+
+    // 0c. Verified corporate action remaps (never silently substitute!)
+    const remap = getCorporateActionRemap(rawInput);
+    if (remap) {
+      return {
+        symbolOrIdentifier: remap.legacySymbol,
+        requestedExchange: options.exchange,
+        price: 0,
+        currency: 'INR',
+        source: 'MANUAL',
+        freshness: 'UNAVAILABLE',
+        quoteClassification: 'Corporate Action Remapping Required',
+        timestamp: fetchedAt,
+        fetchedAt,
+        retrievedAt: fetchedAt,
+        isSuccess: false,
+        needsRemapping: true,
+        remappingReason: remap.summary,
+        remappingCandidates: remap.candidates,
+        errorMessage: remap.summary,
         latencyMs: Date.now() - startTime,
       };
     }
@@ -301,6 +366,12 @@ export class StockPriceProvider {
     // 1. Resolve ticker symbol from stock directory / ETF directory
     const resolvedStock = resolveIndianStockSymbol(rawInput);
     const cleanSymbol = resolvedStock?.symbol || rawInput.toUpperCase().replace(/\.NS$|\.BO$/, '').trim();
+    const resolvedExchange =
+      options.exchange?.toUpperCase() === 'BSE' || rawInput.toUpperCase().endsWith('.BO')
+        ? 'BSE'
+        : options.exchange?.toUpperCase() === 'NSE' || rawInput.toUpperCase().endsWith('.NS')
+        ? 'NSE'
+        : undefined;
 
     if (!cleanSymbol) {
       return {
@@ -308,8 +379,10 @@ export class StockPriceProvider {
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
+        freshness: 'UNAVAILABLE',
         timestamp: fetchedAt,
         fetchedAt,
+        retrievedAt: fetchedAt,
         isSuccess: false,
         errorMessage: 'Invalid or empty stock symbol',
         latencyMs: Date.now() - startTime,
@@ -317,11 +390,24 @@ export class StockPriceProvider {
     }
 
     // 2. Authoritative same-origin API endpoint ONLY (no untrusted public CORS proxies)
+    const params = new URLSearchParams({ symbol: cleanSymbol });
+    if (options.name) params.set('name', options.name);
+    if (resolvedExchange) params.set('exchange', resolvedExchange);
+    if (options.bseCode || resolvedStock?.bseCode) {
+      params.set('bseCode', options.bseCode || resolvedStock!.bseCode!);
+    }
+    if (options.isin || resolvedStock?.isin) {
+      params.set('isin', options.isin || resolvedStock!.isin!);
+    }
+    if (options.providerSymbol) {
+      params.set('providerSymbol', options.providerSymbol);
+    }
+
     let apiErrorMessage: string | undefined;
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
-      const serverRes = await fetch(`/api/market-price/stock?symbol=${encodeURIComponent(cleanSymbol)}`, {
+      const serverRes = await fetch(`/api/market-price/stock?${params.toString()}`, {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
@@ -338,29 +424,66 @@ export class StockPriceProvider {
             .replace(/\.NS$|\.BO$/, '')
             .toUpperCase();
           if (returnedBase === cleanSymbol) {
-            return {
-              ...json,
-              fetchedAt,
-              dataAsOf: json.asOfDate,
-              instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
-              providerName: 'Afinity Server + NSE/BSE',
-              latencyMs: Date.now() - startTime,
-            };
+            const actualSource = (json.source || resolvedExchange || 'NSE').toUpperCase();
+            if (resolvedExchange && actualSource !== resolvedExchange) {
+              apiErrorMessage = `Exchange mismatch: requested ${resolvedExchange} quote for "${cleanSymbol}", received ${actualSource}.`;
+            } else {
+              const classified = classifyQuoteFreshness({
+                source: actualSource,
+                asOfDate: json.quoteTimestamp || json.asOfDate,
+              });
+              return {
+                ...json,
+                fetchedAt,
+                retrievedAt: json.retrievedAt || fetchedAt,
+                dataAsOf: json.asOfDate,
+                tradingDate: json.tradingDate || classified.tradingDate,
+                freshness: json.freshness && json.freshness !== 'LIVE' ? json.freshness : classified.freshness,
+                quoteClassification: json.quoteClassification || classified.quoteClassification,
+                instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
+                providerName: json.provider || 'Yahoo Finance v8 Chart (via Afinity Server)',
+                latencyMs: Date.now() - startTime,
+              };
+            }
+          } else {
+            apiErrorMessage = `Market API returned mismatched symbol "${returnedBase}" for requested "${cleanSymbol}".`;
           }
-          apiErrorMessage = `Market API returned mismatched symbol "${returnedBase}" for requested "${cleanSymbol}".`;
         } else if (json?.isUnlisted) {
           return {
             symbolOrIdentifier: cleanSymbol,
             price: 0,
             currency: 'INR',
             source: 'MANUAL',
+            exchange: 'MANUAL',
+            freshness: 'UNAVAILABLE',
             timestamp: fetchedAt,
             fetchedAt,
+            retrievedAt: fetchedAt,
             isSuccess: false,
             isUnlisted: true,
             instrumentType: 'UNLISTED_EQUITY',
             providerName: 'Afinity Server',
             errorMessage: json.errorMessage || `${cleanSymbol} is unlisted. Manual valuation retained.`,
+            latencyMs: Date.now() - startTime,
+          };
+        } else if (json?.needsRemapping) {
+          return {
+            symbolOrIdentifier: cleanSymbol,
+            requestedExchange: resolvedExchange,
+            price: 0,
+            currency: 'INR',
+            source: 'MANUAL',
+            freshness: 'UNAVAILABLE',
+            quoteClassification: 'Corporate Action Remapping Required',
+            timestamp: fetchedAt,
+            fetchedAt,
+            retrievedAt: fetchedAt,
+            isSuccess: false,
+            needsRemapping: true,
+            remappingReason: json.remappingReason,
+            remappingCandidates: json.remappingCandidates,
+            providerName: 'Afinity Server',
+            errorMessage: json.errorMessage || json.remappingReason,
             latencyMs: Date.now() - startTime,
           };
         } else if (typeof json?.errorMessage === 'string' && json.errorMessage.trim()) {
@@ -374,18 +497,21 @@ export class StockPriceProvider {
     // 3. STRICT FAILURE: Never route tickers through third-party public CORS proxies or invent a price
     return {
       symbolOrIdentifier: cleanSymbol,
+      requestedExchange: resolvedExchange,
       price: 0,
       currency: 'INR',
       source: 'MANUAL',
+      freshness: 'UNAVAILABLE',
       timestamp: fetchedAt,
       fetchedAt,
+      retrievedAt: fetchedAt,
       isSuccess: false,
       isStale: true,
       instrumentType: resolvedStock?.isEtf ? 'ETF' : 'STOCK',
       providerName: 'Afinity Same-Origin Market API',
       errorMessage:
         apiErrorMessage ||
-        `Could not fetch live market quote for "${cleanSymbol}". Retaining current manual price without altering portfolio.`,
+        `Could not fetch market quote for "${cleanSymbol}". Retaining current manual price without altering portfolio.`,
       latencyMs: Date.now() - startTime,
     };
   }
@@ -395,8 +521,8 @@ export class StockPriceProvider {
  * ETF Price Provider (Dedicated wrapper over StockPriceProvider)
  */
 export class EtfPriceProvider extends StockPriceProvider {
-  async getEtfPrice(symbolOrName: string): Promise<MarketPriceResult> {
-    return await this.getPrice(symbolOrName);
+  async getEtfPrice(symbolOrName: string, options: StockQuoteQueryOptions = {}): Promise<MarketPriceResult> {
+    return await this.getPrice(symbolOrName, options);
   }
 }
 
@@ -408,7 +534,6 @@ export class EtfPriceProvider extends StockPriceProvider {
  * 1-gram physical gold spot price, 10-gram bar price, Sovereign Gold Bond (SGB) unit,
  * or jewellery valuation (making charges, purity, GST). Therefore this provider NEVER
  * multiplies or assigns GOLDBEES ETF prices to physical gold, SGB, or jewellery holdings.
- * Until a verified direct bullion/SGB price feed is configured, manual valuation is preserved.
  */
 export class GoldPriceProvider {
   async getGoldPrice(unit: string = 'GRAM', assetType: string = 'GOLD'): Promise<MarketPriceResult> {
@@ -421,8 +546,11 @@ export class GoldPriceProvider {
       price: 0,
       currency: 'INR',
       source: 'MANUAL',
+      exchange: 'MANUAL',
+      freshness: 'MANUAL',
       timestamp: fetchedAt,
       fetchedAt,
+      retrievedAt: fetchedAt,
       isSuccess: false,
       isStale: true,
       instrumentType: 'GOLD',
@@ -435,7 +563,7 @@ export class GoldPriceProvider {
   }
 }
 
-// Backwards compatibility alias
+// Backwards compatibility aliases
 export const AmfiMutualFundProvider = MutualFundNavProvider;
 export const NseStockPriceProvider = StockPriceProvider;
 
@@ -443,53 +571,59 @@ export const NseStockPriceProvider = StockPriceProvider;
  * Composite Market Price Provider implementing the unified MarketPriceProvider interface.
  */
 export class CompositeMarketPriceProvider implements MarketPriceProvider {
-  name = 'Afinity Indian Financial Markets Provider (AMFI Live + NSE/BSE Live + Bullion)';
+  name = 'Afinity Market Data Engine (Yahoo Finance Delayed + AMFI Daily NAV)';
   private mfProvider = new MutualFundNavProvider();
   private stockProvider = new StockPriceProvider();
   private etfProvider = new EtfPriceProvider();
   private goldProvider = new GoldPriceProvider();
 
-  async getStockPrice(symbol: string): Promise<MarketPriceResult> {
+  async getStockPrice(symbol: string, options?: StockQuoteQueryOptions): Promise<MarketPriceResult> {
     if (!symbol || !symbol.trim()) {
+      const ts = new Date().toISOString();
       return {
         symbolOrIdentifier: symbol,
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
-        timestamp: new Date().toISOString(),
-        fetchedAt: new Date().toISOString(),
+        freshness: 'UNAVAILABLE',
+        timestamp: ts,
+        fetchedAt: ts,
         isSuccess: false,
         errorMessage: 'Stock ticker / symbol is required',
       };
     }
-    return await this.stockProvider.getPrice(symbol);
+    return await this.stockProvider.getPrice(symbol, options);
   }
 
-  async getEtfPrice(symbol: string): Promise<MarketPriceResult> {
+  async getEtfPrice(symbol: string, options?: StockQuoteQueryOptions): Promise<MarketPriceResult> {
     if (!symbol || !symbol.trim()) {
+      const ts = new Date().toISOString();
       return {
         symbolOrIdentifier: symbol,
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
-        timestamp: new Date().toISOString(),
-        fetchedAt: new Date().toISOString(),
+        freshness: 'UNAVAILABLE',
+        timestamp: ts,
+        fetchedAt: ts,
         isSuccess: false,
         errorMessage: 'ETF symbol is required',
       };
     }
-    return await this.etfProvider.getEtfPrice(symbol);
+    return await this.etfProvider.getEtfPrice(symbol, options);
   }
 
   async getMutualFundNAV(schemeCodeOrIdentifier: string, fundName?: string): Promise<MarketPriceResult> {
     if (!schemeCodeOrIdentifier && !fundName) {
+      const ts = new Date().toISOString();
       return {
         symbolOrIdentifier: '',
         price: 0,
         currency: 'INR',
         source: 'MANUAL',
-        timestamp: new Date().toISOString(),
-        fetchedAt: new Date().toISOString(),
+        freshness: 'UNAVAILABLE',
+        timestamp: ts,
+        fetchedAt: ts,
         isSuccess: false,
         errorMessage: 'Scheme code or fund name is required',
       };
@@ -497,8 +631,8 @@ export class CompositeMarketPriceProvider implements MarketPriceProvider {
     return await this.mfProvider.getNAV(schemeCodeOrIdentifier, fundName);
   }
 
-  async getGoldPrice(unit: string = 'GRAM'): Promise<MarketPriceResult> {
-    return await this.goldProvider.getGoldPrice(unit);
+  async getGoldPrice(unit: string = 'GRAM', assetType: string = 'GOLD'): Promise<MarketPriceResult> {
+    return await this.goldProvider.getGoldPrice(unit, assetType);
   }
 
   async searchMutualFunds(query: string): Promise<Array<{ schemeCode: string; schemeName: string }>> {
@@ -506,5 +640,4 @@ export class CompositeMarketPriceProvider implements MarketPriceProvider {
   }
 }
 
-// Global singleton instance
 export const defaultMarketPriceProvider = new CompositeMarketPriceProvider();

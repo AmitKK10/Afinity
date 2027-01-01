@@ -1113,18 +1113,20 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       setLastPriceRefreshSummary(summary);
-      // Reload only investments (avoid re-reading 20 stores & large cashflow ledger for price updates)
+      // Reload only investments & settings (avoid re-reading 20 stores & large cashflow ledger for price updates)
       if (summary.totalUpdated > 0) {
         const refreshedHoldings = await repository.getAllInvestments();
         setInvestments(refreshedHoldings);
       }
+      const updatedSettings = await repository.getSettings();
+      setSettings(updatedSettings);
       return summary;
     } finally {
       setIsPriceRefreshing(false);
     }
   };
 
-  // Perform a silent background auto-refresh on startup if due
+  // Perform a silent background auto-refresh on startup and when returning to the app if due
   useEffect(() => {
     if (!isLoading && !isOffline && !hasCheckedStartupRefreshRef.current && investments.length > 0) {
       hasCheckedStartupRefreshRef.current = true;
@@ -1139,6 +1141,23 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
   }, [isLoading, isOffline, investments.length, settings.priceRefreshFrequency]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible' || isLoading || isOffline || isPriceRefreshing) return;
+      const frequency = settings.priceRefreshFrequency || 'twice_daily';
+      if (frequency === 'manual_only') return;
+      const anyDue = investments.some((h) => marketPriceService.isHoldingDueForRefresh(h, frequency, false));
+      if (anyDue) {
+        refreshInvestmentPrices({ force: false }).catch(() => {
+          // Silent background check; last known prices remain untouched
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [isLoading, isOffline, isPriceRefreshing, investments, settings.priceRefreshFrequency]);
 
   // IPO Application Actions
   const addIPOApplication = async (data: Omit<IPOApplication, 'id' | 'createdAt' | 'updatedAt'>) => {
