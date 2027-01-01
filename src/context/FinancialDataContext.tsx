@@ -96,6 +96,7 @@ import {
   getLegacyThemeMode,
 } from '../services/themeEngine';
 import { setGlobalDisplayPreferences } from '../utils/formatters';
+import { subscribeVaultSyncEvents } from '../utils/appSafety';
 
 interface FinancialDataContextType {
   isLoading: boolean;
@@ -596,6 +597,44 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     retryInitialLoad();
   }, [retryInitialLoad]);
 
+  // Cross-tab & same-tab reset/restore invalidation (RESET 01)
+  useEffect(() => {
+    return subscribeVaultSyncEvents((msg) => {
+      if (msg.type === 'VAULT_RESET_COMPLETED' || msg.type === 'VAULT_RESTORED') {
+        setLastPriceRefreshSummary(null);
+        setIsPriceRefreshing(false);
+        if (msg.type === 'VAULT_RESET_COMPLETED') {
+          setBanks([]);
+          setBankAccounts([]);
+          setFixedDeposits([]);
+          setCashHoldings([]);
+          setWallets([]);
+          setCreditCards([]);
+          setCreditLimitGroups([]);
+          setCreditCardPayments([]);
+          setInvestments([]);
+          setIpoApplications([]);
+          setKhatabookEntries([]);
+          setSips([]);
+          setTransfers([]);
+          setSnapshots([]);
+          setBalanceHistory([]);
+          setWalletTransactions([]);
+          setTransactionCategories([]);
+          setCashflowTransactions([]);
+          setRecurringCommitments([]);
+          setSkippedOccurrences({});
+          setCategoryBudgets([]);
+          setFinancialGoals([]);
+          if (msg.resetType === 'factory_reset') {
+            lastAppliedDbAppearanceJsonRef.current = null;
+          }
+        }
+        void refreshAllData();
+      }
+    });
+  }, [refreshAllData]);
+
   // Derived financial calculations
   const calculationInput = useMemo(
     () => ({
@@ -663,10 +702,25 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   // Automated Daily Snapshot: On startup, ensure today's valuation is captured/updated
+  // (skipped when the vault is freshly reset with zero financial records)
   useEffect(() => {
     if (isLoading) return;
     if (hasCheckedStartupDailySnapshotRef.current) return;
     hasCheckedStartupDailySnapshotRef.current = true;
+
+    const hasFinancialEntities =
+      calculationInput.bankAccounts.length > 0 ||
+      calculationInput.fixedDeposits.length > 0 ||
+      calculationInput.cashHoldings.length > 0 ||
+      calculationInput.wallets.length > 0 ||
+      calculationInput.investments.length > 0 ||
+      calculationInput.creditCards.length > 0 ||
+      calculationInput.khatabookEntries.length > 0 ||
+      calculationInput.ipoApplications.length > 0;
+
+    if (settings?.vaultResetState === 'empty_reset' && !hasFinancialEntities) {
+      return;
+    }
 
     const performDailySnapshotCheck = async () => {
       try {
@@ -685,7 +739,7 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     performDailySnapshotCheck();
-  }, [isLoading, calculationInput]);
+  }, [isLoading, calculationInput, settings?.vaultResetState]);
 
   // Bank Actions
   const addBank = async (data: Omit<Bank, 'id' | 'createdAt' | 'updatedAt'>) => {

@@ -1532,6 +1532,13 @@ export interface UserSettings {
   defaultCashflowRecordingMode?: BalanceImpactMode;
   moneyManagerImportBatches?: MoneyManagerImportBatch[];
   moneyManagerAccountMappings?: Record<string, MoneyManagerAccountMapping>;
+  // RESET 01 Lifecycle & Explicit Empty-Vault Initialization Metadata
+  vaultInitialized?: boolean;
+  vaultResetState?: 'initialized' | 'empty_reset';
+  vaultResetAt?: string;
+  vaultResetType?: 'start_fresh' | 'factory_reset';
+  resetGeneration?: number;
+  freshStartCompleted?: boolean;
 }
 
 /** Aggregated Portfolio Summary */

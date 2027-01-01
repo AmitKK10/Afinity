@@ -221,3 +221,99 @@ export async function runWithVaultWriteLock<T>(
 
   return await runQueuedInProcess();
 }
+
+// ============================================================
+// RESET GENERATION & CROSS-TAB INVALIDATION (RESET 01)
+// ============================================================
+
+export const VAULT_SYNC_CHANNEL_NAME = 'afinity_vault_sync_channel';
+
+export interface VaultResetBroadcastMessage {
+  type: 'VAULT_RESET_STARTED' | 'VAULT_RESET_COMPLETED' | 'VAULT_RESTORED';
+  resetType?: 'start_fresh' | 'factory_reset';
+  generation: number;
+  timestamp: string;
+}
+
+let vaultResetGeneration = 0;
+const resetBroadcastListeners = new Set<(msg: VaultResetBroadcastMessage) => void>();
+let syncChannel: BroadcastChannel | null = null;
+
+function getSyncChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return null;
+  if (!syncChannel) {
+    try {
+      syncChannel = new BroadcastChannel(VAULT_SYNC_CHANNEL_NAME);
+      syncChannel.onmessage = (event: MessageEvent<VaultResetBroadcastMessage>) => {
+        const data = event?.data;
+        if (!data || typeof data.type !== 'string') return;
+        if (typeof data.generation === 'number' && data.generation > vaultResetGeneration) {
+          vaultResetGeneration = data.generation;
+        }
+        resetBroadcastListeners.forEach((listener) => {
+          try {
+            listener(data);
+          } catch {
+            // Ignore listener errors
+          }
+        });
+      };
+    } catch {
+      syncChannel = null;
+    }
+  }
+  return syncChannel;
+}
+
+export function getVaultResetGeneration(): number {
+  return vaultResetGeneration;
+}
+
+export function bumpVaultResetGeneration(): number {
+  vaultResetGeneration += 1;
+  return vaultResetGeneration;
+}
+
+export function isVaultGenerationCurrent(expectedGeneration: number): boolean {
+  return expectedGeneration === vaultResetGeneration;
+}
+
+export function broadcastVaultSyncEvent(
+  event: Omit<VaultResetBroadcastMessage, 'generation' | 'timestamp'> & { generation?: number }
+): VaultResetBroadcastMessage {
+  const msg: VaultResetBroadcastMessage = {
+    type: event.type,
+    resetType: event.resetType,
+    generation: event.generation ?? vaultResetGeneration,
+    timestamp: new Date().toISOString(),
+  };
+  const ch = getSyncChannel();
+  if (ch) {
+    try {
+      ch.postMessage(msg);
+    } catch {
+      // Ignore postMessage errors
+    }
+  }
+  // Notify same-tab subscribers as well
+  resetBroadcastListeners.forEach((listener) => {
+    try {
+      listener(msg);
+    } catch {
+      // Ignore listener errors
+    }
+  });
+  return msg;
+}
+
+export function subscribeVaultSyncEvents(
+  listener: (msg: VaultResetBroadcastMessage) => void
+): () => void {
+  // Ensure channel is lazily initialized in browser
+  getSyncChannel();
+  resetBroadcastListeners.add(listener);
+  return () => {
+    resetBroadcastListeners.delete(listener);
+  };
+}
+

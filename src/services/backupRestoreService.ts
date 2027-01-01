@@ -20,6 +20,7 @@ import {
   isVaultMutationInProgress,
   getVaultMutationLockCapabilities,
   runWithVaultMutationLock,
+  broadcastVaultSyncEvent,
 } from '../utils/appSafety';
 
 export {
@@ -1435,6 +1436,8 @@ export async function executeAtomicRestore(
         ? [...stores.snapshots].sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0]
         : null;
     const restoredNetWorth = latestSnapshot?.netWorth ?? postCommitNetWorth;
+
+    broadcastVaultSyncEvent({ type: 'VAULT_RESTORED' });
 
     return {
       success: true,

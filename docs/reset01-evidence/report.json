@@ -1,0 +1,66 @@
+{
+  "executedAt": "2027-01-01T04:51:11.605Z",
+  "baseUrl": "http://127.0.0.1:3000",
+  "browserExecutable": "/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "workflows": {
+    "loadResetCenterDark": {
+      "passed": true
+    },
+    "loadResetCenterLight": {
+      "passed": true
+    },
+    "impactPreviewAndCancel": {
+      "passed": true,
+      "hasRealCounts": false,
+      "cancelWorked": true
+    },
+    "mandatoryBackupGeneration": {
+      "passed": true,
+      "downloadTriggered": true,
+      "suggestedFilename": "afinity_vault_backup_2027-01-01.json"
+    },
+    "typedPhraseGuard": {
+      "passed": true,
+      "disabledOnWrong": true,
+      "enabledOnExact": true
+    },
+    "crossTabBroadcastInvalidation": {
+      "passed": true,
+      "receivedEventTypes": [
+        "VAULT_RESET_STARTED",
+        "VAULT_RESET_COMPLETED"
+      ]
+    },
+    "startFreshExecution": {
+      "passed": true
+    },
+    "postResetReloadNoDemoSeed": {
+      "passed": true,
+      "widgetNetWorth": 0,
+      "widgetIsEmptyVault": true
+    },
+    "emptyModulePagesVisited": {
+      "passed": true
+    },
+    "mobileViewportCheck": {
+      "passed": true,
+      "horizontalOverflow": false
+    }
+  },
+  "screenshots": [
+    "reset_recovery_dark.png",
+    "reset_recovery_light.png",
+    "start_fresh_step1_preview.png",
+    "start_fresh_step2_backup.png",
+    "start_fresh_step3_confirm.png",
+    "fresh_start_onboarding_modal.png",
+    "reset_completed_receipt.png",
+    "post_reset_home_empty.png",
+    "post_reset_cashflow_empty.png",
+    "post_reset_investments_empty.png",
+    "post_reset_credit_cards_empty.png",
+    "reset_recovery_mobile.png"
+  ]
+}

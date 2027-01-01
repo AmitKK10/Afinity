@@ -1341,6 +1341,17 @@ export const AppInfoResetsPanel: React.FC<{
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            id="btn-open-reset-recovery"
+            onClick={() => {
+              window.location.hash = '#/settings/reset-recovery';
+            }}
+            className="min-h-[42px] px-4 rounded-xl border border-[var(--color-border-highlight)] bg-[var(--color-accent-primary-soft)] text-xs font-semibold text-[var(--color-accent-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Open Reset &amp; Recovery Center</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenClearDataConfirm}
             className="min-h-[42px] px-4 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-bg-card)] text-xs font-semibold text-[var(--color-warning)] inline-flex items-center gap-1.5 cursor-pointer"
           >

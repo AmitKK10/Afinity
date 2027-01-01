@@ -44,6 +44,7 @@ const CategoriesPage = lazyWithRetry(() => import('./pages/Categories/Categories
 const SettingsPage = lazyWithRetry(() => import('./pages/Settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const CashflowPage = lazyWithRetry(() => import('./pages/Cashflow/CashflowPage').then((m) => ({ default: m.CashflowPage })));
 const CashflowDataManagementPage = lazyWithRetry(() => import('./components/cashflow/data-management/CashflowDataManagementPage').then((m) => ({ default: m.CashflowDataManagementPage })));
+const ResetRecoveryPage = lazyWithRetry(() => import('./pages/Settings/ResetRecoveryPage').then((m) => ({ default: m.ResetRecoveryPage })));
 const FinancialHealthPage = lazyWithRetry(() => import('./pages/Health/FinancialHealthPage').then((m) => ({ default: m.FinancialHealthPage })));
 const DataIntegrityPage = lazyWithRetry(() => import('./pages/Integrity/DataIntegrityPage').then((m) => ({ default: m.DataIntegrityPage })));
 const DeveloperProfilePage = lazyWithRetry(() => import('./pages/Developer/DeveloperProfilePage').then((m) => ({ default: m.DeveloperProfilePage })));
@@ -410,6 +411,15 @@ function LayoutWrapper() {
                     }}
                     onOpenCategories={() => setActiveModalKey('categories')}
                     onOpenOnboarding={() => setActiveModalKey('onboarding')}
+                    onSuccessToast={(msg) => showToast(msg)}
+                  />
+                }
+              />
+              <Route
+                path="/settings/reset-recovery"
+                element={
+                  <ResetRecoveryPage
+                    onOpenRestoreModal={() => setActiveModalKey('backup')}
                     onSuccessToast={(msg) => showToast(msg)}
                   />
                 }

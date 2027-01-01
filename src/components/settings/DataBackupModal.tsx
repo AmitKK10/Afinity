@@ -492,6 +492,17 @@ export const DataBackupModal: React.FC<DataBackupModalProps> = ({
                   <span>Spreadsheet Export (CSV)</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  window.location.hash = '#/settings/reset-recovery';
+                }}
+                className="min-h-[40px] px-3.5 rounded-xl border border-[var(--color-warning-border)] bg-[var(--color-bg-base)] text-xs font-medium text-[var(--color-warning)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>Reset &amp; Recovery Center</span>
+              </button>
             </div>
 
             {/* Honest Unencrypted Notice */}

@@ -129,6 +129,14 @@ export const CashflowDataManagementPage: React.FC = () => {
               <FileText className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
               <span>PDF Reports</span>
             </button>
+            <button
+              type="button"
+              onClick={() => navigate('/settings/reset-recovery')}
+              className="af-btn-secondary px-3 min-h-[34px] rounded-[var(--radius-control)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5 text-[var(--color-warning)]" />
+              <span>Full Vault Reset</span>
+            </button>
           </div>
         </div>
 

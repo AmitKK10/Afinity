@@ -21,6 +21,7 @@ import {
   parseMarketDateString,
 } from './marketSession';
 import { repository } from '../repository';
+import { getVaultResetGeneration, isVaultGenerationCurrent } from '../../utils/appSafety';
 
 // Default interval values in milliseconds
 export const REFRESH_INTERVAL_HOURS: Record<InvestmentPriceRefreshFrequency, number> = {
@@ -375,10 +376,16 @@ export class MarketPriceService {
       };
     }
 
+    const startGeneration = getVaultResetGeneration();
     const reqSeq = ++this.requestSeqCounter;
     this.latestRequestSeqByHolding.set(holding.id, reqSeq);
     const key = this.getResolutionKey(holding);
     const res = await this.fetchQuoteDeduplicated(key, () => this.fetchForHolding(holding, now));
+
+    // Drop stale response if vault was reset while fetch was in flight
+    if (!isVaultGenerationCurrent(startGeneration)) {
+      return { result: res, skippedReason: 'Cancelled due to vault reset' };
+    }
 
     // Drop stale out-of-order responses if a newer manual request was triggered
     if (this.latestRequestSeqByHolding.get(holding.id) !== reqSeq) {
@@ -446,6 +453,7 @@ export class MarketPriceService {
   ): Promise<PortfolioPriceRefreshSummary> {
     const { force = false, frequency = 'twice_daily' } = options;
     const now = new Date().toISOString();
+    const startGeneration = getVaultResetGeneration();
 
     const summary: PortfolioPriceRefreshSummary = {
       timestamp: now,
@@ -578,6 +586,10 @@ export class MarketPriceService {
                   freshness: h.priceFreshness,
                   priceChanged: false,
                 });
+                continue;
+              }
+
+              if (!isVaultGenerationCurrent(startGeneration)) {
                 continue;
               }
 

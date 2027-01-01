@@ -67,7 +67,10 @@ export const DEFAULT_RECURRING_COMMITMENTS: RecurringCommitment[] = [
  * Returns user-configured recurring commitments or initial defaults.
  */
 export function getEffectiveRecurringCommitments(settings?: UserSettings | null): RecurringCommitment[] {
-  if (settings?.recurringCommitments && settings.recurringCommitments.length > 0) {
+  if (settings?.vaultResetState === 'empty_reset') {
+    return Array.isArray(settings.recurringCommitments) ? settings.recurringCommitments : [];
+  }
+  if (Array.isArray(settings?.recurringCommitments)) {
     return settings.recurringCommitments;
   }
   return DEFAULT_RECURRING_COMMITMENTS;

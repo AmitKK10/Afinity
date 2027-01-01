@@ -119,7 +119,15 @@ class RepositoryService {
 
       // Non-destructive upgrade to dataVersion 2: never wipe existing user records on version bump
       if ((existingSettings.dataVersion ?? 1) < 2) {
-        await db.settings.update('user_settings', { dataVersion: 2 });
+        await db.settings.update('user_settings', { dataVersion: 2, vaultInitialized: true });
+      }
+
+      // RESET 01 CRITICAL GUARD: Never auto-seed demo records or categories into an intentionally reset empty vault.
+      if (existingSettings.vaultResetState === 'empty_reset') {
+        if (typeof existingSettings.resetGeneration === 'number') {
+          // Sync generation upward if persisted generation is ahead
+        }
+        return false;
       }
 
       // Ensure historical snapshots have full 24-month coverage if existing seed had fewer items
@@ -149,12 +157,12 @@ class RepositoryService {
         console.warn('Category init notice:', catErr);
       }
 
-      // Ensure default Cashflow & Smart Split transactions are populated if none exist
+      // Ensure default Cashflow & Smart Split transactions are populated only on un-reset legacy seeded DBs
       try {
         const cfTable = db.cashflowTransactions || db.table('cashflowTransactions');
         if (cfTable) {
           const cfCount = await cfTable.count();
-          if (cfCount === 0) {
+          if (cfCount === 0 && !existingSettings.vaultInitialized) {
             await cfTable.bulkPut(DEMO_CASHFLOW_TRANSACTIONS);
           }
         }
@@ -336,7 +344,11 @@ class RepositoryService {
         await db.snapshots.bulkPut(DEMO_HISTORICAL_SNAPSHOTS);
         await db.transactionCategories.bulkPut(DEFAULT_TRANSACTION_CATEGORIES);
         await db.cashflowTransactions.bulkPut(DEMO_CASHFLOW_TRANSACTIONS);
-        await db.settings.put(DEFAULT_USER_SETTINGS);
+        await db.settings.put({
+          ...DEFAULT_USER_SETTINGS,
+          vaultInitialized: true,
+          vaultResetState: 'initialized',
+        });
 
         // Log initial seed audit event
         await db.auditEvents.add({
@@ -423,14 +435,29 @@ class RepositoryService {
             }
           : {};
 
-        await db.settings.put({ ...DEFAULT_USER_SETTINGS, ...preservedSecurityAndPrefs });
+        await db.settings.put({
+          ...DEFAULT_USER_SETTINGS,
+          lastBackupAt: undefined,
+          ...preservedSecurityAndPrefs,
+          recurringCommitments: [],
+          skippedOccurrences: {},
+          categoryBudgets: [],
+          financialGoals: [],
+          moneyManagerImportBatches: [],
+          moneyManagerAccountMappings: {},
+          sipReminderPreferences: {},
+          vaultInitialized: true,
+          vaultResetState: 'empty_reset',
+          vaultResetType: 'start_fresh',
+          vaultResetAt: new Date().toISOString(),
+        });
 
         await db.auditEvents.add({
           id: generateId('audit'),
           type: 'DATA_RESET',
           entityType: 'system',
           entityId: 'vault',
-          entityName: 'Vault Cleared (Empty Start)',
+          entityName: 'Vault Reset Completed',
           timestamp: new Date().toISOString(),
           metadata: { action: 'start_fresh_empty_vault' },
         });

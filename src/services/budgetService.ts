@@ -75,7 +75,10 @@ export const DEFAULT_CATEGORY_BUDGETS: CategoryBudget[] = [
  * Returns user-configured category budgets or initial defaults.
  */
 export function getEffectiveCategoryBudgets(settings?: UserSettings | null): CategoryBudget[] {
-  if (settings?.categoryBudgets && settings.categoryBudgets.length > 0) {
+  if (settings?.vaultResetState === 'empty_reset') {
+    return Array.isArray(settings.categoryBudgets) ? settings.categoryBudgets : [];
+  }
+  if (Array.isArray(settings?.categoryBudgets)) {
     return settings.categoryBudgets;
   }
   return DEFAULT_CATEGORY_BUDGETS;

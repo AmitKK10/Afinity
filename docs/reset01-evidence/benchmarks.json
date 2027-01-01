@@ -1,0 +1,77 @@
+{
+  "environment": "node-fake-indexeddb",
+  "results": [
+    {
+      "cashflowRecords": 0,
+      "totalFinancialRecordsBefore": 0,
+      "previewMs": 4.9,
+      "backupAndValidateMs": 7,
+      "backupSizeKB": 3.1,
+      "backupValid": true,
+      "resetMs": 19.7,
+      "verifyZeroMs": 2.6,
+      "resetSuccess": true,
+      "isZeroState": true
+    },
+    {
+      "cashflowRecords": 50,
+      "totalFinancialRecordsBefore": 52,
+      "previewMs": 2,
+      "backupAndValidateMs": 12.2,
+      "backupSizeKB": 49.5,
+      "backupValid": true,
+      "resetMs": 15.6,
+      "verifyZeroMs": 4.5,
+      "resetSuccess": true,
+      "isZeroState": true
+    },
+    {
+      "cashflowRecords": 1254,
+      "totalFinancialRecordsBefore": 1256,
+      "previewMs": 20,
+      "backupAndValidateMs": 84.6,
+      "backupSizeKB": 1141.5,
+      "backupValid": true,
+      "resetMs": 35,
+      "verifyZeroMs": 1.7,
+      "resetSuccess": true,
+      "isZeroState": true
+    },
+    {
+      "cashflowRecords": 5000,
+      "totalFinancialRecordsBefore": 5002,
+      "previewMs": 36.4,
+      "backupAndValidateMs": 155.3,
+      "backupSizeKB": 4545.1,
+      "backupValid": true,
+      "resetMs": 84.3,
+      "verifyZeroMs": 0.9,
+      "resetSuccess": true,
+      "isZeroState": true
+    },
+    {
+      "cashflowRecords": 10000,
+      "totalFinancialRecordsBefore": 10002,
+      "previewMs": 57.7,
+      "backupAndValidateMs": 281.4,
+      "backupSizeKB": 9088.1,
+      "backupValid": true,
+      "resetMs": 143.5,
+      "verifyZeroMs": 1,
+      "resetSuccess": true,
+      "isZeroState": true
+    },
+    {
+      "cashflowRecords": 50000,
+      "totalFinancialRecordsBefore": 50002,
+      "previewMs": 251.1,
+      "backupAndValidateMs": 1357,
+      "backupSizeKB": 45509.9,
+      "backupValid": true,
+      "resetMs": 1040.6,
+      "verifyZeroMs": 1.9,
+      "resetSuccess": true,
+      "isZeroState": true
+    }
+  ]
+}

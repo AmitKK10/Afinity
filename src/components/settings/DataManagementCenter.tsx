@@ -218,6 +218,15 @@ export const DataManagementCenter: React.FC<DataManagementCenterProps> = ({
         navigate('/widgets');
       },
     },
+    {
+      id: 'dmc-open-reset-recovery',
+      label: 'Reset & Recovery',
+      icon: RefreshCw,
+      onClick: () => {
+        onCloseParent();
+        navigate('/settings/reset-recovery');
+      },
+    },
   ];
 
   return (

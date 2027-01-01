@@ -70,7 +70,10 @@ export const DEFAULT_FINANCIAL_GOALS: FinancialGoal[] = [
  * Returns user-configured financial goals or the defaults if none are set.
  */
 export const getEffectiveFinancialGoals = (settings?: UserSettings | null): FinancialGoal[] => {
-  if (settings?.financialGoals && settings.financialGoals.length > 0) {
+  if (settings?.vaultResetState === 'empty_reset') {
+    return Array.isArray(settings.financialGoals) ? settings.financialGoals : [];
+  }
+  if (Array.isArray(settings?.financialGoals)) {
     return settings.financialGoals;
   }
   return DEFAULT_FINANCIAL_GOALS;
