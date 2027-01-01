@@ -148,10 +148,13 @@ export const CreditCardItem: React.FC<CreditCardItemProps> = ({
           className="flex items-center gap-3 min-w-0 text-left flex-1 cursor-pointer"
         >
           <span
-            className="w-2 h-8 rounded-full shrink-0"
+            className="w-1.5 h-8 rounded-full shrink-0"
             style={{ backgroundColor: tone.stroke }}
             aria-hidden="true"
           />
+          <div className="w-11 shrink-0 hidden sm:block">
+            <CreditCardVisual card={card} size="sm" minimal />
+          </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-semibold text-[var(--color-text-primary)] font-heading truncate">

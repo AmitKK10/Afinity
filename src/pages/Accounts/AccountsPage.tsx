@@ -346,7 +346,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   // Grouped Banks Computation
   const groupedBankInstitutions = useMemo(() => {
-    const query = bankSearchQuery.toLowerCase().trim();
+    const query = (bankSearchQuery || '').toLowerCase().trim();
 
     // Group active accounts by bankId or institutionName
     const bankGroupsMap = new Map<
@@ -378,22 +378,24 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
       // Filter by search query
       if (
         query &&
-        !acc.name.toLowerCase().includes(query) &&
-        !acc.displayName?.toLowerCase().includes(query) &&
-        !acc.institutionName.toLowerCase().includes(query) &&
-        !acc.accountNumberMasked?.toLowerCase().includes(query) &&
-        !acc.last4?.toLowerCase().includes(query)
+        !(acc.name || '').toLowerCase().includes(query) &&
+        !(acc.displayName || '').toLowerCase().includes(query) &&
+        !(acc.institutionName || '').toLowerCase().includes(query) &&
+        !(acc.accountNumberMasked || '').toLowerCase().includes(query) &&
+        !(acc.last4 || '').toLowerCase().includes(query)
       ) {
         return;
       }
 
+      const instLabel = (acc.institutionName || acc.bankName || '').trim();
+      const instLower = instLabel.toLowerCase();
       let key = acc.bankId;
       if (!key || !bankGroupsMap.has(key)) {
         // Try matching by institutionName
-        const matchingBank = banks.find(
-          (b) => b.name.toLowerCase() === acc.institutionName.toLowerCase()
-        );
-        key = matchingBank ? matchingBank.id : acc.institutionName;
+        const matchingBank = instLower
+          ? banks.find((b) => (b.name || '').trim().toLowerCase() === instLower)
+          : undefined;
+        key = matchingBank ? matchingBank.id : instLabel || 'other';
       }
 
       if (!bankGroupsMap.has(key)) {
@@ -411,20 +413,22 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
       if (
         query &&
-        !fd.name.toLowerCase().includes(query) &&
-        !fd.displayName?.toLowerCase().includes(query) &&
-        !fd.institutionName.toLowerCase().includes(query) &&
-        !fd.bankName?.toLowerCase().includes(query)
+        !(fd.name || '').toLowerCase().includes(query) &&
+        !(fd.displayName || '').toLowerCase().includes(query) &&
+        !(fd.institutionName || '').toLowerCase().includes(query) &&
+        !(fd.bankName || '').toLowerCase().includes(query)
       ) {
         return;
       }
 
+      const fdInstLabel = (fd.institutionName || fd.bankName || '').trim();
+      const fdInstLower = fdInstLabel.toLowerCase();
       let key = fd.bankId;
       if (!key || !bankGroupsMap.has(key)) {
-        const matchingBank = banks.find(
-          (b) => b.name.toLowerCase() === fd.institutionName.toLowerCase()
-        );
-        key = matchingBank ? matchingBank.id : fd.institutionName;
+        const matchingBank = fdInstLower
+          ? banks.find((b) => (b.name || '').trim().toLowerCase() === fdInstLower)
+          : undefined;
+        key = matchingBank ? matchingBank.id : fdInstLabel || 'other';
       }
 
       if (!bankGroupsMap.has(key)) {
@@ -444,16 +448,16 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   const filteredBankAccounts = useMemo(() => {
     if (bankTypeFilter === 'fd') return [];
-    const query = bankSearchQuery.toLowerCase().trim();
+    const query = (bankSearchQuery || '').toLowerCase().trim();
     return activeBanks.filter((acc) => {
       if (bankTypeFilter !== 'all' && acc.accountType !== bankTypeFilter) return false;
       if (
         query &&
-        !acc.name.toLowerCase().includes(query) &&
-        !acc.displayName?.toLowerCase().includes(query) &&
-        !acc.institutionName.toLowerCase().includes(query) &&
-        !acc.accountNumberMasked?.toLowerCase().includes(query) &&
-        !acc.last4?.toLowerCase().includes(query)
+        !(acc.name || '').toLowerCase().includes(query) &&
+        !(acc.displayName || '').toLowerCase().includes(query) &&
+        !(acc.institutionName || '').toLowerCase().includes(query) &&
+        !(acc.accountNumberMasked || '').toLowerCase().includes(query) &&
+        !(acc.last4 || '').toLowerCase().includes(query)
       ) {
         return false;
       }
@@ -463,14 +467,14 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   const filteredFixedDeposits = useMemo(() => {
     if (bankTypeFilter !== 'all' && bankTypeFilter !== 'fd') return [];
-    const query = bankSearchQuery.toLowerCase().trim();
+    const query = (bankSearchQuery || '').toLowerCase().trim();
     return activeFds.filter((fd) => {
       if (
         query &&
-        !fd.name.toLowerCase().includes(query) &&
-        !fd.displayName?.toLowerCase().includes(query) &&
-        !fd.institutionName.toLowerCase().includes(query) &&
-        !fd.bankName?.toLowerCase().includes(query)
+        !(fd.name || '').toLowerCase().includes(query) &&
+        !(fd.displayName || '').toLowerCase().includes(query) &&
+        !(fd.institutionName || '').toLowerCase().includes(query) &&
+        !(fd.bankName || '').toLowerCase().includes(query)
       ) {
         return false;
       }
@@ -480,7 +484,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   // Filtered and Sorted Digital Wallets Computation
   const filteredWallets = useMemo(() => {
-    const query = walletSearchQuery.toLowerCase().trim();
+    const query = (walletSearchQuery || '').toLowerCase().trim();
 
     return wallets
       .filter((w) => {
@@ -493,7 +497,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
         // Search query
         if (query) {
-          const matchName = (w.displayName || w.name).toLowerCase().includes(query);
+          const matchName = (w.displayName || w.name || '').toLowerCase().includes(query);
           const matchProvider = (w.provider || '').toLowerCase().includes(query);
           const matchProviderName = (w.providerName || '').toLowerCase().includes(query);
           const matchNotes = (w.notes || '').toLowerCase().includes(query);
@@ -508,7 +512,9 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
       .sort((a, b) => {
         if (walletSortBy === 'balance_desc') return Number(b.balance || 0) - Number(a.balance || 0);
         if (walletSortBy === 'balance_asc') return Number(a.balance || 0) - Number(b.balance || 0);
-        if (walletSortBy === 'name') return (a.displayName || a.name).localeCompare(b.displayName || b.name);
+        if (walletSortBy === 'name') {
+          return (a.displayName || a.name || '').localeCompare(b.displayName || b.name || '');
+        }
         return new Date(b.updatedAt || b.lastUpdated || 0).getTime() - new Date(a.updatedAt || a.lastUpdated || 0).getTime();
       });
   }, [wallets, walletSearchQuery, walletFilter, walletSortBy]);

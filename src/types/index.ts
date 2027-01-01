@@ -606,6 +606,12 @@ export interface CreditCard extends BaseEntity {
   customGradientFrom?: string;
   customGradientTo?: string;
   customTextColor?: string;
+  cardSkinId?: string;
+  cardSkinAutoMatch?: boolean;
+  cardArtworkMode?: 'original_front' | 'front_masked_last4' | 'informational';
+  customArtworkDataUrl?: string;
+  customArtworkFit?: 'cover' | 'contain';
+  customArtworkBg?: string;
   archivedAt?: string;
   lastUpdated?: string;
 }

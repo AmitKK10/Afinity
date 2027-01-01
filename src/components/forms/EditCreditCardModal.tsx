@@ -3,7 +3,7 @@
  * Preserves card ID, payment history, and billing cycle configuration with semantic V3 styling.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import {
   ArrowRight,
   ShieldCheck,
@@ -11,6 +11,7 @@ import {
   Sparkles,
   AlertCircle,
   Landmark,
+  Palette,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { FinancialAmountInput } from '../ui/FinancialAmountInput';
@@ -18,6 +19,7 @@ import { SelectField } from '../ui/SelectionSheet';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
 import { useFinancialData } from '../../context/FinancialDataContext';
 import { CreditCardVisual } from '../financial/CreditCardVisual';
+import type { CardAppearancePatch } from '../credit/CardDesignGalleryModal';
 import { CreditCard } from '../../types';
 import { formatRupee } from '../../utils/formatters';
 import {
@@ -25,6 +27,10 @@ import {
   POPULAR_ISSUERS,
   getPresetsForIssuer,
 } from '../../utils/creditCardThemes';
+
+const CardDesignGalleryModal = lazy(() =>
+  import('../credit/CardDesignGalleryModal').then((m) => ({ default: m.CardDesignGalleryModal }))
+);
 
 interface EditCreditCardModalProps {
   isOpen: boolean;
@@ -68,6 +74,15 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
 
   const [sharedLimitGroupId, setSharedLimitGroupId] = useState<string>('');
   const [notes, setNotes] = useState('');
+  const [skinPatch, setSkinPatch] = useState<CardAppearancePatch>({
+    cardSkinId: undefined,
+    cardSkinAutoMatch: true,
+    cardArtworkMode: 'original_front',
+    customArtworkDataUrl: undefined,
+    customArtworkFit: 'cover',
+    customArtworkBg: '#14171c',
+  });
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -98,6 +113,14 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
       setDueDay(String(card.dueDay || 5));
       setSharedLimitGroupId(card.creditLimitGroupId || card.sharedLimitGroupId || '');
       setNotes(card.notes || '');
+      setSkinPatch({
+        cardSkinId: card.cardSkinId,
+        cardSkinAutoMatch: card.cardSkinAutoMatch !== false,
+        cardArtworkMode: card.cardArtworkMode || 'original_front',
+        customArtworkDataUrl: card.customArtworkDataUrl,
+        customArtworkFit: card.customArtworkFit || 'cover',
+        customArtworkBg: card.customArtworkBg || '#14171c',
+      });
       setErrorMessage(null);
     }
   }, [card]);
@@ -190,6 +213,12 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
         creditLimitGroupId: sharedLimitGroupId || undefined,
         sharedLimitGroupName: selectedGroup?.name,
         notes: notes.trim() || undefined,
+        cardSkinId: skinPatch.cardSkinId,
+        cardSkinAutoMatch: skinPatch.cardSkinAutoMatch,
+        cardArtworkMode: skinPatch.cardArtworkMode,
+        customArtworkDataUrl: skinPatch.customArtworkDataUrl,
+        customArtworkFit: skinPatch.customArtworkFit,
+        customArtworkBg: skinPatch.customArtworkBg,
       });
 
       onSuccess?.(`Updated Credit Card: ${selectedIssuer} ${cardName.trim()}`);
@@ -213,6 +242,12 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
     expiryDisplay,
     cardVariant: selectedPresetId,
     owner,
+    cardSkinId: skinPatch.cardSkinId,
+    cardSkinAutoMatch: skinPatch.cardSkinAutoMatch,
+    cardArtworkMode: skinPatch.cardArtworkMode,
+    customArtworkDataUrl: skinPatch.customArtworkDataUrl,
+    customArtworkFit: skinPatch.customArtworkFit,
+    customArtworkBg: skinPatch.customArtworkBg,
   };
 
   const selectedBank = activeBanks.find((b) => b.id === paymentBankAccountId);
@@ -248,8 +283,19 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
               </span>
             )}
           </div>
-          <div className="max-w-sm mx-auto">
+          <div className="max-w-sm mx-auto space-y-2">
             <CreditCardVisual card={previewCard} size="md" showPrivacyNote />
+            <div className="flex justify-center">
+              <button
+                type="button"
+                id="edit-card-change-design-btn"
+                onClick={() => setIsGalleryOpen(true)}
+                className="af-btn-secondary inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] rounded-xl text-[11px] font-semibold cursor-pointer"
+              >
+                <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                <span>Change Card Design</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -634,6 +680,16 @@ export const EditCreditCardModal: React.FC<EditCreditCardModalProps> = ({
           </button>
         </div>
       </form>
+      {isGalleryOpen && (
+        <Suspense fallback={null}>
+          <CardDesignGalleryModal
+            isOpen={isGalleryOpen}
+            onClose={() => setIsGalleryOpen(false)}
+            card={previewCard}
+            onApply={(patch) => setSkinPatch(patch)}
+          />
+        </Suspense>
+      )}
     </Modal>
   );
 };

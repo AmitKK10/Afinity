@@ -6,7 +6,7 @@
  * accessible V3 confirmation modals (zero native window.confirm dialogs).
  */
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CreditCard as CreditCardIcon,
@@ -20,7 +20,15 @@ import {
   Rows3,
   FolderKanban,
   TrendingDown,
+  Palette,
 } from 'lucide-react';
+import type { CardAppearancePatch } from '../../components/credit/CardDesignGalleryModal';
+
+const CardDesignGalleryModal = lazy(() =>
+  import('../../components/credit/CardDesignGalleryModal').then((m) => ({
+    default: m.CardDesignGalleryModal,
+  }))
+);
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { CreditDashboardHero, NearestDueSpotlight } from '../../components/financial/CreditDashboardHero';
@@ -72,6 +80,7 @@ export const CreditPage: React.FC<CreditPageProps> = ({
     archiveCreditCard,
     restoreCreditCard,
     deleteCreditCard,
+    updateCreditCard,
   } = useFinancialData();
 
   const [searchParams] = useSearchParams();
@@ -141,6 +150,7 @@ export const CreditPage: React.FC<CreditPageProps> = ({
   const [cardToUpdate, setCardToUpdate] = useState<CreditCard | null>(null);
   const [cardToEdit, setCardToEdit] = useState<CreditCard | null>(null);
   const [cardForHistory, setCardForHistory] = useState<CreditCard | null>(null);
+  const [isDesignLibraryOpen, setIsDesignLibraryOpen] = useState(false);
 
   // Accessible Confirmation Dialog Targets (replaces window.confirm)
   const [cardToArchiveConfirm, setCardToArchiveConfirm] = useState<CreditCard | null>(null);
@@ -258,6 +268,22 @@ export const CreditPage: React.FC<CreditPageProps> = ({
       setIsConfirmBusy(false);
     }
   };
+
+  const handleUpdateAppearance = useCallback(
+    async (cardId: string, patch: CardAppearancePatch) => {
+      const updated = await updateCreditCard(cardId, {
+        cardSkinId: patch.cardSkinId,
+        cardSkinAutoMatch: patch.cardSkinAutoMatch,
+        cardArtworkMode: patch.cardArtworkMode,
+        customArtworkDataUrl: patch.customArtworkDataUrl,
+        customArtworkFit: patch.customArtworkFit,
+        customArtworkBg: patch.customArtworkBg,
+      });
+      setCardForDetail((prev) => (prev && prev.id === cardId ? updated : prev));
+      showToast('Updated card design (appearance only)');
+    },
+    [updateCreditCard, showToast]
+  );
 
   // Filtered & Sorted Cards
   const processedCards = useMemo(() => {
@@ -402,14 +428,25 @@ export const CreditPage: React.FC<CreditPageProps> = ({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => openPayModal(null)}
-          className="af-btn-secondary min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
-        >
-          <TrendingDown className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-          <span>Pay Any Card</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="credit-browse-designs-btn"
+            onClick={() => setIsDesignLibraryOpen(true)}
+            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
+          >
+            <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            <span>Card Designs</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openPayModal(null)}
+            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
+          >
+            <TrendingDown className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            <span>Pay Any Card</span>
+          </button>
+        </div>
       </div>
 
       {/* Sub-View: Billing Cycles */}
@@ -710,7 +747,18 @@ export const CreditPage: React.FC<CreditPageProps> = ({
         onEdit={(c) => setCardToEdit(c)}
         onArchive={handleArchiveAction}
         onDelete={(c) => setCardToDeleteConfirm(c)}
+        onUpdateAppearance={handleUpdateAppearance}
       />
+
+      {isDesignLibraryOpen && (
+        <Suspense fallback={null}>
+          <CardDesignGalleryModal
+            isOpen={isDesignLibraryOpen}
+            onClose={() => setIsDesignLibraryOpen(false)}
+            browseOnly
+          />
+        </Suspense>
+      )}
 
       <RecordCardPaymentModal
         isOpen={isPayModalOpen}

@@ -4,7 +4,7 @@
  * statement/unbilled/minimum due, auto-pay disclaimer, linked bank, notes, and actions.
  */
 
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   TrendingDown,
   Scale,
@@ -17,12 +17,18 @@ import {
   CalendarClock,
   Layers,
   Info,
+  Palette,
 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { ProgressBar } from '../ui/ProgressBar';
 import { CreditCardVisual } from './CreditCardVisual';
+import type { CardAppearancePatch } from '../credit/CardDesignGalleryModal';
 import { CreditCard, CreditLimitGroup, BankAccount } from '../../types';
+
+const CardDesignGalleryModal = lazy(() =>
+  import('../credit/CardDesignGalleryModal').then((m) => ({ default: m.CardDesignGalleryModal }))
+);
 import {
   calculateCardBillingCycle,
   calculateCreditLimitGroupAvailableCredit,
@@ -45,6 +51,7 @@ interface CreditCardDetailModalProps {
   onEdit: (card: CreditCard) => void;
   onArchive: (card: CreditCard) => void;
   onDelete: (card: CreditCard) => void;
+  onUpdateAppearance?: (cardId: string, patch: CardAppearancePatch) => Promise<void> | void;
 }
 
 export const CreditCardDetailModal: React.FC<CreditCardDetailModalProps> = ({
@@ -60,7 +67,10 @@ export const CreditCardDetailModal: React.FC<CreditCardDetailModalProps> = ({
   onEdit,
   onArchive,
   onDelete,
+  onUpdateAppearance,
 }) => {
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
+
   if (!card) return null;
 
   const rawOut = Number(card.outstanding !== undefined ? card.outstanding : card.outstandingBalance || 0);
@@ -166,8 +176,21 @@ export const CreditCardDetailModal: React.FC<CreditCardDetailModalProps> = ({
     >
       <div className="space-y-5 text-xs">
         {/* Card Instrument Showcase (Separated cleanly from metadata) */}
-        <div className="max-w-sm mx-auto">
+        <div className="max-w-sm mx-auto space-y-2.5">
           <CreditCardVisual card={card} size="md" showPrivacyNote />
+          {onUpdateAppearance && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                id="credit-detail-change-design-btn"
+                onClick={() => setIsGalleryOpen(true)}
+                className="af-btn-secondary inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[38px] rounded-xl text-[11px] font-semibold cursor-pointer"
+              >
+                <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+                <span>Change Card Design</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Core Position Figures */}
@@ -375,6 +398,18 @@ export const CreditCardDetailModal: React.FC<CreditCardDetailModalProps> = ({
           </div>
         )}
       </div>
+      {isGalleryOpen && onUpdateAppearance && (
+        <Suspense fallback={null}>
+          <CardDesignGalleryModal
+            isOpen={isGalleryOpen}
+            onClose={() => setIsGalleryOpen(false)}
+            card={card}
+            onApply={async (patch) => {
+              await onUpdateAppearance(card.id, patch);
+            }}
+          />
+        </Suspense>
+      )}
     </Modal>
   );
 };
