@@ -73,6 +73,12 @@ import {
 } from './calculations';
 import { resolveUnlistedSecurity } from './marketPrice/indianMarketDirectory';
 import {
+  closeBankAccountAtomic,
+  deactivateBankAccountAtomic,
+  deleteBankAccountAtomic,
+  reactivateOrReopenBankAccountAtomic,
+} from './bankAccountLifecycleService';
+import {
   DEFAULT_USER_SETTINGS,
   DEMO_BANKS,
   DEMO_BANK_ACCOUNTS,
@@ -795,62 +801,53 @@ class RepositoryService {
     return updated;
   }
 
+  async deactivateBankAccount(id: string, note?: string): Promise<BankAccount> {
+    const res = await deactivateBankAccountAtomic(id, note);
+    return res.account;
+  }
+
+  async reactivateBankAccount(id: string): Promise<{ account: BankAccount; manualReactivationReminders: string[] }> {
+    return await reactivateOrReopenBankAccountAtomic(id, 'reactivate');
+  }
+
+  async reopenBankAccount(id: string): Promise<{ account: BankAccount; manualReactivationReminders: string[] }> {
+    return await reactivateOrReopenBankAccountAtomic(id, 'reopen');
+  }
+
   async closeBankAccount(
     id: string,
     closureDate: string,
-    finalBalance: number = 0,
+    finalBalance?: number,
     closureNote?: string
   ): Promise<BankAccount> {
     const existing = await db.bankAccounts.get(id);
     if (!existing) throw new Error(`Bank account with ID ${id} not found`);
 
-    const now = new Date().toISOString();
-    const updated: BankAccount = {
-      ...existing,
-      balance: finalBalance,
-      status: 'archived',
-      archivedAt: now,
-      closureDate: closureDate || now,
-      closureNote,
-      updatedAt: now,
-      lastUpdated: now,
-    };
-
-    if (finalBalance !== existing.balance) {
-      await this.recordBalanceChange('bank', id, existing.name, existing.balance, finalBalance, `Account closed: ${closureNote || 'Final settlement'}`);
+    // Never silently erase a non-zero balance or create artificial adjustments on closure.
+    if (finalBalance !== undefined && Math.abs(finalBalance - Number(existing.balance || 0)) > 0.005) {
+      throw new Error(
+        `Account balance must be transferred or settled before closing (current balance: ₹${existing.balance}). Closure does not modify balances automatically.`
+      );
     }
 
-    await db.bankAccounts.put(updated);
-    await this.logAuditEvent('ACCOUNT_CLOSED', 'bank', id, existing.name, {
-      closureDate,
-      finalBalance,
-      closureNote,
-    });
-    return updated;
+    const res = await closeBankAccountAtomic(id, closureDate, closureNote);
+    return res.account;
   }
 
   async archiveBankAccount(id: string): Promise<void> {
     const existing = await db.bankAccounts.get(id);
     if (!existing) return;
-    const now = new Date().toISOString();
-    await db.bankAccounts.update(id, { status: 'archived', archivedAt: now, updatedAt: now });
-    await this.logAuditEvent('ACCOUNT_ARCHIVED', 'bank', id, existing.name);
+    await closeBankAccountAtomic(id, new Date().toISOString().slice(0, 10), 'Archived by user');
   }
 
   async restoreBankAccount(id: string): Promise<void> {
     const existing = await db.bankAccounts.get(id);
     if (!existing) return;
-    const now = new Date().toISOString();
-    await db.bankAccounts.update(id, { status: 'active', archivedAt: undefined, updatedAt: now });
-    await this.logAuditEvent('ACCOUNT_RESTORED', 'bank', id, existing.name);
+    await reactivateOrReopenBankAccountAtomic(id, 'reopen');
   }
 
   async deleteBankAccount(id: string): Promise<void> {
-    const existing = await db.bankAccounts.get(id);
-    await db.bankAccounts.delete(id);
-    if (existing) {
-      await this.logAuditEvent('ACCOUNT_DELETED', 'bank', id, existing.name);
-    }
+    await deleteBankAccountAtomic(id);
   }
 
   // ==================== FIXED DEPOSITS ====================
@@ -7556,10 +7553,6 @@ const COORDINATED_WRITE_METHODS = new Set<string>([
   'updateBankAccount',
   'updateBankAccountBalance',
   'logBankAccountAverageBalance',
-  'closeBankAccount',
-  'archiveBankAccount',
-  'restoreBankAccount',
-  'deleteBankAccount',
   'createFixedDeposit',
   'updateFixedDeposit',
   'matureOrWithdrawFD',

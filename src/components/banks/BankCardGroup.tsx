@@ -15,6 +15,9 @@ interface BankCardGroupProps {
   onTransfer: (account: BankAccount) => void;
   onCloseAccount: (account: BankAccount) => void;
   onArchiveAccountToggle: (account: BankAccount) => void;
+  onDeactivateAccount?: (account: BankAccount) => void;
+  onReactivateAccount?: (account: BankAccount) => void;
+  onReopenAccount?: (account: BankAccount) => void;
   onDeleteAccount?: (account: BankAccount) => void;
   onEditAccount?: (account: BankAccount) => void;
   onViewDetails?: (account: BankAccount) => void;
@@ -34,6 +37,9 @@ export const BankCardGroup: React.FC<BankCardGroupProps> = ({
   onTransfer,
   onCloseAccount,
   onArchiveAccountToggle,
+  onDeactivateAccount,
+  onReactivateAccount,
+  onReopenAccount,
   onDeleteAccount,
   onEditAccount,
   onViewDetails,
@@ -159,6 +165,9 @@ export const BankCardGroup: React.FC<BankCardGroupProps> = ({
                     onTransfer={onTransfer}
                     onCloseAccount={onCloseAccount}
                     onArchiveToggle={onArchiveAccountToggle}
+                    onDeactivateAccount={onDeactivateAccount}
+                    onReactivateAccount={onReactivateAccount}
+                    onReopenAccount={onReopenAccount}
                     onDeleteAccount={onDeleteAccount}
                     onEditAccount={onEditAccount}
                     onViewDetails={onViewDetails}

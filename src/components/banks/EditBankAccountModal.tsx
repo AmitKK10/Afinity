@@ -21,12 +21,14 @@ import { SelectField } from '../ui/SelectionSheet';
 import { BankSelector, BankSelectionResult } from './BankSelector';
 import { formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
+import { getBankStatusLabel, normalizeBankStatus } from '../../services/bankAccountLifecycleService';
 
 interface EditBankAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
   account: BankAccount | null;
   onAccountUpdated?: (account: BankAccount) => void;
+  onRequestLifecycleChange?: (account: BankAccount) => void;
 }
 
 export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
@@ -34,6 +36,7 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   onClose,
   account,
   onAccountUpdated,
+  onRequestLifecycleChange,
 }) => {
   const { banks, updateBankAccount, addBank } = useFinancialData();
 
@@ -44,7 +47,6 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   const [last4, setLast4] = useState<string>('');
   const [ifscCode, setIfscCode] = useState<string>('');
   const [hasDebitCard, setHasDebitCard] = useState<boolean>(true);
-  const [status, setStatus] = useState<'active' | 'archived'>('active');
   const [notes, setNotes] = useState<string>('');
 
   const [avgMonitoringEnabled, setAvgMonitoringEnabled] = useState<boolean>(false);
@@ -70,7 +72,6 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       );
       setIfscCode(account.ifscCode || '');
       setHasDebitCard(account.hasDebitCard ?? true);
-      setStatus(account.status === 'archived' ? 'archived' : 'active');
       setNotes(account.notes || '');
 
       const reqAmount = account.averageBalanceRequirement ?? account.requiredAverageBalance ?? 0;
@@ -146,7 +147,6 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
         balance: numBalance,
         ifscCode: ifscCode.trim().toUpperCase() || undefined,
         hasDebitCard,
-        status: status as any,
         notes: notes.trim() || undefined,
 
         averageBalanceMonitoringEnabled: avgMonitoringEnabled,
@@ -360,26 +360,32 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
                   />
                 </label>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)]">
+                <button
+                  id="btn-edit-toggle-status"
+                  type="button"
+                  onClick={() => {
+                    if (onRequestLifecycleChange) {
+                      onClose();
+                      onRequestLifecycleChange(account);
+                    }
+                  }}
+                  disabled={!onRequestLifecycleChange}
+                  className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-divider)] hover:border-[var(--color-border-strong)] transition-colors cursor-pointer disabled:cursor-default text-left"
+                >
                   <div className="flex items-center gap-2">
-                    {status === 'active' ? (
+                    {normalizeBankStatus(account.status) === 'active' ? (
                       <CheckCircle2 className="w-4 h-4 text-[var(--color-positive)]" />
                     ) : (
                       <Archive className="w-4 h-4 text-[var(--color-warning)]" />
                     )}
                     <span className="text-xs font-medium text-[var(--color-text-primary)]">
-                      {status === 'active' ? 'Active' : 'Archived'}
+                      {getBankStatusLabel(account.status)}
                     </span>
                   </div>
-                  <button
-                    id="btn-edit-toggle-status"
-                    type="button"
-                    onClick={() => setStatus(status === 'active' ? 'archived' : 'active')}
-                    className="text-[11px] font-semibold px-2.5 min-h-[30px] rounded-lg bg-[var(--color-bg-card)] text-[var(--color-text-primary)] border border-[var(--color-border-default)] hover:border-[var(--color-border-strong)] cursor-pointer"
-                  >
-                    {status === 'active' ? 'Archive' : 'Activate'}
-                  </button>
-                </div>
+                  <span className="text-[10px] font-medium text-[var(--color-accent-primary)]">
+                    {onRequestLifecycleChange ? 'Manage →' : 'Use menu to change'}
+                  </span>
+                </button>
               </div>
 
               <div className="py-3 border-y border-[var(--color-divider)] flex items-center justify-between gap-2">

@@ -50,7 +50,7 @@ export const BankAccountSelectField: React.FC<BankAccountSelectFieldProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const activeAccounts = useMemo(
-    () => bankAccounts.filter((b) => b.status !== 'archived' && b.status !== 'closed'),
+    () => bankAccounts.filter((b) => (b.status || 'active').toLowerCase() === 'active'),
     [bankAccounts]
   );
 

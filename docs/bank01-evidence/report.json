@@ -1,0 +1,29 @@
+{
+  "startedAt": "2027-01-01T06:43:32.957Z",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "checks": {
+    "accountsLoaded": true,
+    "fourDisplayModes": true,
+    "deactivateAccount": true,
+    "inactiveFilterShowsAccount": true,
+    "nonZeroClosureBlocked": true,
+    "historicalDeletionBlocked": true,
+    "zeroHistoricalAccountClosed": true,
+    "unusedZeroDeletionAllowed": true,
+    "unusedZeroAccountDeleted": false,
+    "closedFilterShowsAccount": true,
+    "noMobileHorizontalOverflow": true
+  },
+  "screenshots": [
+    "desktop_light_groups.png",
+    "modal_deactivate_preview.png",
+    "desktop_light_inactive_filter.png",
+    "modal_close_blocked_nonzero.png",
+    "modal_delete_blocked_history.png",
+    "desktop_dark_privacy.png",
+    "mobile_light_accounts.png",
+    "mobile_edit_modal_status.png"
+  ],
+  "finishedAt": "2027-01-01T06:44:14.544Z"
+}

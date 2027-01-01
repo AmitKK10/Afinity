@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2027-01-01T06:39:27.443Z",
+  "environment": "Node.js + fake-indexeddb (isolated benchmark; not physical mobile storage latency)",
+  "results": [
+    {
+      "banks": 10,
+      "cashflowRecords": 1254,
+      "refCountOnBank0": 180,
+      "searchMatches": 2,
+      "timingsMs": {
+        "inspectDependenciesDb": 15.61,
+        "inspectDependenciesSnapshot": 0.26,
+        "searchAndStatusFilter": 0.102,
+        "deactivateAtomic": 14.43,
+        "reactivateAtomic": 10.24,
+        "closeAtomic": 10.12,
+        "deleteAtomic": 12.3
+      }
+    },
+    {
+      "banks": 50,
+      "cashflowRecords": 10000,
+      "refCountOnBank0": 213,
+      "searchMatches": 10,
+      "timingsMs": {
+        "inspectDependenciesDb": 98.15,
+        "inspectDependenciesSnapshot": 0.79,
+        "searchAndStatusFilter": 0.043,
+        "deactivateAtomic": 70.04,
+        "reactivateAtomic": 55.38,
+        "closeAtomic": 55.7,
+        "deleteAtomic": 59.78
+      }
+    },
+    {
+      "banks": 100,
+      "cashflowRecords": 50000,
+      "refCountOnBank0": 516,
+      "searchMatches": 20,
+      "timingsMs": {
+        "inspectDependenciesDb": 262.84,
+        "inspectDependenciesSnapshot": 2.06,
+        "searchAndStatusFilter": 0.072,
+        "deactivateAtomic": 275,
+        "reactivateAtomic": 275.04,
+        "closeAtomic": 299.61,
+        "deleteAtomic": 324.03
+      }
+    }
+  ]
+}

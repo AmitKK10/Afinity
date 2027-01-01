@@ -8,6 +8,11 @@
  */
 
 import {
+  isBankAccountNetWorthEligible,
+  isBankAccountOperational,
+  normalizeBankStatus,
+} from './bankAccountLifecycleService';
+import {
   BankAccount,
   FixedDepositAccount,
   CashHoldingAccount,
@@ -56,10 +61,10 @@ export interface CalculationInput {
 /**
  * Calculates Total Assets
  * Assets = Cash + Positive Bank Balances + FDs (Current/Principal Value) + Positive Wallets + Investments + Receivables
- * Note: Only active (non-archived) accounts are included in real-time totals.
+ * Note: Both active and inactive (deactivated) bank accounts remain owned assets unless excluded from Net Worth.
  */
 export function calculateTotalAssets(input: CalculationInput): number {
-  const activeBanks = (input.bankAccounts || []).filter((b) => b.status === 'active');
+  const activeBanks = (input.bankAccounts || []).filter((b) => isBankAccountNetWorthEligible(b));
   const activeFds = (input.fixedDeposits || []).filter((f) => f.status === 'active');
   const activeCash = (input.cashHoldings || []).filter((c) => c.status === 'active');
   const activeWallets = (input.wallets || []).filter((w) => w.status === 'active');
@@ -118,7 +123,7 @@ export function calculateTotalAssets(input: CalculationInput): number {
  */
 export function calculateTotalLiabilities(input: CalculationInput): number {
   const activeCards = (input.creditCards || []).filter((c) => c.status === 'active');
-  const activeBanks = (input.bankAccounts || []).filter((b) => b.status === 'active');
+  const activeBanks = (input.bankAccounts || []).filter((b) => isBankAccountNetWorthEligible(b));
   const activeWallets = (input.wallets || []).filter((w) => w.status === 'active');
 
   const creditCardTotal = activeCards.reduce((sum, item) => {
@@ -157,7 +162,7 @@ export function calculateNetWorth(totalAssets: number, totalLiabilities: number)
  * Calculates Liquid Assets (Physical Cash + Net Positive Bank Savings + Net Positive Wallets)
  */
 export function calculateLiquidAssets(input: CalculationInput): number {
-  const activeBanks = (input.bankAccounts || []).filter((b) => b.status === 'active');
+  const activeBanks = (input.bankAccounts || []).filter((b) => isBankAccountOperational(b));
   const activeCash = (input.cashHoldings || []).filter((c) => c.status === 'active');
   const activeWallets = (input.wallets || []).filter((w) => w.status === 'active');
 
@@ -393,6 +398,10 @@ export interface BankPositionSummary {
   totalBankNetPosition: number;
   activeAccountsCount: number;
   activeAccountCount: number;
+  inactiveAccountsCount?: number;
+  closedAccountsCount?: number;
+  availableLiquidBalance?: number;
+  inactiveBalance?: number;
   archivedAccountsCount: number;
   activeFDCount: number;
   weightedAvgFDRate: number;
@@ -402,19 +411,29 @@ export function calculateBankPosition(
   bankAccounts: BankAccount[],
   fixedDeposits: FixedDepositAccount[]
 ): BankPositionSummary {
-  const activeBanks = (bankAccounts || []).filter((b) => b.status === 'active');
-  const archivedBanks = (bankAccounts || []).filter((b) => b.status === 'archived' || b.status === 'closed');
+  const allBanks = bankAccounts || [];
+  const activeBanks = allBanks.filter((b) => normalizeBankStatus(b.status) === 'active');
+  const inactiveBanks = allBanks.filter((b) => normalizeBankStatus(b.status) === 'inactive');
+  const archivedBanks = allBanks.filter((b) => normalizeBankStatus(b.status) === 'closed');
+  const netWorthBanks = allBanks.filter((b) => isBankAccountNetWorthEligible(b));
   const activeFds = (fixedDeposits || []).filter((f) => f.status === 'active');
 
   let positive = 0;
   let overdraft = 0;
+  let availableLiquidBalance = 0;
+  let inactiveBalance = 0;
 
-  activeBanks.forEach((b) => {
+  netWorthBanks.forEach((b) => {
     const bal = Number(b.balance || 0);
     if (bal >= 0) {
       positive += bal;
     } else {
       overdraft += Math.abs(bal);
+    }
+    if (normalizeBankStatus(b.status) === 'active') {
+      availableLiquidBalance += bal;
+    } else if (normalizeBankStatus(b.status) === 'inactive') {
+      inactiveBalance += bal;
     }
   });
 
@@ -447,6 +466,10 @@ export function calculateBankPosition(
     totalBankNetPosition,
     activeAccountsCount: activeBanks.length,
     activeAccountCount: activeBanks.length,
+    inactiveAccountsCount: inactiveBanks.length,
+    closedAccountsCount: archivedBanks.length,
+    availableLiquidBalance: Math.round(availableLiquidBalance * 100) / 100,
+    inactiveBalance: Math.round(inactiveBalance * 100) / 100,
     archivedAccountsCount: archivedBanks.length,
     activeFDCount: activeFds.length,
     weightedAvgFDRate,
@@ -595,7 +618,7 @@ export function generatePortfolioSummary(
   const netWorth = calculateNetWorth(totalAssets, totalLiabilities);
 
   const activeCash = (input.cashHoldings || []).filter((c) => c.status === 'active');
-  const activeBanks = (input.bankAccounts || []).filter((b) => b.status === 'active');
+  const activeBanks = (input.bankAccounts || []).filter((b) => isBankAccountNetWorthEligible(b));
   const activeFds = (input.fixedDeposits || []).filter((f) => f.status === 'active');
   const activeWallets = (input.wallets || []).filter((w) => w.status === 'active');
   const activeInvestments = (input.investments || []).filter((i) => i.status === 'active');
@@ -2283,7 +2306,7 @@ export function calculateKhatabookSummary(entries: KhatabookEntry[]): KhatabookS
  */
 export function calculateSnapshotCategoryBreakdown(input: CalculationInput): CategoryBreakdown {
   const activeCash = (input.cashHoldings || []).filter((c) => c.status === 'active');
-  const activeBanks = (input.bankAccounts || []).filter((b) => b.status === 'active');
+  const activeBanks = (input.bankAccounts || []).filter((b) => isBankAccountNetWorthEligible(b));
   const activeFds = (input.fixedDeposits || []).filter((f) => f.status === 'active');
   const activeWallets = (input.wallets || []).filter((w) => w.status === 'active');
   const activeInvestments = (input.investments || []).filter((i) => i.status === 'active');

@@ -53,6 +53,8 @@ import { AddFixedDepositModal } from '../../components/banks/AddFixedDepositModa
 import { EditFixedDepositModal } from '../../components/banks/EditFixedDepositModal';
 import { BankTransferModal } from '../../components/banks/BankTransferModal';
 import { FDActionModal } from '../../components/banks/FDActionModal';
+import { BankAccountLifecycleModal, BankLifecycleModalMode } from '../../components/banks/BankAccountLifecycleModal';
+import { normalizeBankStatus } from '../../services/bankAccountLifecycleService';
 import { UpdateBankBalanceModal } from '../../components/banks/UpdateBankBalanceModal';
 import { CloseBankAccountModal } from '../../components/banks/CloseBankAccountModal';
 import { BankTransferHistoryModal } from '../../components/banks/BankTransferHistoryModal';
@@ -114,6 +116,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
   // Search, filter & display mode for banks
   const [bankSearchQuery, setBankSearchQuery] = useState<string>('');
   const [bankTypeFilter, setBankTypeFilter] = useState<'all' | 'savings' | 'salary' | 'current' | 'overdraft' | 'fd'>('all');
+  const [bankStatusFilter, setBankStatusFilter] = useState<'all' | 'active' | 'inactive' | 'closed'>('all');
   const [displayMode, setDisplayMode] = useState<AccountsDisplayMode>(() => loadAccountsDisplayMode());
   const [pendingDelete, setPendingDelete] = useState<{
     type: 'bank' | 'fd';
@@ -139,6 +142,10 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
 
   const [selectedAccountForBalanceUpdate, setSelectedAccountForBalanceUpdate] = useState<BankAccount | null>(null);
   const [selectedAccountForClosure, setSelectedAccountForClosure] = useState<BankAccount | null>(null);
+  const [lifecycleModal, setLifecycleModal] = useState<{
+    mode: BankLifecycleModalMode;
+    account: BankAccount;
+  } | null>(null);
 
   const [selectedFDForAction, setSelectedFDForAction] = useState<FixedDepositAccount | null>(null);
   const [selectedFDForEdit, setSelectedFDForEdit] = useState<FixedDepositAccount | null>(null);
@@ -231,7 +238,17 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const activeBanks = bankAccounts.filter((b) => b.status === 'active');
+  const activeBanks = bankAccounts.filter((b) => normalizeBankStatus(b.status) === 'active');
+  const inactiveBanks = bankAccounts.filter((b) => normalizeBankStatus(b.status) === 'inactive');
+  const closedBanks = bankAccounts.filter((b) => normalizeBankStatus(b.status) === 'closed');
+  const statusScopedBanks =
+    bankStatusFilter === 'active'
+      ? activeBanks
+      : bankStatusFilter === 'inactive'
+      ? inactiveBanks
+      : bankStatusFilter === 'closed'
+      ? closedBanks
+      : bankAccounts;
   const activeFds = fixedDeposits.filter((f) => f.status === 'active');
   const activeCash = cashHoldings.filter((c) => c.status === 'active');
   const activeWallets = wallets.filter((w) => w.status === 'active');
@@ -367,20 +384,22 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
       });
     });
 
-    // Distribute accounts
-    activeBanks.forEach((acc) => {
+    // Distribute accounts (scoped by lifecycle status filter)
+    statusScopedBanks.forEach((acc) => {
       // Filter by type
       if (bankTypeFilter !== 'all' && bankTypeFilter !== 'fd' && acc.accountType !== bankTypeFilter) {
         return;
       }
       if (bankTypeFilter === 'fd') return;
 
-      // Filter by search query
+      // Filter by search query (bank name, nickname, type, masked identifier)
       if (
         query &&
         !(acc.name || '').toLowerCase().includes(query) &&
         !(acc.displayName || '').toLowerCase().includes(query) &&
         !(acc.institutionName || '').toLowerCase().includes(query) &&
+        !(acc.bankName || '').toLowerCase().includes(query) &&
+        !(acc.accountType || '').toLowerCase().includes(query) &&
         !(acc.accountNumberMasked || '').toLowerCase().includes(query) &&
         !(acc.last4 || '').toLowerCase().includes(query)
       ) {
@@ -407,8 +426,9 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
       bankGroupsMap.get(key)!.accounts.push(acc);
     });
 
-    // Distribute FDs
+    // Distribute FDs (only when status filter is all or active)
     activeFds.forEach((fd) => {
+      if (bankStatusFilter === 'inactive' || bankStatusFilter === 'closed') return;
       if (bankTypeFilter !== 'all' && bankTypeFilter !== 'fd') return;
 
       if (
@@ -444,18 +464,20 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
     return Array.from(bankGroupsMap.values()).filter(
       (g) => g.accounts.length > 0 || g.fixedDeposits.length > 0
     );
-  }, [banks, activeBanks, activeFds, bankSearchQuery, bankTypeFilter]);
+  }, [banks, statusScopedBanks, activeFds, bankSearchQuery, bankTypeFilter, bankStatusFilter]);
 
   const filteredBankAccounts = useMemo(() => {
     if (bankTypeFilter === 'fd') return [];
     const query = (bankSearchQuery || '').toLowerCase().trim();
-    return activeBanks.filter((acc) => {
+    return statusScopedBanks.filter((acc) => {
       if (bankTypeFilter !== 'all' && acc.accountType !== bankTypeFilter) return false;
       if (
         query &&
         !(acc.name || '').toLowerCase().includes(query) &&
         !(acc.displayName || '').toLowerCase().includes(query) &&
         !(acc.institutionName || '').toLowerCase().includes(query) &&
+        !(acc.bankName || '').toLowerCase().includes(query) &&
+        !(acc.accountType || '').toLowerCase().includes(query) &&
         !(acc.accountNumberMasked || '').toLowerCase().includes(query) &&
         !(acc.last4 || '').toLowerCase().includes(query)
       ) {
@@ -463,9 +485,10 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
       }
       return true;
     });
-  }, [activeBanks, bankSearchQuery, bankTypeFilter]);
+  }, [statusScopedBanks, bankSearchQuery, bankTypeFilter]);
 
   const filteredFixedDeposits = useMemo(() => {
+    if (bankStatusFilter === 'inactive' || bankStatusFilter === 'closed') return [];
     if (bankTypeFilter !== 'all' && bankTypeFilter !== 'fd') return [];
     const query = (bankSearchQuery || '').toLowerCase().trim();
     return activeFds.filter((fd) => {
@@ -762,6 +785,30 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                   </button>
                 );
               })}
+              <span className="h-4 w-px bg-[var(--color-divider)] mx-1 shrink-0" />
+              {[
+                { key: 'all' as const, label: `All (${bankAccounts.length})` },
+                { key: 'active' as const, label: `Active (${activeBanks.length})` },
+                { key: 'inactive' as const, label: `Inactive (${inactiveBanks.length})` },
+                { key: 'closed' as const, label: `Closed (${closedBanks.length})` },
+              ].map((sf) => {
+                const active = bankStatusFilter === sf.key;
+                return (
+                  <button
+                    key={sf.key}
+                    id={`btn-bank-status-${sf.key}`}
+                    type="button"
+                    onClick={() => setBankStatusFilter(sf.key)}
+                    className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-strong)]'
+                        : 'text-[var(--color-text-dim)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-subtle)] border border-transparent'
+                    }`}
+                  >
+                    {sf.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -834,15 +881,14 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                       setTransferDefaultBankId(acc.id);
                       setIsBankTransferOpen(true);
                     }}
-                    onCloseAccount={(acc) => setSelectedAccountForClosure(acc)}
-                    onArchiveAccountToggle={async (acc) => {
-                      if (acc.status === 'archived') {
-                        await restoreBankAccount(acc.id);
-                        showToast(`Restored ${acc.name}`);
-                      } else {
-                        await archiveBankAccount(acc.id);
-                        showToast(`Archived ${acc.name}`);
-                      }
+                    onCloseAccount={(acc) => setLifecycleModal({ mode: 'close', account: acc })}
+                    onDeactivateAccount={(acc) => setLifecycleModal({ mode: 'deactivate', account: acc })}
+                    onReactivateAccount={(acc) => setLifecycleModal({ mode: 'reactivate', account: acc })}
+                    onReopenAccount={(acc) => setLifecycleModal({ mode: 'reopen', account: acc })}
+                    onDeleteAccount={(acc) => setLifecycleModal({ mode: 'delete', account: acc })}
+                    onArchiveAccountToggle={(acc) => {
+                      const st = normalizeBankStatus(acc.status);
+                      setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: acc });
                     }}
                     onFDActionClick={(fd, action) => {
                       setSelectedFDForAction(fd);
@@ -859,14 +905,6 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                         await archiveFixedDeposit(fd.id);
                         showToast(`Archived ${fd.name}`);
                       }
-                    }}
-                    onDeleteAccount={(acc) => {
-                      setPendingDelete({
-                        type: 'bank',
-                        id: acc.id,
-                        label: acc.displayName || acc.name,
-                        detail: `${acc.institutionName} · Current balance ${formatExactRupee(Number(acc.balance || 0))}`,
-                      });
                     }}
                     onDeleteFD={(fd) => {
                       setPendingDelete({
@@ -902,24 +940,15 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setTransferDefaultBankId(a.id);
                             setIsBankTransferOpen(true);
                           }}
-                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
-                          onArchiveToggle={async (a) => {
-                            if (a.status === 'archived') {
-                              await restoreBankAccount(a.id);
-                              showToast(`Restored ${a.name}`);
-                            } else {
-                              await archiveBankAccount(a.id);
-                              showToast(`Archived ${a.name}`);
-                            }
+                          onCloseAccount={(a) => setLifecycleModal({ mode: 'close', account: a })}
+                          onDeactivateAccount={(a) => setLifecycleModal({ mode: 'deactivate', account: a })}
+                          onReactivateAccount={(a) => setLifecycleModal({ mode: 'reactivate', account: a })}
+                          onReopenAccount={(a) => setLifecycleModal({ mode: 'reopen', account: a })}
+                          onArchiveToggle={(a) => {
+                            const st = normalizeBankStatus(a.status);
+                            setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
-                          onDeleteAccount={(a) =>
-                            setPendingDelete({
-                              type: 'bank',
-                              id: a.id,
-                              label: a.displayName || a.name,
-                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
-                            })
-                          }
+                          onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
                         />
                       ))}
                     </div>
@@ -992,24 +1021,15 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setTransferDefaultBankId(a.id);
                             setIsBankTransferOpen(true);
                           }}
-                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
-                          onArchiveToggle={async (a) => {
-                            if (a.status === 'archived') {
-                              await restoreBankAccount(a.id);
-                              showToast(`Restored ${a.name}`);
-                            } else {
-                              await archiveBankAccount(a.id);
-                              showToast(`Archived ${a.name}`);
-                            }
+                          onCloseAccount={(a) => setLifecycleModal({ mode: 'close', account: a })}
+                          onDeactivateAccount={(a) => setLifecycleModal({ mode: 'deactivate', account: a })}
+                          onReactivateAccount={(a) => setLifecycleModal({ mode: 'reactivate', account: a })}
+                          onReopenAccount={(a) => setLifecycleModal({ mode: 'reopen', account: a })}
+                          onArchiveToggle={(a) => {
+                            const st = normalizeBankStatus(a.status);
+                            setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
-                          onDeleteAccount={(a) =>
-                            setPendingDelete({
-                              type: 'bank',
-                              id: a.id,
-                              label: a.displayName || a.name,
-                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
-                            })
-                          }
+                          onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
                         />
                       ))}
                     </div>
@@ -1080,24 +1100,15 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setTransferDefaultBankId(a.id);
                             setIsBankTransferOpen(true);
                           }}
-                          onCloseAccount={(a) => setSelectedAccountForClosure(a)}
-                          onArchiveToggle={async (a) => {
-                            if (a.status === 'archived') {
-                              await restoreBankAccount(a.id);
-                              showToast(`Restored ${a.name}`);
-                            } else {
-                              await archiveBankAccount(a.id);
-                              showToast(`Archived ${a.name}`);
-                            }
+                          onCloseAccount={(a) => setLifecycleModal({ mode: 'close', account: a })}
+                          onDeactivateAccount={(a) => setLifecycleModal({ mode: 'deactivate', account: a })}
+                          onReactivateAccount={(a) => setLifecycleModal({ mode: 'reactivate', account: a })}
+                          onReopenAccount={(a) => setLifecycleModal({ mode: 'reopen', account: a })}
+                          onArchiveToggle={(a) => {
+                            const st = normalizeBankStatus(a.status);
+                            setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
-                          onDeleteAccount={(a) =>
-                            setPendingDelete({
-                              type: 'bank',
-                              id: a.id,
-                              label: a.displayName || a.name,
-                              detail: `${a.institutionName} · Current balance ${formatExactRupee(Number(a.balance || 0))}`,
-                            })
-                          }
+                          onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
                         />
                       ))}
                     </div>
@@ -1686,6 +1697,13 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
         account={activeAccountForEdit}
         onClose={() => setSelectedAccountForEdit(null)}
         onAccountUpdated={(acc) => showToast(`✓ Updated ${acc.displayName || acc.name}`)}
+        onRequestLifecycleChange={(acc) => {
+          const st = normalizeBankStatus(acc.status);
+          setLifecycleModal({
+            mode: st === 'active' ? 'deactivate' : st === 'inactive' ? 'reactivate' : 'reopen',
+            account: acc,
+          });
+        }}
       />
 
       {/* Comprehensive Bank Account Details & Average Balance Manager Modal */}
@@ -1746,6 +1764,25 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
         isOpen={!!selectedAccountForClosure}
         onClose={() => setSelectedAccountForClosure(null)}
         account={selectedAccountForClosure}
+      />
+
+      <BankAccountLifecycleModal
+        isOpen={!!lifecycleModal}
+        mode={lifecycleModal?.mode || null}
+        account={
+          lifecycleModal
+            ? bankAccounts.find((a) => a.id === lifecycleModal.account.id) || lifecycleModal.account
+            : null
+        }
+        onClose={() => setLifecycleModal(null)}
+        onRequestTransfer={(acc) => {
+          setTransferDefaultBankId(acc.id);
+          setIsBankTransferOpen(true);
+        }}
+        onSwitchMode={(nextMode) =>
+          setLifecycleModal((prev) => (prev ? { ...prev, mode: nextMode } : null))
+        }
+        onCompleted={(msg) => showToast(msg)}
       />
 
       {/* Fixed Deposit Actions Modal (Withdraw / Renew / Close) */}

@@ -31,6 +31,9 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
   const totalOverdraft = Math.max(0, bankPosition?.totalOverdraftLiabilities ?? 0);
   const totalBankNetPosition = bankPosition?.totalBankNetPosition ?? 0;
   const activeAccountCount = bankPosition?.activeAccountCount ?? 0;
+  const inactiveAccountCount = bankPosition?.inactiveAccountsCount ?? 0;
+  const closedAccountCount = bankPosition?.closedAccountsCount ?? 0;
+  const availableLiquidBalance = bankPosition?.availableLiquidBalance ?? netBankBalance;
   const activeFDCount = bankPosition?.activeFDCount ?? 0;
   const weightedAvgFDRate = bankPosition?.weightedAvgFDRate ?? 0;
 
@@ -59,12 +62,14 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
         {/* Asymmetric Editorial Top Row: Total Position vs Differentiated Actions */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2 min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-accent-primary)]">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>Private Banking Ledger</span>
               <span className="text-[var(--color-text-dim)]">·</span>
               <span className="text-[var(--color-text-muted)] tabular-nums">
-                {activeAccountCount} acct{activeAccountCount === 1 ? '' : 's'}
+                {activeAccountCount} active
+                {inactiveAccountCount > 0 ? ` · ${inactiveAccountCount} inactive` : ''}
+                {closedAccountCount > 0 ? ` · ${closedAccountCount} closed` : ''}
                 {activeFDCount > 0 ? ` · ${activeFDCount} FD${activeFDCount === 1 ? '' : 's'}` : ''}
               </span>
             </div>
@@ -85,6 +90,7 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
               />
               <span className="text-xs text-[var(--color-text-muted)]">
                 Included in Net Worth
+                {inactiveAccountCount > 0 && ' · Includes inactive'}
                 {hasOverdraft && (
                   <span className="text-[var(--color-negative)] font-medium">
                     {' '}
@@ -147,22 +153,25 @@ export const BankDashboardHero: React.FC<BankDashboardHeroProps> = ({
           {/* Liquid Bank Balance */}
           <div className="sm:pr-6 space-y-1">
             <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.1em] text-[var(--color-text-muted)] font-medium">
-              <span>Net Liquid Balance</span>
+              <span>{inactiveAccountCount > 0 ? 'Available Funds (Active)' : 'Net Liquid Balance'}</span>
               {totalMagnitude > 0 && (
                 <span className="tabular-nums text-[var(--color-text-dim)]">{liquidPct}%</span>
               )}
             </div>
             <MoneyDisplay
-              amount={netBankBalance}
+              amount={inactiveAccountCount > 0 ? availableLiquidBalance : netBankBalance}
               size="lg"
               className={
-                netBankBalance < 0
+                (inactiveAccountCount > 0 ? availableLiquidBalance : netBankBalance) < 0
                   ? 'text-[var(--color-negative)] af-tabular-num'
                   : 'text-[var(--color-text-primary)] af-tabular-num'
               }
             />
             <p className="text-[11px] text-[var(--color-text-dim)] tabular-nums">
               {activeAccountCount} active bank account{activeAccountCount === 1 ? '' : 's'}
+              {inactiveAccountCount > 0
+                ? ` · ${inactiveAccountCount} inactive held separately`
+                : ''}
             </p>
           </div>
 

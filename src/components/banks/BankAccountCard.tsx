@@ -14,8 +14,11 @@ import {
   ShieldCheck,
   Sliders,
   Lock,
+  PauseCircle,
+  PlayCircle,
 } from 'lucide-react';
 import { BankAccount } from '../../types';
+import { normalizeBankStatus } from '../../services/bankAccountLifecycleService';
 import { MoneyDisplay } from '../ui/MoneyDisplay';
 import { formatRupee } from '../../utils/formatters';
 import { BankBrandBadge } from '../brand/BankBrandBadge';
@@ -33,6 +36,9 @@ interface BankAccountCardProps {
   onTransfer: (account: BankAccount) => void;
   onCloseAccount: (account: BankAccount) => void;
   onArchiveToggle: (account: BankAccount) => void;
+  onDeactivateAccount?: (account: BankAccount) => void;
+  onReactivateAccount?: (account: BankAccount) => void;
+  onReopenAccount?: (account: BankAccount) => void;
   onDeleteAccount?: (account: BankAccount) => void;
   onEditAccount?: (account: BankAccount) => void;
   onViewDetails?: (account: BankAccount) => void;
@@ -52,6 +58,9 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
   onTransfer,
   onCloseAccount,
   onArchiveToggle,
+  onDeactivateAccount,
+  onReactivateAccount,
+  onReopenAccount,
   onDeleteAccount,
   onEditAccount,
   onViewDetails,
@@ -60,7 +69,9 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
   const [showMenu, setShowMenu] = useState(false);
 
   const isOverdrawn = Number(account.balance) < 0;
-  const isArchived = account.status === 'archived';
+  const lifecycleStatus = normalizeBankStatus(account.status);
+  const isInactive = lifecycleStatus === 'inactive';
+  const isArchived = lifecycleStatus === 'closed';
   const institutionLabel = account.institutionName || account.bankName || 'Bank';
   const displayName = account.displayName || account.name;
   const brandTheme = getBankBrandTheme(
@@ -194,6 +205,36 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
             </div>
 
             <div className="py-1">
+              {lifecycleStatus === 'active' && onDeactivateAccount && (
+                <button
+                  id={`btn-menu-deactivate-${account.id}`}
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    onDeactivateAccount(account);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <PauseCircle className="w-3.5 h-3.5" />
+                  <span>Deactivate Account</span>
+                </button>
+              )}
+
+              {lifecycleStatus === 'inactive' && onReactivateAccount && (
+                <button
+                  id={`btn-menu-reactivate-${account.id}`}
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    onReactivateAccount(account);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[var(--color-positive)] hover:bg-[var(--color-positive-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <PlayCircle className="w-3.5 h-3.5" />
+                  <span>Reactivate Account</span>
+                </button>
+              )}
+
               {!isArchived && (
                 <button
                   id={`btn-menu-close-${account.id}`}
@@ -205,33 +246,32 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
                   className="w-full px-3.5 py-2.5 text-left text-[var(--color-warning)] hover:bg-[var(--color-warning-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
                 >
                   <XCircle className="w-3.5 h-3.5" />
-                  <span>Close Account</span>
+                  <span>Close / Archive Account</span>
                 </button>
               )}
 
-              <button
-                id={isArchived ? `btn-menu-restore-${account.id}` : `btn-menu-archive-${account.id}`}
-                type="button"
-                onClick={() => {
-                  setShowMenu(false);
-                  onArchiveToggle(account);
-                }}
-                className="w-full px-3.5 py-2.5 text-left text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)] flex items-center gap-2.5 transition-colors cursor-pointer"
-              >
-                {isArchived ? (
-                  <>
-                    <RotateCcw className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
-                    <span>Restore Account</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-3.5 h-3.5 text-[var(--color-text-muted)]" />
-                    <span>Archive Account</span>
-                  </>
-                )}
-              </button>
+              {isArchived && (
+                <button
+                  id={`btn-menu-restore-${account.id}`}
+                  type="button"
+                  onClick={() => {
+                    setShowMenu(false);
+                    if (onReopenAccount) {
+                      onReopenAccount(account);
+                    } else {
+                      onArchiveToggle(account);
+                    }
+                  }}
+                  className="w-full px-3.5 py-2.5 text-left text-[var(--color-accent-primary)] hover:bg-[var(--color-bg-subtle)] flex items-center gap-2.5 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reopen Account</span>
+                </button>
+              )}
+            </div>
 
-              {onDeleteAccount && (
+            {onDeleteAccount && (
+              <div className="py-1">
                 <button
                   id={`btn-menu-delete-${account.id}`}
                   type="button"
@@ -244,8 +284,8 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Delete Account</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -288,9 +328,14 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
               <span className="text-sm font-semibold text-[var(--color-text-primary)] truncate group-hover:text-[var(--color-accent-primary)] transition-colors">
                 {displayName}
               </span>
+              {isInactive && (
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-warning)]">
+                  Inactive
+                </span>
+              )}
               {isArchived && (
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
-                  Archived
+                  Closed
                 </span>
               )}
             </div>
@@ -396,6 +441,8 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
                 </h3>
                 <p className="text-[11px] text-[var(--color-text-muted)] truncate tabular-nums">
                   {institutionLabel} · {maskedNumber}
+                  {isInactive && <span className="ml-1.5 text-[var(--color-warning)] font-semibold">· Inactive</span>}
+                  {isArchived && <span className="ml-1.5 text-[var(--color-text-dim)] font-semibold">· Closed</span>}
                 </p>
               </div>
             </div>
@@ -497,10 +544,16 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
                 </span>
                 <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
                 <span>{accountTypeLabel}</span>
+                {isInactive && (
+                  <>
+                    <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
+                    <span className="text-[var(--color-warning)] font-semibold">Inactive</span>
+                  </>
+                )}
                 {isArchived && (
                   <>
                     <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
-                    <span className="text-[var(--color-warning)] font-semibold">Archived</span>
+                    <span className="text-[var(--color-text-dim)] font-semibold">Closed</span>
                   </>
                 )}
               </p>

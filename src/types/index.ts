@@ -99,9 +99,11 @@ export interface KhatabookSummary {
 
 export type EntityStatus =
   | 'active'
+  | 'inactive'
   | 'archived'
   | 'closed'
   | 'ACTIVE'
+  | 'INACTIVE'
   | 'ARCHIVED'
   | 'CLOSED'
   | string;
@@ -190,6 +192,11 @@ export interface BankAccount extends FinancialAccount {
   hasDebitCard?: boolean;
   closureDate?: string;
   closureNote?: string;
+  deactivatedAt?: string;
+  deactivationNote?: string;
+  reopenedAt?: string;
+  previousStatus?: string;
+  includeInNetWorth?: boolean;
   // Average & Minimum Balance Management
   averageBalanceMonitoringEnabled?: boolean;
   averageBalanceRequirement?: number; // Configured requirement (e.g. ₹10,000)

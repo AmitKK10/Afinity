@@ -202,6 +202,9 @@ interface FinancialDataContextType {
   updateBankAccount: (id: string, updates: Partial<BankAccount>) => Promise<BankAccount>;
   updateBankAccountBalance: (id: string, newBalance: number, reason?: string) => Promise<BankAccount>;
   logBankAccountAverageBalance: (id: string, recordData: Omit<BankAverageBalanceRecord, 'id' | 'createdAt'>) => Promise<BankAccount>;
+  deactivateBankAccount: (id: string, note?: string) => Promise<BankAccount>;
+  reactivateBankAccount: (id: string) => Promise<{ account: BankAccount; manualReactivationReminders: string[] }>;
+  reopenBankAccount: (id: string) => Promise<{ account: BankAccount; manualReactivationReminders: string[] }>;
   closeBankAccount: (id: string, closureDate: string, finalBalance?: number, notes?: string) => Promise<BankAccount>;
   archiveBankAccount: (id: string) => Promise<void>;
   restoreBankAccount: (id: string) => Promise<void>;
@@ -787,7 +790,25 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
     return result;
   };
 
-  const closeBankAccount = async (id: string, closureDate: string, finalBalance: number = 0, notes?: string) => {
+  const deactivateBankAccount = async (id: string, note?: string) => {
+    const result = await repository.deactivateBankAccount(id, note);
+    await refreshAllData();
+    return result;
+  };
+
+  const reactivateBankAccount = async (id: string) => {
+    const result = await repository.reactivateBankAccount(id);
+    await refreshAllData();
+    return result;
+  };
+
+  const reopenBankAccount = async (id: string) => {
+    const result = await repository.reopenBankAccount(id);
+    await refreshAllData();
+    return result;
+  };
+
+  const closeBankAccount = async (id: string, closureDate: string, finalBalance?: number, notes?: string) => {
     const result = await repository.closeBankAccount(id, closureDate, finalBalance, notes);
     await refreshAllData();
     return result;
@@ -1726,6 +1747,9 @@ export const FinancialDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updateBankAccount,
         updateBankAccountBalance,
         logBankAccountAverageBalance,
+        deactivateBankAccount,
+        reactivateBankAccount,
+        reopenBankAccount,
         closeBankAccount,
         archiveBankAccount,
         restoreBankAccount,

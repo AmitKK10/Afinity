@@ -118,7 +118,9 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
     account.institutionName || account.bankName || account.displayName || account.name
   );
   const isOverdrawn = Number(account.balance) < 0;
-  const isArchived = account.status === 'archived';
+  const normalizedStatus = (account.status || 'active').toLowerCase();
+  const isInactive = normalizedStatus === 'inactive' || normalizedStatus === 'paused' || normalizedStatus === 'deactivated';
+  const isArchived = normalizedStatus === 'archived' || normalizedStatus === 'closed';
   const avgStatus = getBankAccountAverageBalanceStatus(account);
   const records: BankAverageBalanceRecord[] = account.averageBalanceRecords || [];
 
@@ -249,6 +251,18 @@ export const BankAccountDetailModal: React.FC<BankAccountDetailModalProps> = ({
                   <>
                     <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
                     <span className="font-mono">{account.ifscCode}</span>
+                  </>
+                )}
+                {isInactive && (
+                  <>
+                    <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
+                    <span className="text-[var(--color-warning)] font-semibold">Inactive</span>
+                  </>
+                )}
+                {isArchived && (
+                  <>
+                    <span className="mx-1.5 text-[var(--color-text-dim)]">·</span>
+                    <span className="text-[var(--color-text-dim)] font-semibold">Closed</span>
                   </>
                 )}
               </p>
