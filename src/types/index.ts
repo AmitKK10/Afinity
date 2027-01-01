@@ -619,6 +619,28 @@ export interface CreditCard extends BaseEntity {
   customArtworkDataUrl?: string;
   customArtworkFit?: 'cover' | 'contain';
   customArtworkBg?: string;
+  // CC 02 Independent Custom Credit Card Design Studio (never alters financial card identity)
+  cardStudioConfig?: {
+    mode: 'original_product' | 'background_only' | 'custom_design' | 'minimal_card';
+    backgroundPresetId?: string;
+    primaryColor?: string;
+    secondaryColor?: string;
+    gradientDirection?: 'to-br' | 'to-tr' | 'to-r' | 'to-b' | 'radial';
+    patternId?: 'none' | 'fine_lines' | 'facets' | 'dots' | 'grid' | 'waves' | 'diagonal' | 'orbit' | 'metallic_brush';
+    textureIntensity?: number; // 0 to 100
+    textColor?: string;
+    showIssuerBranding?: boolean;
+    showProductName?: boolean;
+    showNetworkLogo?: boolean;
+    showChip?: boolean;
+    showContactless?: boolean;
+    showMaskedNumber?: boolean;
+    orientation?: 'horizontal' | 'vertical';
+    cornerRadius?: 'sharp' | 'rounded' | 'soft';
+    savedDesignId?: string;
+    savedDesignName?: string;
+    updatedAt?: string;
+  };
   archivedAt?: string;
   lastUpdated?: string;
 }
@@ -1195,6 +1217,97 @@ export interface KhatabookEntry extends BaseEntity {
   lastUpdated?: string;
   cashflowTransactionId?: string; // Linkage to Cashflow Smart Split
   isSmartSplit?: boolean;
+  // KH 02 Person-Wise Personal Khata extensions (additive, zero migration)
+  contactId?: string; // Stable unique link to KhatabookContact.id
+  countryCode?: string; // e.g. '+91', '+1', '+44'
+  accountingMode?: 'linked' | 'opening' | 'tracking_only';
+  linkedBankAccountId?: string;
+  linkedPaymentMode?: string;
+  settlementHistory?: Array<{
+    id: string;
+    amount: number;
+    date: string;
+    method?: string;
+    bankAccountId?: string;
+    note?: string;
+    createdAt: string;
+  }>;
+}
+
+/** KH 02 Local Person Profile for Personal Khata */
+export interface KhatabookContact {
+  id: string;
+  name: string;
+  phone?: string;
+  secondaryPhone?: string;
+  countryCode: string; // Default '+91'
+  email?: string;
+  nickname?: string;
+  notes?: string;
+  relationship?: string;
+  group?: string;
+  avatarColor?: string;
+  initials?: string;
+  status: 'active' | 'archived';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type KhataReminderChannel = 'whatsapp' | 'sms' | 'copy';
+export type KhataReminderStatus = 'COMPOSER_OPENED' | 'MESSAGE_COPIED';
+export type KhataReminderLanguage = 'en' | 'hi' | 'bn';
+export type KhataReminderTemplateId = 'friendly' | 'short' | 'formal' | 'acknowledgement' | 'statement' | 'custom';
+
+/** KH 02 Local Reminder Activity Log (never claims SENT or DELIVERED) */
+export interface KhatabookReminderLog {
+  id: string;
+  personId: string;
+  relatedEntryId?: string;
+  channel: KhataReminderChannel;
+  status: KhataReminderStatus;
+  language: KhataReminderLanguage;
+  templateId: KhataReminderTemplateId;
+  timestamp: string;
+}
+
+/** KH 02 User Reminder Preferences */
+export interface KhatabookReminderPreferences {
+  defaultLanguage: KhataReminderLanguage;
+  defaultTemplate: KhataReminderTemplateId;
+  includePersonName: boolean;
+  includeAmount: boolean;
+  includeDescription: boolean;
+  includeDate: boolean;
+  includeDueDate: boolean;
+  includeMultipleItems: boolean;
+  customPaymentInstructions?: string;
+}
+
+/** CC 02 Saved Custom Credit Card Design Preset */
+export interface SavedCustomCardDesign {
+  id: string;
+  name: string;
+  mode: 'background_only' | 'custom_design' | 'minimal_card';
+  backgroundPresetId?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  gradientDirection?: 'to-br' | 'to-tr' | 'to-r' | 'to-b' | 'radial';
+  patternId?: 'none' | 'fine_lines' | 'facets' | 'dots' | 'grid' | 'waves' | 'diagonal' | 'orbit' | 'metallic_brush';
+  textureIntensity?: number;
+  textColor?: string;
+  showIssuerBranding?: boolean;
+  showProductName?: boolean;
+  showNetworkLogo?: boolean;
+  showChip?: boolean;
+  showContactless?: boolean;
+  showMaskedNumber?: boolean;
+  orientation?: 'horizontal' | 'vertical';
+  cornerRadius?: 'sharp' | 'rounded' | 'soft';
+  customArtworkDataUrl?: string;
+  customArtworkFit?: 'cover' | 'contain';
+  customArtworkBg?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Historical Financial Balance Change Record */
@@ -1261,6 +1374,7 @@ export type AuditEventType =
   | 'KHATABOOK_ENTRY_ARCHIVED'
   | 'KHATABOOK_ENTRY_RESTORED'
   | 'KHATABOOK_ENTRY_DELETED'
+  | 'BANK_ACCOUNT_PURGED'
   | 'SIP_CREATED'
   | 'SIP_UPDATED'
   | 'SIP_STOPPED'
@@ -1549,6 +1663,12 @@ export interface UserSettings {
   vaultResetType?: 'start_fresh' | 'factory_reset';
   resetGeneration?: number;
   freshStartCompleted?: boolean;
+  // KH 02 Personal Khata Contacts & Reminder Preferences/History (zero schema migration)
+  khatabookContacts?: KhatabookContact[];
+  khatabookReminderLogs?: KhatabookReminderLog[];
+  khatabookReminderPrefs?: KhatabookReminderPreferences;
+  // CC 02 Saved Custom Credit Card Designs (personal presets; built-in catalog unaffected)
+  customCardDesigns?: SavedCustomCardDesign[];
 }
 
 /** Aggregated Portfolio Summary */

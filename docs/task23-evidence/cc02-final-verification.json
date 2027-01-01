@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "modesSupported": [
+    "original_product",
+    "background_only",
+    "custom_design",
+    "minimal_card"
+  ],
+  "consistentAcrossSurfaces": [
+    "CreditCardItem (all display modes)",
+    "CreditCardDetailModal",
+    "AddCreditCardModal",
+    "EditCreditCardModal",
+    "HomePage"
+  ],
+  "iciciSapphiroWithSbiBackground": [
+    {
+      "network": "rupay",
+      "actualIssuer": "ICICI Bank",
+      "actualCardName": "Sapphiro",
+      "actualNetwork": "rupay",
+      "noSbiIssuerLeak": true,
+      "financialFieldsUnchanged": true
+    },
+    {
+      "network": "visa",
+      "actualIssuer": "ICICI Bank",
+      "actualCardName": "Sapphiro",
+      "actualNetwork": "visa",
+      "noSbiIssuerLeak": true,
+      "financialFieldsUnchanged": true
+    },
+    {
+      "network": "mastercard",
+      "actualIssuer": "ICICI Bank",
+      "actualCardName": "Sapphiro",
+      "actualNetwork": "mastercard",
+      "noSbiIssuerLeak": true,
+      "financialFieldsUnchanged": true
+    }
+  ],
+  "passed": true
+}

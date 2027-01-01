@@ -1,0 +1,25 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "environment": "Node v22.24.0 (fake-indexeddb + pure TypeScript service calculations)",
+  "cashflowIncomeBenchmarks": [
+    {
+      "transactions": 1254,
+      "fyMs": 3.6,
+      "calMs": 3.89,
+      "fyOperatingIncome": 2919000
+    },
+    {
+      "transactions": 10000,
+      "fyMs": 20.67,
+      "calMs": 36.61,
+      "fyOperatingIncome": 23195000
+    },
+    {
+      "transactions": 50000,
+      "fyMs": 90.45,
+      "calMs": 93.7,
+      "fyOperatingIncome": 115805000
+    }
+  ],
+  "fullBackupRestoreRoundTripMs": 11.07
+}

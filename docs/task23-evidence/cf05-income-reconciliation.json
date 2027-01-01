@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "fy2025_26": {
+    "periodLabel": "FY 2025-26 (Apr 2025 – Mar 2026)",
+    "monthCount": 12,
+    "totalOperatingIncome": 1130000,
+    "sumCategories": 1130000,
+    "sumAccounts": 1130000,
+    "sumMonthly": 1130000,
+    "nonOperatingInflowsExcluded": 9600,
+    "reconciled": true
+  },
+  "calendar2026": {
+    "periodLabel": "Calendar Year 2026",
+    "monthCount": 12,
+    "totalOperatingIncome": 2805000
+  },
+  "passed": true
+}

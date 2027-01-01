@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2027-01-01T11:11:59.334Z",
+  "dbVersion": 11,
+  "storeCount": 20,
+  "khataGrossSeparation": {
+    "totalReceivable": 12000,
+    "totalPayable": 4500,
+    "netPosition": 7500,
+    "passed": true
+  },
+  "khataPhoneNormalization": {
+    "e164": "+919876543210",
+    "waDigits": "919876543210",
+    "passed": true
+  },
+  "cc02FinancialIdentityPreservation": {
+    "actualIssuer": "ICICI Bank",
+    "actualCardName": "Amazon Pay ICICI",
+    "actualLast4": "4821",
+    "creditLimitUnchanged": true,
+    "outstandingUnchanged": true,
+    "mode": "background_only",
+    "passed": true
+  },
+  "cf05IncomeReconciliation": {
+    "totalOperatingIncome": 1778650,
+    "sumCategories": 1778650,
+    "sumAccounts": 1778650,
+    "sumMonthly": 1778650,
+    "passed": true
+  }
+}

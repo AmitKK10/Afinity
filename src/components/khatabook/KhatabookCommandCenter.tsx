@@ -6,9 +6,12 @@ import {
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
+  FileText,
   History,
+  MessageCircle,
   Plus,
   Trash2,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { useFinancialData } from '../../context/FinancialDataContext';
@@ -31,6 +34,18 @@ import { EditKhatabookEntryModal } from './EditKhatabookEntryModal';
 import { KhatabookSettlementModal } from './KhatabookSettlementModal';
 import { KhatabookHistoryModal } from './KhatabookHistoryModal';
 import { KhatabookPersonDetailModal } from './KhatabookPersonDetailModal';
+import { KhataContactModal } from './KhataContactModal';
+import { KhataReminderModal } from './KhataReminderModal';
+import { KhataStatementModal } from './KhataStatementModal';
+import {
+  buildPersonWiseLedgers,
+  getKhataContacts,
+  getKhataReminderLogs,
+  maskPhoneNumber,
+  type PersonLedgerSummary,
+} from '../../services/personalKhataService';
+import type { KhatabookContact, KhatabookReminderLog } from '../../types';
+import { getGlobalDisplayPreferences, PRIVACY_MASK } from '../../utils/formatters';
 import {
   normalizeKhatabookType,
   getKhatabookOriginalAmount,
@@ -81,6 +96,57 @@ export const KhatabookCommandCenter: React.FC<KhatabookCommandCenterProps> = ({
   const [entryToDelete, setEntryToDelete] = useState<KhatabookEntry | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // KH 02 Personal Khata state (backed by UserSettings — zero schema migration)
+  const [khataContacts, setKhataContacts] = useState<KhatabookContact[]>([]);
+  const [reminderLogs, setReminderLogs] = useState<KhatabookReminderLog[]>([]);
+  const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [editingContact, setEditingContact] = useState<KhatabookContact | null>(null);
+  const [reminderTarget, setReminderTarget] = useState<{
+    contact: KhatabookContact;
+    direction: 'RECEIVABLE' | 'PAYABLE' | 'SETTLEMENT' | 'STATEMENT';
+    amount: number;
+    description?: string;
+    entries?: KhatabookEntry[];
+  } | null>(null);
+  const [statementTarget, setStatementTarget] = useState<PersonLedgerSummary | null>(null);
+
+  const privacyMode = Boolean(getGlobalDisplayPreferences().privacyMode);
+
+  const refreshKhataMeta = React.useCallback(async () => {
+    const [c, l] = await Promise.all([
+      getKhataContacts().catch(() => []),
+      getKhataReminderLogs().catch(() => []),
+    ]);
+    setKhataContacts(c);
+    setReminderLogs(l);
+  }, []);
+
+  React.useEffect(() => {
+    void refreshKhataMeta();
+  }, [refreshKhataMeta, khatabookEntries.length]);
+
+  const personLedgers = useMemo(
+    () => buildPersonWiseLedgers(khatabookEntries, khataContacts, reminderLogs),
+    [khatabookEntries, khataContacts, reminderLogs]
+  );
+
+  const activeLedgerPeople = useMemo(
+    () => personLedgers.filter((p) => p.contact.status !== 'archived'),
+    [personLedgers]
+  );
+
+  const khataTotals = useMemo(() => {
+    let recv = 0;
+    let pay = 0;
+    let overdue = 0;
+    for (const p of activeLedgerPeople) {
+      recv += p.totalReceivable;
+      pay += p.totalPayable;
+      overdue += p.overdueCount;
+    }
+    return { recv, pay, net: recv - pay, people: activeLedgerPeople.length, overdue };
+  }, [activeLedgerPeople]);
 
   const handleDisplayModeChange = (mode: KhatabookDisplayMode) => {
     setDisplayMode(mode);
@@ -303,6 +369,176 @@ export const KhatabookCommandCenter: React.FC<KhatabookCommandCenterProps> = ({
         onResetFilters={handleResetFilters}
       />
 
+      {/* KH 02 Personal Khata Person-Wise Quick Bar (Gross Obligations + Reminders + Statements) */}
+      <section
+        id="kh02-personal-khata-panel"
+        aria-label="Personal Khata People & Reminders"
+        className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Users className="w-4 h-4 text-[var(--color-accent-primary)]" />
+              <h3 className="font-heading text-sm sm:text-base font-semibold text-[var(--color-text-primary)]">
+                Personal Khata · Person-Wise Ledger
+              </h3>
+            </div>
+            <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5 tabular-nums">
+              {khataTotals.people} people · Receive{' '}
+              <strong className="text-[var(--color-positive)]">
+                {privacyMode ? `₹${PRIVACY_MASK}` : formatRupee(khataTotals.recv, { maskIfPrivate: false })}
+              </strong>{' '}
+              · Pay{' '}
+              <strong className="text-[var(--color-negative)]">
+                {privacyMode ? `₹${PRIVACY_MASK}` : formatRupee(khataTotals.pay, { maskIfPrivate: false })}
+              </strong>
+              {khataTotals.overdue > 0 ? ` · ${khataTotals.overdue} overdue` : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="kh02-add-person-btn"
+              onClick={() => {
+                setEditingContact(null);
+                setIsContactModalOpen(true);
+              }}
+              className="h-9 px-3 rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-bg-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 hover:border-[var(--color-accent-primary)] cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+              <span>Add Person</span>
+            </button>
+          </div>
+        </div>
+
+        {activeLedgerPeople.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {activeLedgerPeople
+              .filter((p) => {
+                if (!searchQuery.trim()) return true;
+                const q = searchQuery.toLowerCase();
+                return (
+                  p.contact.name.toLowerCase().includes(q) ||
+                  (p.contact.phone || '').includes(q) ||
+                  (p.contact.nickname || '').toLowerCase().includes(q)
+                );
+              })
+              .slice(0, 12)
+              .map((person) => {
+                const pendingItems = person.entries.filter(
+                  (e) => !e.isSettled && String(e.status).toUpperCase() !== 'ARCHIVED' && String(e.status).toUpperCase() !== 'PAID'
+                );
+                return (
+                  <div
+                    key={person.contactId}
+                    className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)]/60 p-3.5 flex flex-col gap-3"
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+                          style={{ backgroundColor: person.contact.avatarColor || '#8a5d2e' }}
+                        >
+                          {person.contact.initials || person.contact.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold truncate text-[var(--color-text-primary)]">
+                            {person.contact.name}
+                          </div>
+                          <div className="text-[11px] text-[var(--color-text-muted)] truncate tabular-nums">
+                            {person.contact.phone
+                              ? maskPhoneNumber(person.contact.phone, privacyMode)
+                              : 'No mobile saved'}
+                          </div>
+                        </div>
+                      </div>
+                      {person.overdueCount > 0 && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--color-negative-soft)] text-[var(--color-negative)] shrink-0">
+                          {person.overdueCount} Overdue
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Gross obligations kept explicitly separate */}
+                    <div className="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+                      <div>
+                        <div className="text-[10px] text-[var(--color-text-dim)]">Receive</div>
+                        <div className="font-semibold text-[var(--color-positive)]">
+                          {privacyMode ? `₹${PRIVACY_MASK}` : formatRupee(person.totalReceivable, { maskIfPrivate: false })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[var(--color-text-dim)]">Pay</div>
+                        <div className="font-semibold text-[var(--color-negative)]">
+                          {privacyMode ? `₹${PRIVACY_MASK}` : formatRupee(person.totalPayable, { maskIfPrivate: false })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-[var(--color-text-dim)]">Net</div>
+                        <div className="font-semibold text-[var(--color-text-primary)]">
+                          {privacyMode ? `₹${PRIVACY_MASK}` : formatRupee(person.netPosition, { maskIfPrivate: false })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--color-border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const dir: 'RECEIVABLE' | 'PAYABLE' =
+                            person.totalReceivable >= person.totalPayable ? 'RECEIVABLE' : 'PAYABLE';
+                          const directionalItems = pendingItems.filter(
+                            (e) => (e.entryType || e.type || '').toString().toUpperCase() === dir
+                          );
+                          setReminderTarget({
+                            contact: person.contact,
+                            direction: dir,
+                            amount: dir === 'RECEIVABLE' ? person.totalReceivable : person.totalPayable,
+                            description:
+                              directionalItems[0]?.notes ||
+                              directionalItems[0]?.reason ||
+                              (dir === 'RECEIVABLE' ? 'Pending receivable balance' : 'Pending payable balance'),
+                            entries: directionalItems,
+                          });
+                        }}
+                        className="h-8 px-2.5 rounded-lg bg-[#16a34a]/15 text-[#16a34a] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[#16a34a]/25"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> Remind
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStatementTarget(person)}
+                        className="h-8 px-2.5 rounded-lg border border-[var(--color-border-subtle)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--color-bg-elevated)]"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> Statement
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAddEntry(person.contact.name, 'receivable')}
+                        className="h-8 px-2.5 rounded-lg border border-[var(--color-border-subtle)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:bg-[var(--color-bg-elevated)]"
+                      >
+                        <Plus className="w-3 h-3" /> Due
+                      </button>
+                      {!person.isVirtualContact && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingContact(person.contact);
+                            setIsContactModalOpen(true);
+                          }}
+                          className="h-8 px-2 rounded-lg text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer ml-auto"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </section>
+
       {/* 2. Content Workspace by Display Mode */}
       {displayMode === 'dossiers' && (
         <div className="space-y-3" id="khatabook-dossiers-view">
@@ -331,19 +567,38 @@ export const KhatabookCommandCenter: React.FC<KhatabookCommandCenterProps> = ({
               </div>
             )
           ) : processedPersons.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="No Person Dossiers Yet"
-              description={
-                searchQuery
-                  ? `No person matches "${searchQuery}". Try clearing your search.`
-                  : activeFilter !== 'all'
-                  ? `No people match the "${activeFilter}" filter.`
-                  : 'Record a lending, borrowing, or Smart Split bill to create person-wise dossiers.'
-              }
-              actionLabel={activeFilter !== 'all' || searchQuery ? 'Reset Filters' : 'Add First Record'}
-              onAction={activeFilter !== 'all' || searchQuery ? handleResetFilters : () => handleOpenAddEntry('', 'receivable')}
-            />
+            activeFilter === 'all' && !searchQuery.trim() && activeLedgerPeople.length > 0 ? (
+              <div
+                id="kh02-contacts-only-hint"
+                className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)]/50 px-4 py-3 text-xs text-[var(--color-text-muted)] text-center"
+              >
+                Your contacts are listed above. Tap <strong className="text-[var(--color-text-primary)]">+ Due</strong> on any person to record an obligation.
+              </div>
+            ) : (
+              <EmptyState
+                icon={Users}
+                title={
+                  activeFilter === 'paid'
+                    ? 'No Settled Obligations Yet'
+                    : activeFilter === 'overdue'
+                    ? 'No Overdue Obligations'
+                    : activeFilter === 'smart_split'
+                    ? 'No Smart Split Dossiers'
+                    : searchQuery
+                    ? 'No Matching People'
+                    : 'No Person Dossiers Yet'
+                }
+                description={
+                  searchQuery
+                    ? `No person matches "${searchQuery}". Try clearing your search.`
+                    : activeFilter !== 'all'
+                    ? `No people currently have entries matching the "${activeFilter}" filter.`
+                    : 'Record a lending, borrowing, or Smart Split bill to create person-wise dossiers.'
+                }
+                actionLabel={activeFilter !== 'all' || searchQuery ? 'Reset Filters' : 'Add First Record'}
+                onAction={activeFilter !== 'all' || searchQuery ? handleResetFilters : () => handleOpenAddEntry('', 'receivable')}
+              />
+            )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {processedPersons.map((person) => (
@@ -611,6 +866,63 @@ export const KhatabookCommandCenter: React.FC<KhatabookCommandCenterProps> = ({
         onAddEntryForPerson={(name) => handleOpenAddEntry(name, 'receivable')}
         onDeleteEntry={setEntryToDelete}
       />
+
+      {/* KH 02 Modals */}
+      <KhataContactModal
+        isOpen={isContactModalOpen}
+        onClose={() => setIsContactModalOpen(false)}
+        existingContacts={khataContacts}
+        editingContact={editingContact}
+        hasFinancialHistory={Boolean(
+          editingContact && khatabookEntries.some((e) => e.contactId === editingContact.id)
+        )}
+        onSaved={(c) => {
+          void refreshKhataMeta();
+          showToast(`Saved ${c.name} in Personal Khata.`);
+        }}
+        onDeleted={() => {
+          void refreshKhataMeta();
+          showToast('Unused contact deleted.');
+        }}
+        onStatusChanged={() => {
+          void refreshKhataMeta();
+          showToast('Contact status updated.');
+        }}
+      />
+
+      {reminderTarget && (
+        <KhataReminderModal
+          isOpen={Boolean(reminderTarget)}
+          onClose={() => setReminderTarget(null)}
+          contact={reminderTarget.contact}
+          direction={reminderTarget.direction}
+          amount={reminderTarget.amount}
+          description={reminderTarget.description}
+          multipleItems={reminderTarget.entries}
+          onLogged={() => void refreshKhataMeta()}
+          onToast={showToast}
+        />
+      )}
+
+      {statementTarget && (
+        <KhataStatementModal
+          isOpen={Boolean(statementTarget)}
+          onClose={() => setStatementTarget(null)}
+          contact={statementTarget.contact}
+          entries={statementTarget.entries}
+          onOpenWhatsApp={(amt, desc) => {
+            const c = statementTarget.contact;
+            setStatementTarget(null);
+            setReminderTarget({
+              contact: c,
+              direction: 'STATEMENT',
+              amount: amt,
+              description: desc,
+              entries: statementTarget.entries.filter((e) => !e.isSettled),
+            });
+          }}
+        />
+      )}
 
       {/* Semantic V3 Delete Confirmation Modal */}
       {entryToDelete && (

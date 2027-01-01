@@ -16,6 +16,7 @@ import {
   Lock,
   PauseCircle,
   PlayCircle,
+  ShieldAlert,
 } from 'lucide-react';
 import { BankAccount } from '../../types';
 import { normalizeBankStatus } from '../../services/bankAccountLifecycleService';
@@ -40,6 +41,7 @@ interface BankAccountCardProps {
   onReactivateAccount?: (account: BankAccount) => void;
   onReopenAccount?: (account: BankAccount) => void;
   onDeleteAccount?: (account: BankAccount) => void;
+  onPurgeAccount?: (account: BankAccount) => void;
   onEditAccount?: (account: BankAccount) => void;
   onViewDetails?: (account: BankAccount) => void;
 }
@@ -62,6 +64,7 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
   onReactivateAccount,
   onReopenAccount,
   onDeleteAccount,
+  onPurgeAccount,
   onEditAccount,
   onViewDetails,
 }) => {
@@ -270,20 +273,36 @@ export const BankAccountCard: React.FC<BankAccountCardProps> = ({
               )}
             </div>
 
-            {onDeleteAccount && (
+            {(onDeleteAccount || onPurgeAccount) && (
               <div className="py-1">
-                <button
-                  id={`btn-menu-delete-${account.id}`}
-                  type="button"
-                  onClick={() => {
-                    setShowMenu(false);
-                    onDeleteAccount(account);
-                  }}
-                  className="w-full px-3.5 py-2.5 text-left text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Account</span>
-                </button>
+                {onDeleteAccount && (
+                  <button
+                    id={`btn-menu-delete-${account.id}`}
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onDeleteAccount(account);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] flex items-center gap-2.5 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Account</span>
+                  </button>
+                )}
+                {onPurgeAccount && (
+                  <button
+                    id={`btn-menu-purge-${account.id}`}
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onPurgeAccount(account);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-left text-[var(--color-negative)] hover:bg-[var(--color-negative-soft)] flex items-center gap-2.5 font-semibold transition-colors cursor-pointer"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <span className="leading-tight">Permanently Purge Account</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

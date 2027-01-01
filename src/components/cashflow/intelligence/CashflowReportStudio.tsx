@@ -367,6 +367,86 @@ export const CashflowReportStudio: React.FC<CashflowReportStudioProps> = ({ onTo
             );
           })}
         </div>
+
+        {/* CF 05 Quick Income Report Presets */}
+        <div className="pt-3 border-t border-[var(--color-divider)] space-y-2">
+          <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--color-positive)]">
+            Income Intelligence Quick Reports
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                {
+                  id: 'monthly_income',
+                  label: 'Monthly Income',
+                  apply: () => {
+                    setReportType('income_statement');
+                    setPeriodPreset('this_month');
+                    setTypeFilter('INCOME');
+                    setIncludeCategories(true);
+                    setIncludeAccounts(false);
+                    setIncludeMonthly(false);
+                    setIncludeLedger(true);
+                  },
+                },
+                {
+                  id: 'annual_income',
+                  label: 'Annual Income (Cal.)',
+                  apply: () => {
+                    setReportType('income_statement');
+                    setPeriodPreset('calendar_year');
+                    setTypeFilter('INCOME');
+                    setIncludeMonthly(true);
+                    setIncludeCategories(true);
+                    setIncludeCharts(true);
+                  },
+                },
+                {
+                  id: 'indian_fy_income',
+                  label: 'Indian FY Income',
+                  apply: () => {
+                    setReportType('income_statement');
+                    setPeriodPreset('indian_fy');
+                    setTypeFilter('INCOME');
+                    setIncludeMonthly(true);
+                    setIncludeCategories(true);
+                    setIncludeCharts(true);
+                  },
+                },
+                {
+                  id: 'category_income',
+                  label: 'Category-wise Income',
+                  apply: () => {
+                    setReportType('income_statement');
+                    setTypeFilter('INCOME');
+                    setIncludeCategories(true);
+                    setIncludeCharts(true);
+                  },
+                },
+                {
+                  id: 'account_income',
+                  label: 'Account-wise Income',
+                  apply: () => {
+                    setReportType('account_wise');
+                    setTypeFilter('INCOME');
+                    setIncludeAccounts(true);
+                    setIncludeCategories(false);
+                  },
+                },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                id={`cf05-report-preset-${preset.id}`}
+                onClick={preset.apply}
+                className="px-2.5 py-1.5 min-h-[30px] rounded-[var(--radius-control)] border border-[var(--color-positive-border)] bg-[var(--color-positive-soft)] text-[var(--color-positive)] text-[11px] font-semibold cursor-pointer hover:brightness-95 transition-all"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Filters & Period */}

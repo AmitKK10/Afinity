@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "amitScenarioBefore": {
+    "entries": 3,
+    "grossReceivable": 70,
+    "grossPayable": 30,
+    "netPosition": 40,
+    "legacySummaryMatches": true
+  },
+  "amitScenarioAfterLunchPartial20": {
+    "lunchRemaining": 30,
+    "teaRemaining": 20,
+    "grossReceivable": 50,
+    "grossPayable": 30,
+    "netPosition": 20
+  },
+  "legacyEntriesExplicitlyLinked": 3,
+  "reminderTemplatesVerified": {
+    "enHasAmountAndDesc": true,
+    "enDirectionCorrect": true,
+    "hiLength": 108,
+    "bnLength": 108,
+    "whatsappUrlValid": true,
+    "androidSmsUriValid": true,
+    "iosSmsUriValid": true,
+    "automaticSending": false,
+    "physicalDeviceHandoffStatus": "PENDING_PHYSICAL_DEVICE"
+  },
+  "statementCsvBytes": 375,
+  "passed": true
+}

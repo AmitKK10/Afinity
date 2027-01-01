@@ -19,6 +19,7 @@ interface BankCardGroupProps {
   onReactivateAccount?: (account: BankAccount) => void;
   onReopenAccount?: (account: BankAccount) => void;
   onDeleteAccount?: (account: BankAccount) => void;
+  onPurgeAccount?: (account: BankAccount) => void;
   onEditAccount?: (account: BankAccount) => void;
   onViewDetails?: (account: BankAccount) => void;
   onFDActionClick: (fd: FixedDepositAccount, action: 'withdraw' | 'renew' | 'close') => void;
@@ -41,6 +42,7 @@ export const BankCardGroup: React.FC<BankCardGroupProps> = ({
   onReactivateAccount,
   onReopenAccount,
   onDeleteAccount,
+  onPurgeAccount,
   onEditAccount,
   onViewDetails,
   onFDActionClick,
@@ -169,6 +171,7 @@ export const BankCardGroup: React.FC<BankCardGroupProps> = ({
                     onReactivateAccount={onReactivateAccount}
                     onReopenAccount={onReopenAccount}
                     onDeleteAccount={onDeleteAccount}
+                    onPurgeAccount={onPurgeAccount}
                     onEditAccount={onEditAccount}
                     onViewDetails={onViewDetails}
                   />

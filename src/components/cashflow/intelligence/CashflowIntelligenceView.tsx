@@ -74,6 +74,12 @@ const Cf02CustomizationDrawer = lazy(() =>
   import('./Cf02CustomizationDrawer').then((m) => ({ default: m.Cf02CustomizationDrawer }))
 );
 
+const IncomeIntelligencePanel = lazy(() =>
+  import('./IncomeIntelligencePanel').then((m) => ({ default: m.IncomeIntelligencePanel }))
+);
+
+type AnalyticsFocusTab = 'overview' | 'income' | 'expenses' | 'net';
+
 interface CashflowIntelligenceViewProps {
   initialFocus?: 'overview' | 'comparison' | 'annual';
   onOpenReports?: () => void;
@@ -159,6 +165,7 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
     prefs.annualMode === 'indian_fy' ? getIndianFinancialYearStartYear(new Date()) : new Date().getFullYear()
   );
 
+  const [analyticsFocus, setAnalyticsFocus] = useState<AnalyticsFocusTab>('overview');
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   const [inspectingTx, setInspectingTx] = useState<CashflowTransaction | null>(null);
   const [auditVisibleLimit, setAuditVisibleLimit] = useState(25);
@@ -309,6 +316,27 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
 
   // Mode-based section filtering (users can still customize order/visibility!)
   const visibleSectionIds = useMemo(() => {
+    if (analyticsFocus === 'expenses') {
+      const expAllow = new Set<AnalyticsSectionId>([
+        'summary',
+        'category_donut',
+        'category_comparison',
+        'daily_dashboard',
+        'heatmap',
+        'budget_vs_actual',
+      ]);
+      return prefs.sectionOrder.filter((id) => expAllow.has(id) && !prefs.hiddenSections.includes(id));
+    }
+    if (analyticsFocus === 'net') {
+      const netAllow = new Set<AnalyticsSectionId>([
+        'summary',
+        'net_trend_chart',
+        'income_expense_chart',
+        'monthly_comparison',
+        'annual_overview',
+      ]);
+      return prefs.sectionOrder.filter((id) => netAllow.has(id) && !prefs.hiddenSections.includes(id));
+    }
     const modeAllow: Record<AnalyticsDisplayMode, Set<AnalyticsSectionId>> = {
       overview: new Set(['summary', 'insights', 'income_expense_chart', 'net_trend_chart', 'category_donut', 'budget_vs_actual', 'daily_dashboard']),
       comparison: new Set(['monthly_comparison', 'category_comparison', 'annual_overview', 'income_expense_chart', 'net_trend_chart', 'budget_vs_actual']),
@@ -317,7 +345,7 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
     };
     const allowed = modeAllow[prefs.displayMode];
     return prefs.sectionOrder.filter((id) => allowed.has(id) && !prefs.hiddenSections.includes(id));
-  }, [prefs.displayMode, prefs.sectionOrder, prefs.hiddenSections]);
+  }, [analyticsFocus, prefs.displayMode, prefs.sectionOrder, prefs.hiddenSections]);
 
   const cardCls =
     'rounded-[var(--radius-card-lg)] bg-[var(--color-bg-card)] border border-[var(--color-border-card)] shadow-[var(--card-shadow)]';
@@ -993,77 +1021,116 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
           </div>
         </div>
 
-        {/* 4 Persisted Display Modes */}
+        {/* CF 05 Primary Focus Switch: Overview · Income · Expenses · Net Cashflow */}
         <div
           role="tablist"
-          aria-label="Analytics display mode"
-          className="grid grid-cols-4 gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
+          aria-label="Analytics focus"
+          className="grid grid-cols-4 gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--color-bg-card)] border border-[var(--color-border-strong)]"
         >
-          {DISPLAY_MODES.map((m) => (
+          {(
+            [
+              { id: 'overview', label: 'Overview' },
+              { id: 'income', label: 'Income' },
+              { id: 'expenses', label: 'Expenses' },
+              { id: 'net', label: 'Net Flow' },
+            ] as const
+          ).map((tab) => (
             <button
-              key={m.id}
+              key={tab.id}
               type="button"
               role="tab"
-              aria-selected={prefs.displayMode === m.id}
-              id={`cf02-mode-${m.id}`}
-              onClick={() => updatePrefs({ ...prefs, displayMode: m.id })}
+              aria-selected={analyticsFocus === tab.id}
+              id={`cf05-focus-${tab.id}`}
+              onClick={() => setAnalyticsFocus(tab.id)}
               className={cn(
-                'py-1.5 min-h-[34px] rounded-[calc(var(--radius-control)-2px)] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
-                prefs.displayMode === m.id
-                  ? 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)]'
+                'py-1.5 min-h-[34px] rounded-[calc(var(--radius-control)-2px)] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap px-1',
+                analyticsFocus === tab.id
+                  ? tab.id === 'income'
+                    ? 'bg-[var(--color-positive)] text-white'
+                    : 'bg-[var(--color-accent-primary)] text-[var(--color-accent-contrast)]'
                   : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
               )}
             >
-              {m.label}
+              {tab.label}
             </button>
           ))}
         </div>
 
-        {/* 10 Period Presets + Direct Month Navigation */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-            {PERIOD_CHIPS.map((p) => (
+        {/* 4 Persisted CF 02 Display Modes (shown when Overview focus is active) */}
+        {analyticsFocus === 'overview' && (
+          <div
+            role="tablist"
+            aria-label="Analytics display mode"
+            className="grid grid-cols-4 gap-1 p-1 rounded-[var(--radius-control)] bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)]"
+          >
+            {DISPLAY_MODES.map((m) => (
               <button
-                key={p.id}
+                key={m.id}
                 type="button"
-                id={p.id === 'this_month' ? 'analytics-period-current' : `cf02-period-${p.id}`}
-                onClick={() => updatePrefs({ ...prefs, periodPreset: p.id })}
+                role="tab"
+                aria-selected={prefs.displayMode === m.id}
+                id={`cf02-mode-${m.id}`}
+                onClick={() => updatePrefs({ ...prefs, displayMode: m.id })}
                 className={cn(
-                  'px-2.5 py-1 min-h-[30px] rounded-[var(--radius-control)] text-[11px] font-semibold border shrink-0 cursor-pointer',
-                  prefs.periodPreset === p.id
-                    ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-strong)] text-[var(--color-accent-primary)]'
-                    : 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]'
+                  'py-1.5 min-h-[34px] rounded-[calc(var(--radius-control)-2px)] text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap',
+                  prefs.displayMode === m.id
+                    ? 'bg-[var(--color-accent-primary-soft)] text-[var(--color-accent-primary)] border border-[var(--color-border-highlight)]'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
                 )}
               >
-                {p.label}
+                {m.label}
               </button>
             ))}
           </div>
+        )}
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleShiftMonth(-1)}
-              aria-label="Previous month"
-              className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-semibold text-[var(--color-text-primary)] px-2 whitespace-nowrap">
-              {MONTH_NAMES_SHORT[anchorDate.getMonth()]} {anchorDate.getFullYear()}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleShiftMonth(1)}
-              aria-label="Next month"
-              className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+        {/* 10 Period Presets + Direct Month Navigation (hidden inside dedicated Income panel which has its own FY/Annual/Monthly controls) */}
+        {analyticsFocus !== 'income' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+              {PERIOD_CHIPS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  id={p.id === 'this_month' ? 'analytics-period-current' : `cf02-period-${p.id}`}
+                  onClick={() => updatePrefs({ ...prefs, periodPreset: p.id })}
+                  className={cn(
+                    'px-2.5 py-1 min-h-[30px] rounded-[var(--radius-control)] text-[11px] font-semibold border shrink-0 cursor-pointer',
+                    prefs.periodPreset === p.id
+                      ? 'bg-[var(--color-accent-primary-soft)] border-[var(--color-border-strong)] text-[var(--color-accent-primary)]'
+                      : 'bg-[var(--color-bg-surface)] border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]'
+                  )}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleShiftMonth(-1)}
+                aria-label="Previous month"
+                className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-semibold text-[var(--color-text-primary)] px-2 whitespace-nowrap">
+                {MONTH_NAMES_SHORT[anchorDate.getMonth()]} {anchorDate.getFullYear()}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleShiftMonth(1)}
+                aria-label="Next month"
+                className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
-        {prefs.periodPreset === 'custom' && (
+        {analyticsFocus !== 'income' && prefs.periodPreset === 'custom' && (
           <div className="flex flex-wrap gap-2 text-xs pt-1">
             <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="px-2.5 py-1.5 rounded-[var(--radius-control)] bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)]" />
             <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="px-2.5 py-1.5 rounded-[var(--radius-control)] bg-[var(--color-bg-input)] border border-[var(--color-border-default)] text-[var(--color-text-primary)]" />
@@ -1071,10 +1138,26 @@ export const CashflowIntelligenceView: React.FC<CashflowIntelligenceViewProps> =
         )}
       </section>
 
-      {/* Active Mode Sections */}
-      <div className="space-y-4">
-        {visibleSectionIds.map((id) => renderSection(id))}
-      </div>
+      {/* Active Mode Sections or CF 05 Income Intelligence Panel */}
+      {analyticsFocus === 'income' ? (
+        <Suspense
+          fallback={
+            <div className="p-8 text-center text-xs text-[var(--color-text-muted)]">
+              Loading Income Intelligence…
+            </div>
+          }
+        >
+          <IncomeIntelligencePanel
+            onOpenReports={onOpenReports}
+            onDrillDown={openDrilldown}
+            onToast={(msg) => setNotice(msg)}
+          />
+        </Suspense>
+      ) : (
+        <div className="space-y-4">
+          {visibleSectionIds.map((id) => renderSection(id))}
+        </div>
+      )}
 
       {/* Customize Drawer */}
       {isCustomizeOpen && (

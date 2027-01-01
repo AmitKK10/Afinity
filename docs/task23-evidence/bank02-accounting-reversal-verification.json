@@ -1,0 +1,31 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "scenarios": [
+    {
+      "id": "A_opening_5000_asset_reduction",
+      "estimatedNetWorthDelta": -5000,
+      "purged": true,
+      "passed": true
+    },
+    {
+      "id": "C_sbi_to_icici_1000_transfer_reversal",
+      "iciciBefore": 20000,
+      "iciciAfter": 19000,
+      "passed": true
+    },
+    {
+      "id": "D_credit_card_payment_reversal",
+      "cardBefore": 2000,
+      "cardAfter": 5000,
+      "passed": true
+    },
+    {
+      "id": "F_active_fd_sip_ipo_blockers",
+      "fdBlocked": true,
+      "sipBlocked": true,
+      "ipoBlocked": true,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

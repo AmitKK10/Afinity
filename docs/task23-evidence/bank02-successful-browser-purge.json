@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2027-01-01T19:31:27.680Z",
+  "environment": "Headless Chromium (/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell)",
+  "checkboxesChecked": 3,
+  "backupDownloadedBytes": 212013,
+  "confirmButtonEnabledAfterGates": true,
+  "purgeExecuted": true,
+  "reloadedIndexedDbState": {
+    "sbiExists": false,
+    "iciciBalance": 49000,
+    "hdfcKeepBalance": 245000,
+    "transferExists": false,
+    "purgeAuditRecorded": true,
+    "totalAccountsRemaining": 2
+  },
+  "expected": {
+    "sbiExists": false,
+    "transferExists": false,
+    "iciciBalance": 49000,
+    "hdfcKeepBalance": 245000,
+    "purgeAuditRecorded": true
+  },
+  "passed": true
+}

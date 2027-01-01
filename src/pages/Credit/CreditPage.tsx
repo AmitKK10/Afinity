@@ -29,6 +29,11 @@ const CardDesignGalleryModal = lazy(() =>
     default: m.CardDesignGalleryModal,
   }))
 );
+const CustomCardStudioModal = lazy(() =>
+  import('../../components/credit/CustomCardStudioModal').then((m) => ({
+    default: m.CustomCardStudioModal,
+  }))
+);
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
 import { SectionHeader } from '../../components/ui/SectionHeader';
 import { CreditDashboardHero, NearestDueSpotlight } from '../../components/financial/CreditDashboardHero';
@@ -151,6 +156,7 @@ export const CreditPage: React.FC<CreditPageProps> = ({
   const [cardToEdit, setCardToEdit] = useState<CreditCard | null>(null);
   const [cardForHistory, setCardForHistory] = useState<CreditCard | null>(null);
   const [isDesignLibraryOpen, setIsDesignLibraryOpen] = useState(false);
+  const [studioTargetCard, setStudioTargetCard] = useState<CreditCard | null>(null);
 
   // Accessible Confirmation Dialog Targets (replaces window.confirm)
   const [cardToArchiveConfirm, setCardToArchiveConfirm] = useState<CreditCard | null>(null);
@@ -428,22 +434,33 @@ export const CreditPage: React.FC<CreditPageProps> = ({
           })}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <button
             type="button"
             id="credit-browse-designs-btn"
             onClick={() => setIsDesignLibraryOpen(true)}
-            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
+            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3 sm:px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
           >
-            <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
             <span>Card Designs</span>
           </button>
+          {creditCards.length > 0 && (
+            <button
+              type="button"
+              id="credit-open-custom-studio-btn"
+              onClick={() => setStudioTargetCard(creditCards.find((c) => c.status !== 'archived') || creditCards[0])}
+              className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3 sm:px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
+            >
+              <Palette className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
+              <span>Card Studio</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => openPayModal(null)}
-            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
+            className="af-btn-secondary flex-1 sm:flex-none min-h-[40px] px-3 sm:px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer font-heading whitespace-nowrap"
           >
-            <TrendingDown className="w-3.5 h-3.5 text-[var(--color-accent-primary)]" />
+            <TrendingDown className="w-3.5 h-3.5 text-[var(--color-accent-primary)] shrink-0" />
             <span>Pay Any Card</span>
           </button>
         </div>
@@ -756,6 +773,24 @@ export const CreditPage: React.FC<CreditPageProps> = ({
             isOpen={isDesignLibraryOpen}
             onClose={() => setIsDesignLibraryOpen(false)}
             browseOnly
+          />
+        </Suspense>
+      )}
+
+      {studioTargetCard && (
+        <Suspense fallback={null}>
+          <CustomCardStudioModal
+            isOpen={Boolean(studioTargetCard)}
+            card={studioTargetCard}
+            onClose={() => setStudioTargetCard(null)}
+            onApply={async (updated) => {
+              await updateCreditCard(studioTargetCard.id, {
+                cardStudioConfig: updated.cardStudioConfig,
+                customArtworkDataUrl: updated.customArtworkDataUrl,
+                customArtworkFit: updated.customArtworkFit,
+              });
+              showToast(`Updated artwork for ${studioTargetCard.issuer} ${studioTargetCard.cardName} (financial identity unchanged).`);
+            }}
           />
         </Suspense>
       )}

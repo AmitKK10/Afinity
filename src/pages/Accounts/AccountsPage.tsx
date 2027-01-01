@@ -58,6 +58,11 @@ import { normalizeBankStatus } from '../../services/bankAccountLifecycleService'
 import { UpdateBankBalanceModal } from '../../components/banks/UpdateBankBalanceModal';
 import { CloseBankAccountModal } from '../../components/banks/CloseBankAccountModal';
 import { BankTransferHistoryModal } from '../../components/banks/BankTransferHistoryModal';
+const BankAccountPurgeModal = React.lazy(() =>
+  import('../../components/banks/BankAccountPurgeModal').then((m) => ({
+    default: m.BankAccountPurgeModal,
+  }))
+);
 import { STANDARD_DENOMINATIONS_LIST, getDenominationKey } from '../../components/cash/DenominationRow';
 
 import { formatRupee, formatExactRupee, formatPriceUpdatedTime } from '../../utils/formatters';
@@ -146,6 +151,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
     mode: BankLifecycleModalMode;
     account: BankAccount;
   } | null>(null);
+  const [selectedAccountForPurge, setSelectedAccountForPurge] = useState<BankAccount | null>(null);
 
   const [selectedFDForAction, setSelectedFDForAction] = useState<FixedDepositAccount | null>(null);
   const [selectedFDForEdit, setSelectedFDForEdit] = useState<FixedDepositAccount | null>(null);
@@ -886,6 +892,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                     onReactivateAccount={(acc) => setLifecycleModal({ mode: 'reactivate', account: acc })}
                     onReopenAccount={(acc) => setLifecycleModal({ mode: 'reopen', account: acc })}
                     onDeleteAccount={(acc) => setLifecycleModal({ mode: 'delete', account: acc })}
+                    onPurgeAccount={(acc) => setSelectedAccountForPurge(acc)}
                     onArchiveAccountToggle={(acc) => {
                       const st = normalizeBankStatus(acc.status);
                       setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: acc });
@@ -949,6 +956,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
                           onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
+                          onPurgeAccount={(a) => setSelectedAccountForPurge(a)}
                         />
                       ))}
                     </div>
@@ -1030,6 +1038,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
                           onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
+                          onPurgeAccount={(a) => setSelectedAccountForPurge(a)}
                         />
                       ))}
                     </div>
@@ -1109,6 +1118,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
                             setLifecycleModal({ mode: st === 'closed' ? 'reopen' : 'close', account: a });
                           }}
                           onDeleteAccount={(a) => setLifecycleModal({ mode: 'delete', account: a })}
+                          onPurgeAccount={(a) => setSelectedAccountForPurge(a)}
                         />
                       ))}
                     </div>
@@ -1784,6 +1794,20 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ onQuickUpdateClick, 
         }
         onCompleted={(msg) => showToast(msg)}
       />
+
+      {selectedAccountForPurge && (
+        <React.Suspense fallback={null}>
+          <BankAccountPurgeModal
+            isOpen={Boolean(selectedAccountForPurge)}
+            account={
+              bankAccounts.find((a) => a.id === selectedAccountForPurge.id) ||
+              selectedAccountForPurge
+            }
+            onClose={() => setSelectedAccountForPurge(null)}
+            onPurged={(msg) => showToast(msg)}
+          />
+        </React.Suspense>
+      )}
 
       {/* Fixed Deposit Actions Modal (Withdraw / Renew / Close) */}
       <FDActionModal

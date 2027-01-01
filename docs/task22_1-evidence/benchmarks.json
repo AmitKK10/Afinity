@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2027-01-01T11:11:59.334Z",
+  "environment": "Node v22.24.0 (fake-indexeddb + pure TypeScript service benchmarks)",
+  "khataBenchmarks": [
+    {
+      "contacts": 100,
+      "entries": 134,
+      "ledgersBuilt": 100,
+      "buildPersonWiseLedgersMs": 10.57,
+      "composeAndBuild100LinksMs": 3.17
+    },
+    {
+      "contacts": 500,
+      "entries": 667,
+      "ledgersBuilt": 500,
+      "buildPersonWiseLedgersMs": 3.26,
+      "composeAndBuild100LinksMs": 1.38
+    },
+    {
+      "contacts": 1000,
+      "entries": 1334,
+      "ledgersBuilt": 1000,
+      "buildPersonWiseLedgersMs": 5.42,
+      "composeAndBuild100LinksMs": 4.12
+    }
+  ],
+  "incomeIntelligenceBenchmarks": [
+    {
+      "transactions": 1254,
+      "fyPeriodLabel": "FY 2025-26 (Apr 2025 – Mar 2026)",
+      "fyOperatingIncome": 9227150,
+      "fyOperatingCount": 134,
+      "fyComputeMs": 8.99,
+      "calPeriodLabel": "Calendar Year 2026",
+      "calOperatingIncome": 11008350,
+      "calComputeMs": 4.37
+    },
+    {
+      "transactions": 10000,
+      "fyPeriodLabel": "FY 2025-26 (Apr 2025 – Mar 2026)",
+      "fyOperatingIncome": 73358800,
+      "fyOperatingCount": 1062,
+      "fyComputeMs": 30.04,
+      "calPeriodLabel": "Calendar Year 2026",
+      "calOperatingIncome": 87957200,
+      "calComputeMs": 62.65
+    },
+    {
+      "transactions": 50000,
+      "fyPeriodLabel": "FY 2025-26 (Apr 2025 – Mar 2026)",
+      "fyOperatingIncome": 366427150,
+      "fyOperatingCount": 5303,
+      "fyComputeMs": 121.22,
+      "calPeriodLabel": "Calendar Year 2026",
+      "calOperatingIncome": 439781750,
+      "calComputeMs": 138.66
+    }
+  ]
+}

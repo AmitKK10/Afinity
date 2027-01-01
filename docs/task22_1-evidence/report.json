@@ -1,0 +1,336 @@
+{
+  "generatedAt": "2027-01-01T11:10:44.666Z",
+  "environment": "Headless Chromium (/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell) — NOT physical Android/iOS hardware",
+  "baseUrl": "http://127.0.0.1:3000",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": [],
+  "checks": [
+    {
+      "id": "db_schema_v11",
+      "dexieVersion": 11,
+      "rawIndexedDbVersion": 110,
+      "storeCount": 20,
+      "passed": true
+    },
+    {
+      "id": "bottom_nav_preserved",
+      "count": 2,
+      "passed": true
+    },
+    {
+      "id": "kh02_panel_visible",
+      "passed": true
+    },
+    {
+      "id": "kh02_person_detail",
+      "passed": true
+    },
+    {
+      "id": "kh02_whatsapp_preview",
+      "passed": true
+    },
+    {
+      "id": "kh02_sms_preview",
+      "passed": true
+    },
+    {
+      "id": "kh02_settlement",
+      "passed": true
+    },
+    {
+      "id": "cc02_credit_page_cards",
+      "count": 2,
+      "passed": true
+    },
+    {
+      "id": "cc02_studio_modal_open",
+      "passed": true
+    },
+    {
+      "id": "cc02_custom_design_mode",
+      "passed": true
+    },
+    {
+      "id": "bank02_purge_modal_open",
+      "passed": true
+    },
+    {
+      "id": "bank02_purge_executed",
+      "passed": false
+    },
+    {
+      "id": "cf05_income_focus_visible",
+      "passed": true
+    },
+    {
+      "id": "light_theme_verified",
+      "backgroundColor": "rgb(17, 15, 13)",
+      "passed": true
+    }
+  ],
+  "overflowMatrixSummary": {
+    "total": 32,
+    "passed": 32,
+    "failed": []
+  },
+  "overflowChecks": [
+    {
+      "route": "/#/khatabook",
+      "viewport": "320x640",
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "375x812",
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "430x932",
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "768x1024",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "1024x768",
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "1280x800",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/khatabook",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "320x640",
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "375x812",
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "430x932",
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "768x1024",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "1024x768",
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "1280x800",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/credit",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "320x640",
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "375x812",
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "430x932",
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "768x1024",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "1024x768",
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "1280x800",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/accounts",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "320x640",
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "375x812",
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "430x932",
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "768x1024",
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "1024x768",
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "1280x800",
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "delta": 0,
+      "passed": true
+    },
+    {
+      "route": "/#/cashflow/analytics",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "delta": 0,
+      "passed": true
+    }
+  ],
+  "allPassed": false
+}

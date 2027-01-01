@@ -245,13 +245,73 @@ export function stripDeviceSecuritySettings(rawSettings: UserSettings | null | u
   return clean as unknown as UserSettings;
 }
 
+function mergeRecordArrayById<T extends { id?: string; updatedAt?: string; timestamp?: string }>(
+  existingArr: T[] | undefined,
+  incomingArr: T[] | undefined
+): T[] {
+  const map = new Map<string, T>();
+  const noId: T[] = [];
+  for (const item of Array.isArray(existingArr) ? existingArr : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.id && typeof item.id === 'string') {
+      map.set(item.id, item);
+    } else {
+      noId.push(item);
+    }
+  }
+  for (const item of Array.isArray(incomingArr) ? incomingArr : []) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.id && typeof item.id === 'string') {
+      const prev = map.get(item.id);
+      if (!prev) {
+        map.set(item.id, item);
+      } else {
+        const prevTs = prev.updatedAt || prev.timestamp || '';
+        const nextTs = item.updatedAt || item.timestamp || '';
+        map.set(item.id, nextTs >= prevTs ? item : prev);
+      }
+    } else {
+      noId.push(item);
+    }
+  }
+  return [...map.values(), ...noId];
+}
+
+export function mergeTask22_1SettingsArrays(
+  existingSettings: Partial<UserSettings> | null | undefined,
+  importedSettings: Partial<UserSettings> | null | undefined
+): Pick<UserSettings, 'khatabookContacts' | 'khatabookReminderLogs' | 'customCardDesigns' | 'khatabookReminderPrefs'> {
+  return {
+    khatabookContacts: mergeRecordArrayById(
+      existingSettings?.khatabookContacts,
+      importedSettings?.khatabookContacts
+    ),
+    khatabookReminderLogs: mergeRecordArrayById(
+      existingSettings?.khatabookReminderLogs,
+      importedSettings?.khatabookReminderLogs
+    ),
+    customCardDesigns: mergeRecordArrayById(
+      existingSettings?.customCardDesigns,
+      importedSettings?.customCardDesigns
+    ),
+    khatabookReminderPrefs: importedSettings?.khatabookReminderPrefs
+      ? {
+          ...(existingSettings?.khatabookReminderPrefs || {}),
+          ...importedSettings.khatabookReminderPrefs,
+        }
+      : existingSettings?.khatabookReminderPrefs,
+  };
+}
+
 /**
  * Merges portable settings from a backup/import with the destination device's existing security settings.
  * Imported security fields are ALWAYS discarded. Existing device credentials are preserved verbatim.
+ * Pass `{ mergeCollections: true }` to deduplicate Task 22.1 arrays by `id` instead of replacing them.
  */
 export function mergePortableWithDeviceSecuritySettings(
   importedSettings: UserSettings | null | undefined,
-  existingDeviceSettings: UserSettings | null | undefined
+  existingDeviceSettings: UserSettings | null | undefined,
+  options: { mergeCollections?: boolean } = {}
 ): UserSettings {
   const portableBase = existingDeviceSettings
     ? stripDeviceSecuritySettings(existingDeviceSettings)
@@ -266,6 +326,16 @@ export function mergePortableWithDeviceSecuritySettings(
     ...portableImported,
     id: 'user_settings',
   };
+
+  if (options.mergeCollections) {
+    const deduped = mergeTask22_1SettingsArrays(portableBase, portableImported);
+    merged.khatabookContacts = deduped.khatabookContacts;
+    merged.khatabookReminderLogs = deduped.khatabookReminderLogs;
+    merged.customCardDesigns = deduped.customCardDesigns;
+    if (deduped.khatabookReminderPrefs !== undefined) {
+      merged.khatabookReminderPrefs = deduped.khatabookReminderPrefs;
+    }
+  }
 
   // Ensure no imported security key survived
   for (const key of DEVICE_LOCAL_SECURITY_SETTING_KEYS) {

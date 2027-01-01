@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2027-01-01T19:27:53.086Z",
+  "backupValid": true,
+  "checksumAlgorithm": "sha256",
+  "databaseVersion": 11,
+  "storeCount": 20,
+  "totalRestored": 3,
+  "restoreMs": 11.07,
+  "contactsMatch": true,
+  "reminderLogsMatch": true,
+  "reminderPrefsMatch": true,
+  "customCardDesignsMatch": true,
+  "bankBalanceMatch": true,
+  "mergeDeduplicationSafe": true,
+  "startFreshClearsAllPersonal": true,
+  "factoryResetClearsAllPersonal": true,
+  "passed": true
+}

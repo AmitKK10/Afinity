@@ -1,0 +1,17 @@
+{
+  "generatedAt": "2027-01-01T11:11:59.334Z",
+  "backupValid": true,
+  "backupChecksumAlgorithm": "sha256",
+  "backupDatabaseVersion": 11,
+  "backupTotalRecords": 2,
+  "backupSizeBytes": 5989,
+  "backupStoreCount": 20,
+  "validationErrors": [],
+  "contactsPersisted": 1,
+  "customCardDesignsPersisted": 1,
+  "cardStudioConfigPresentInBackup": true,
+  "khatabookContactsPresentInBackup": true,
+  "customCardDesignsPresentInBackup": true,
+  "startFreshClearsTask22_1Settings": true,
+  "factoryResetClearsTask22_1Settings": true
+}

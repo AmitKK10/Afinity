@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2027-01-01T19:32:13.336Z",
+  "environment": "Headless Chromium (/ms-playwright/chrome-headless-shell-linux64/chrome-headless-shell) — NOT physical Android/iOS hardware",
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": [],
+  "khAmitScenarioDisplayedCorrectly": true,
+  "khReminderDirectionClean": true,
+  "ccIdentityPreserved": true,
+  "bankPurgeGatePassed": true,
+  "themesVerified": [
+    {
+      "themeId": "titanium_dark",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "midnight_amoled",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "royal_sapphire",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "emerald_wealth",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "luxury_gold",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "graphite_silver",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "aurora_violet",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "pearl_light",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "high_contrast_light",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    },
+    {
+      "themeId": "system",
+      "bodyBackgroundColor": "rgb(17, 15, 13)",
+      "loaded": true
+    }
+  ],
+  "overflowPassed": 40,
+  "overflowTotal": 40,
+  "failedOverflow": [],
+  "allPassed": true
+}

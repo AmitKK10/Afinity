@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2027-01-01T11:11:59.334Z",
+  "matrix": [
+    {
+      "scenario": "unused_zero_balance",
+      "canPurge": true,
+      "hardBlockers": 0,
+      "purged": true
+    },
+    {
+      "scenario": "transfer_reversal",
+      "canPurge": true,
+      "transfersFound": 1,
+      "counterpartyBalanceBefore": 60000,
+      "counterpartyBalanceAfter": 50000,
+      "exactMatch": true
+    },
+    {
+      "scenario": "credit_card_payment_reversal",
+      "canPurge": true,
+      "cardOutstandingBefore": 5000,
+      "cardOutstandingAfter": 13000,
+      "exactMatch": true
+    },
+    {
+      "scenario": "active_fd_blocker",
+      "canPurge": false,
+      "hardBlockers": 1,
+      "blockedCorrectly": true
+    },
+    {
+      "scenario": "active_sip_blocker",
+      "canPurge": false,
+      "hardBlockers": 1,
+      "blockedCorrectly": true
+    },
+    {
+      "scenario": "pending_ipo_asba_blocker",
+      "canPurge": false,
+      "hardBlockers": 1,
+      "blockedCorrectly": true
+    }
+  ]
+}
