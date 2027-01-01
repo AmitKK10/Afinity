@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2027-01-01T08:12:09.295Z",
+  "environment": "Headless Chromium (Playwright)",
+  "viewportTested": [
+    "320x740",
+    "360x800",
+    "390x844",
+    "412x915",
+    "430x932",
+    "768x1024",
+    "1024x768",
+    "1280x800",
+    "1440x900"
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "checks": [
+    {
+      "name": "Dark theme active with low luminance",
+      "passed": true,
+      "details": "bg=rgb(17, 15, 13), lum=0.06"
+    },
+    {
+      "name": "AfinityDB v11 (IDB raw v110) / 20 stores intact in browser",
+      "passed": true,
+      "details": "rawIDB=110, dexieV=11, stores=20"
+    },
+    {
+      "name": "Recently Used shows real items derived from vault history",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Multi-word subcategory search matches Pet Care with <mark>",
+      "passed": true,
+      "details": "marks=2, style={\"backgroundColor\":\"rgba(212, 169, 106, 0.14)\",\"color\":\"rgb(245, 240, 232)\"}"
+    },
+    {
+      "name": "Unmatched search displays Create category action",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Create-from-search prefills category name",
+      "passed": true,
+      "details": "val=\"Home Renovation\""
+    },
+    {
+      "name": "New parent category auto-expands with Add Subcategory CTA",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Inline expense category + subcategory creation preserves complete draft",
+      "passed": true,
+      "details": "sheetOpen=false, amount=1250, date=2026-12-28, merchant=\"Blue Tokai\", trigger=\"Home RenovationFlooring\""
+    },
+    {
+      "name": "Saving expense stores exactly +1 transaction",
+      "passed": true,
+      "details": "before=4, after=5"
+    },
+    {
+      "name": "Inline income category + subcategory creation preserves draft",
+      "passed": true,
+      "details": "amount=42000, trigger=\"Advisory RetainerMonthly Retainer\""
+    },
+    {
+      "name": "Saving income stores exactly +1 transaction",
+      "passed": true,
+      "details": "after=6"
+    },
+    {
+      "name": "Recently Used includes newly used Home Renovation / Flooring",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Duplicate warning catches case-insensitive normalized name",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Pinning category renders Favorites section",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Transactions & categories persist across full reload",
+      "passed": true,
+      "details": "count=6"
+    },
+    {
+      "name": "Light theme (pearl_light) renders genuine light surface",
+      "passed": true,
+      "details": "bg=rgb(246, 243, 237), lum=0.954"
+    },
+    {
+      "name": "Cashflow Analytics tab renders cleanly",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "CF 03 Cashflow Data Management route renders cleanly",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Zero horizontal overflow across 9 viewports (320px–1440px)",
+      "passed": true,
+      "details": "all clean"
+    },
+    {
+      "name": "Zero console errors",
+      "passed": true,
+      "details": "0 errors"
+    },
+    {
+      "name": "Zero page errors",
+      "passed": true,
+      "details": "0 errors"
+    }
+  ],
+  "responsiveOverflow": [
+    {
+      "width": 320,
+      "height": 740,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "overflow": false
+    },
+    {
+      "width": 360,
+      "height": 800,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 412,
+      "height": 915,
+      "scrollWidth": 412,
+      "innerWidth": 412,
+      "overflow": false
+    },
+    {
+      "width": 430,
+      "height": 932,
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "overflow": false
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "overflow": false
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "overflow": false
+    }
+  ],
+  "themes": {
+    "titanium_dark": {
+      "dataTheme": "titanium_dark",
+      "colorScheme": "dark",
+      "bodyBg": "rgb(17, 15, 13)",
+      "bgPrimaryToken": "",
+      "bgElevatedToken": "#221e19",
+      "textPrimaryToken": "#f5f0e8",
+      "accentPrimaryToken": "#8a5d2e",
+      "bodyLuminance": 0.06
+    },
+    "pearl_light": {
+      "dataTheme": "pearl_light",
+      "colorScheme": "light",
+      "bodyBg": "rgb(246, 243, 237)",
+      "bgPrimaryToken": "",
+      "bgElevatedToken": "#ffffff",
+      "textPrimaryToken": "#1a1714",
+      "accentPrimaryToken": "#7a5026",
+      "bodyLuminance": 0.954
+    }
+  },
+  "markComputedStyle": {
+    "backgroundColor": "rgba(212, 169, 106, 0.14)",
+    "color": "rgb(245, 240, 232)"
+  },
+  "screenshots": [
+    "01_mobile_dark_picker.png",
+    "02_mobile_dark_search_match.png",
+    "03_mobile_dark_search_empty.png",
+    "04_mobile_dark_new_parent.png",
+    "05_mobile_dark_draft_preserved.png",
+    "06_mobile_dark_manage.png",
+    "07_mobile_light_cashflow.png",
+    "08_mobile_light_picker.png",
+    "09_desktop_dark_cashflow.png",
+    "10_desktop_light_picker.png"
+  ]
+}

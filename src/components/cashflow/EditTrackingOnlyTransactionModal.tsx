@@ -246,6 +246,7 @@ export const EditTrackingOnlyTransactionModal: React.FC<EditTrackingOnlyTransact
                 <StudioCategorySelector
                   idPrefix="edit-tracking-category"
                   categories={activeCategories}
+                  allCategories={isIncome ? incomeCategories : expenseCategories}
                   categoryId={categoryId}
                   subcategoryId={subcategoryId}
                   onChange={(catId, subId) => {

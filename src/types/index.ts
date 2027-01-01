@@ -1539,6 +1539,9 @@ export interface UserSettings {
   defaultCashflowRecordingMode?: BalanceImpactMode;
   moneyManagerImportBatches?: MoneyManagerImportBatch[];
   moneyManagerAccountMappings?: Record<string, MoneyManagerAccountMapping>;
+  // CF 04 Category Picker Preferences (no schema migration required)
+  favoriteCategoryIds?: string[];
+  favoriteSubcategoryKeys?: string[];
   // RESET 01 Lifecycle & Explicit Empty-Vault Initialization Metadata
   vaultInitialized?: boolean;
   vaultResetState?: 'initialized' | 'empty_reset';

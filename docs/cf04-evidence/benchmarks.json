@@ -1,0 +1,110 @@
+{
+  "generatedAt": "2027-01-01T08:00:19.705Z",
+  "environment": "Node.js v22.24.0 (fake-indexeddb for write timing, pure JS for compute)",
+  "categoryCounts": {
+    "medium": {
+      "parents": 24,
+      "subcategories": 120,
+      "totalNodes": 144
+    },
+    "large": {
+      "parents": 100,
+      "subcategories": 500,
+      "totalNodes": 600
+    }
+  },
+  "searchBenchmarks": [
+    {
+      "label": "searchCategoryHierarchy (24p / 120s, \"dining item\")",
+      "medianMs": 0.139,
+      "minMs": 0.111,
+      "maxMs": 0.682
+    },
+    {
+      "label": "searchCategoryHierarchy (100p / 500s, \"travel item 2\")",
+      "medianMs": 1.542,
+      "minMs": 0.493,
+      "maxMs": 2.332
+    },
+    {
+      "label": "searchCategoryHierarchy (100p / 500s, unmatched)",
+      "medianMs": 1.073,
+      "minMs": 0.388,
+      "maxMs": 4.284
+    },
+    {
+      "label": "pruneInvalidFavoriteCategories (100p / 500s)",
+      "medianMs": 0.148,
+      "minMs": 0.145,
+      "maxMs": 0.38
+    }
+  ],
+  "resolveRecentByTransactionScale": [
+    {
+      "transactionCount": 100,
+      "medianMs": 0.136,
+      "minMs": 0.13,
+      "maxMs": 0.222,
+      "resolvedCount": 6
+    },
+    {
+      "transactionCount": 1254,
+      "medianMs": 0.618,
+      "minMs": 0.561,
+      "maxMs": 1.567,
+      "resolvedCount": 6
+    },
+    {
+      "transactionCount": 5000,
+      "medianMs": 2.115,
+      "minMs": 1.319,
+      "maxMs": 4.192,
+      "resolvedCount": 6
+    },
+    {
+      "transactionCount": 10000,
+      "medianMs": 3.278,
+      "minMs": 2.463,
+      "maxMs": 9.724,
+      "resolvedCount": 6
+    },
+    {
+      "transactionCount": 50000,
+      "medianMs": 13.331,
+      "minMs": 12.246,
+      "maxMs": 21.087,
+      "resolvedCount": 6
+    }
+  ],
+  "indexedDbInlineCreate": {
+    "createCategoryMs": 5.388,
+    "createSubcategoryMs": 3.062,
+    "subcategoryCount": 1
+  },
+  "schemaVerification": {
+    "dbVersion": 11,
+    "storeCount": 20,
+    "stores": [
+      "auditEvents",
+      "balanceHistory",
+      "bankAccounts",
+      "banks",
+      "cashHoldings",
+      "cashflowTransactions",
+      "creditCardPayments",
+      "creditCards",
+      "creditLimitGroups",
+      "fixedDeposits",
+      "investmentHoldings",
+      "ipoApplications",
+      "khatabookEntries",
+      "settings",
+      "sips",
+      "snapshots",
+      "transactionCategories",
+      "transfers",
+      "walletTransactions",
+      "wallets"
+    ]
+  }
+}

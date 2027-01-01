@@ -255,6 +255,8 @@ export function reconstructStartFreshSettings(
     moneyManagerImportBatches: [],
     moneyManagerAccountMappings: {},
     sipReminderPreferences: {},
+    favoriteCategoryIds: [],
+    favoriteSubcategoryKeys: [],
     // Explicit lifecycle flags preventing automatic demo seeding
     vaultInitialized: true,
     vaultResetState: 'empty_reset',
@@ -312,6 +314,8 @@ export function reconstructFactoryResetSettings(
     moneyManagerImportBatches: [],
     moneyManagerAccountMappings: {},
     sipReminderPreferences: {},
+    favoriteCategoryIds: [],
+    favoriteSubcategoryKeys: [],
     defaultCashflowRecordingMode: 'TRACKING_ONLY',
     vaultInitialized: true,
     vaultResetState: 'empty_reset',

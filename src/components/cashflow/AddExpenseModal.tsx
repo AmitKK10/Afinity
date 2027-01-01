@@ -726,10 +726,11 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             disabled={isSubmitting}
           />
 
-          {/* 2. Category & Subcategory Selector */}
+          {/* 2. Category & Subcategory Selector (CF 04 inline creation & favorites) */}
           <StudioCategorySelector
             idPrefix="expense-category"
             categories={activeExpenseCategories}
+            allCategories={expenseCategories}
             categoryId={selectedCategoryId}
             subcategoryId={selectedSubcategoryId}
             onChange={(catId, subId) => {
@@ -741,6 +742,19 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
             disabled={isSubmitting}
             onPickerOpenChange={setNestedPickerOpen}
           />
+
+          {/* BANK 01 compatibility notice when copying a historical tx with an inactive/closed account */}
+          {paymentSourceKey && !selectedPaymentSource && balanceImpactMode !== 'TRACKING_ONLY' && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-xs text-[var(--color-warning)] flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="text-[var(--color-text-primary)]">
+                The original payment account is inactive or closed. Select an active account before saving as Linked Accounting.
+              </span>
+            </div>
+          )}
 
           {/* 3. Payment Source Account Selector */}
           <StudioAccountSelector

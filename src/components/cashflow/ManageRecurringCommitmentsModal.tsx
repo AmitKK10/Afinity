@@ -16,6 +16,7 @@ import {
 import { Modal } from '../ui/Modal';
 import {
   StudioAmountHero,
+  StudioCategorySelector,
   StudioDiscardBanner,
   useStudioUnsavedGuard,
 } from './studio';
@@ -870,47 +871,21 @@ export const ManageRecurringCommitmentsModal: React.FC<ManageRecurringCommitment
               </div>
             )}
 
-            {/* Category / Subcategory */}
+            {/* Category / Subcategory (CF 04 compact searchable picker with inline creation) */}
             {type !== 'TRANSFER' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="recurring-category-select" className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
-                    Category
-                  </label>
-                  <select
-                    id="recurring-category-select"
-                    value={categoryId}
-                    onChange={(e) => handleCategoryChange(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-primary)]"
-                  >
-                    <option value="">Select category...</option>
-                    {availableCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="recurring-subcategory-select" className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
-                    Subcategory
-                  </label>
-                  <select
-                    id="recurring-subcategory-select"
-                    value={subcategoryId}
-                    onChange={(e) => setSubcategoryId(e.target.value)}
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--color-bg-subtle)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-primary)]"
-                  >
-                    <option value="">None</option>
-                    {availableSubcategories.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <StudioCategorySelector
+                idPrefix="recurring-category"
+                label="Category & Subcategory"
+                categories={availableCategories}
+                allCategories={type === 'INCOME' ? incomeCategories : expenseCategories}
+                categoryId={categoryId}
+                subcategoryId={subcategoryId}
+                onChange={(catId, subId) => {
+                  setCategoryId(catId);
+                  setSubcategoryId(subId);
+                }}
+                tone={type === 'INCOME' ? 'income' : 'expense'}
+              />
             )}
 
             {/* Source / Destination Accounts */}

@@ -4858,12 +4858,26 @@ class RepositoryService {
   }
 
   async createCategory(input: CreateCategoryInput): Promise<TransactionCategory> {
-    const name = input.name.trim();
+    const name = input.name.trim().replace(/\s+/g, ' ');
     if (!name) {
       throw new Error('Category name cannot be empty');
     }
+    if (name.length > 50) {
+      throw new Error('Category name must be 50 characters or fewer');
+    }
     const now = new Date().toISOString();
     const existing = await db.transactionCategories.where('type').equals(input.type).toArray();
+    const dup = existing.find(
+      (c) => c.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase()
+    );
+    if (dup) {
+      const isArchived = (dup.status || '').toString().toLowerCase() === 'archived';
+      throw new Error(
+        isArchived
+          ? `An archived ${input.type === 'INCOME' ? 'income' : 'expense'} category named "${dup.name}" already exists. Restore it instead.`
+          : `An active ${input.type === 'INCOME' ? 'income' : 'expense'} category named "${dup.name}" already exists.`
+      );
+    }
     const maxOrder = existing.reduce((max, c) => Math.max(max, c.order ?? 0), 0);
 
     const categoryId = `cat_${input.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -4939,12 +4953,30 @@ class RepositoryService {
     if (!category) {
       throw new Error('Parent category not found');
     }
-    const name = input.name.trim();
+    const parentStatus = (category.status || '').toString().toLowerCase();
+    if (parentStatus === 'archived' || parentStatus === 'closed') {
+      throw new Error(`Cannot add a subcategory under archived category "${category.name}"`);
+    }
+    const name = input.name.trim().replace(/\s+/g, ' ');
     if (!name) {
       throw new Error('Subcategory name cannot be empty');
     }
+    if (name.length > 50) {
+      throw new Error('Subcategory name must be 50 characters or fewer');
+    }
     const now = new Date().toISOString();
     const subs = category.subcategories || [];
+    const dup = subs.find(
+      (s) => s.name.trim().replace(/\s+/g, ' ').toLowerCase() === name.toLowerCase()
+    );
+    if (dup) {
+      const isArchived = (dup.status || '').toString().toLowerCase() === 'archived';
+      throw new Error(
+        isArchived
+          ? `An archived subcategory "${dup.name}" already exists under ${category.name}. Restore it instead.`
+          : `"${dup.name}" already exists under ${category.name}.`
+      );
+    }
     const maxOrder = subs.reduce((max, s) => Math.max(max, s.order ?? 0), 0);
 
     const subId = `sub_${category.type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;

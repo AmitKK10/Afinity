@@ -477,10 +477,11 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
             disabled={isSubmitting}
           />
 
-          {/* 2. Category & Subcategory */}
+          {/* 2. Category & Subcategory (CF 04 inline creation & favorites) */}
           <StudioCategorySelector
             idPrefix="income-category"
             categories={activeIncomeCategories}
+            allCategories={incomeCategories}
             categoryId={selectedCategoryId}
             subcategoryId={selectedSubcategoryId}
             onChange={(catId, subId) => {
@@ -492,6 +493,19 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({
             disabled={isSubmitting}
             onPickerOpenChange={setNestedPickerOpen}
           />
+
+          {/* BANK 01 compatibility notice when copying a historical tx with an inactive/closed account */}
+          {destinationKey && !selectedDestinationAccount && balanceImpactMode !== 'TRACKING_ONLY' && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-[var(--color-warning-soft)] border border-[var(--color-warning-border)] text-xs text-[var(--color-warning)] flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span className="text-[var(--color-text-primary)]">
+                The original destination account is inactive or closed. Select an active account before saving as Linked Accounting.
+              </span>
+            </div>
+          )}
 
           {/* 3. Destination Account (Assets Only — NO Credit Cards) */}
           <StudioAccountSelector
