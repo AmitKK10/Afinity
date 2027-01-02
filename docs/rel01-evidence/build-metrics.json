@@ -1,0 +1,154 @@
+{
+  "measuredAt": "2027-01-01T20:38:46.324Z",
+  "appVersion": "3.0.0",
+  "databaseSchemaVersion": 11,
+  "backupFormatVersion": "2.1",
+  "buildDurationMs": 28038,
+  "buildDurationSec": 28.04,
+  "testSummary": {
+    "passed": 366,
+    "failed": 0,
+    "skipped": 0,
+    "suites": 44,
+    "durationMs": 38169
+  },
+  "typescriptErrors": 0,
+  "productionAuditVulnerabilities": 0,
+  "totalFiles": 170,
+  "totalDeploymentBytes": 15707686,
+  "totalDeploymentMB": 14.98,
+  "initialEntryJsFiles": [
+    "assets/index-lWPk-pgz.js",
+    "assets/vendor-react-Bsm_0LkK.js",
+    "assets/vendor-pdf-DwvxOK8Z.js",
+    "assets/vendor-motion-DeEq_NHG.js",
+    "assets/vendor-recharts-B09bGyOr.js",
+    "assets/vendor-dexie-BEC-0ipQ.js"
+  ],
+  "initialJsBytes": 3224682,
+  "initialJsGzipBytes": 819946,
+  "initialJsKB": 3149.1,
+  "initialJsGzipKB": 800.73,
+  "lazyJsChunkCount": 140,
+  "lazyJsBytes": 5067755,
+  "lazyJsGzipBytes": 888809,
+  "totalJsBytes": 8292437,
+  "totalJsGzipBytes": 1708755,
+  "cssBytes": 278385,
+  "cssGzipBytes": 36825,
+  "cssKB": 271.86,
+  "cssGzipKB": 35.96,
+  "top10LargestJsChunks": [
+    {
+      "file": "assets/index-lWPk-pgz.js",
+      "bytes": 1408633,
+      "gzipBytes": 269711,
+      "initial": true
+    },
+    {
+      "file": "assets/AccountsPage-CfrJmiMY.js",
+      "bytes": 897666,
+      "gzipBytes": 118109,
+      "initial": false
+    },
+    {
+      "file": "assets/vendor-pdf-DwvxOK8Z.js",
+      "bytes": 660894,
+      "gzipBytes": 199788,
+      "initial": true
+    },
+    {
+      "file": "assets/InvestmentsPage-DF6yQcha.js",
+      "bytes": 535819,
+      "gzipBytes": 74636,
+      "initial": false
+    },
+    {
+      "file": "assets/vendor-react-Bsm_0LkK.js",
+      "bytes": 477318,
+      "gzipBytes": 145839,
+      "initial": true
+    },
+    {
+      "file": "assets/vendor-recharts-B09bGyOr.js",
+      "bytes": 439730,
+      "gzipBytes": 126069,
+      "initial": true
+    },
+    {
+      "file": "assets/CreditPage-B3uhsVsg.js",
+      "bytes": 327945,
+      "gzipBytes": 46761,
+      "initial": false
+    },
+    {
+      "file": "assets/CashflowPage-DGXguM7b.js",
+      "bytes": 211710,
+      "gzipBytes": 35436,
+      "initial": false
+    },
+    {
+      "file": "assets/index.es-uYX5jef_.js",
+      "bytes": 159760,
+      "gzipBytes": 53395,
+      "initial": false
+    },
+    {
+      "file": "assets/FinancialHealthPage-MKv3e0gU.js",
+      "bytes": 155202,
+      "gzipBytes": 21014,
+      "initial": false
+    }
+  ],
+  "cssChunks": [
+    {
+      "file": "assets/index-h3oJmLjT.css",
+      "bytes": 278385,
+      "gzipBytes": 36825,
+      "initial": true
+    }
+  ],
+  "top10LargestNonCodeAssets": [
+    {
+      "file": "assets/aistudio/20260330_122435_c1203c64.jpg",
+      "bytes": 6504717
+    },
+    {
+      "file": "pwa-512x512.png",
+      "bytes": 126368
+    },
+    {
+      "file": "pwa-maskable-512x512.png",
+      "bytes": 118591
+    },
+    {
+      "file": "server.cjs.map",
+      "bytes": 59278
+    },
+    {
+      "file": "assets/developer/amit-kiran-kar.webp",
+      "bytes": 46556
+    },
+    {
+      "file": "assets/fraunces-latin-wght-normal-_tLM7D5v.woff2",
+      "bytes": 36896
+    },
+    {
+      "file": "assets/fraunces-latin-ext-wght-normal-Dsj5qaSl.woff2",
+      "bytes": 31448
+    },
+    {
+      "file": "server.cjs",
+      "bytes": 31379
+    },
+    {
+      "file": "pwa-192x192.png",
+      "bytes": 24261
+    },
+    {
+      "file": "assets/manrope-latin-wght-normal-DJf-PKTH.woff2",
+      "bytes": 23588
+    }
+  ],
+  "unreferencedLargeAssetNote": "dist/assets/aistudio/20260330_122435_c1203c64.jpg (6.3 MB) is an unreferenced raw portrait upload kept non-destructively in public/assets/aistudio/."
+}

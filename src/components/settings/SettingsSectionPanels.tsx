@@ -55,6 +55,7 @@ import { formatPriceUpdatedTime, formatRupee } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import { DataManagementCenter } from './DataManagementCenter';
 import { getIndianMarketSession } from '../../services/marketPrice/marketSession';
+import { APP_VERSION, CURRENT_BACKUP_VERSION } from '../../services/backupRestoreService';
 
 /* ── 1. Financial & Recording Preferences Panel ────────────────────────────── */
 
@@ -1159,10 +1160,10 @@ export const AppInfoResetsPanel: React.FC<{
           <Info className="w-4 h-4 text-[var(--color-info)] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="text-sm font-semibold font-heading text-[var(--color-text-primary)]">
-              Afinity Personal Wealth Vault
+              Afinity Personal Wealth Vault <span className="text-xs font-medium text-[var(--color-accent-primary)] ml-1">v{APP_VERSION}</span>
             </p>
             <p className="text-xs text-[var(--color-text-muted)]">
-              Local-first IndexedDB storage · AfinityDB v11 (20 object stores)
+              Local-first IndexedDB storage · AfinityDB v11 (20 object stores) · Backup v{CURRENT_BACKUP_VERSION}
               {settings.dataVersion ? ` · Data schema v${settings.dataVersion}` : ''}
             </p>
           </div>

@@ -1,0 +1,67 @@
+{
+  "release": "REL 01 — Afinity Premium V3",
+  "appVersion": "3.0.0",
+  "databaseSchemaVersion": 11,
+  "objectStoreCount": 20,
+  "backupFormatVersion": "2.1",
+  "serviceWorkerCache": "afinity-vault-v7",
+  "manifestIconQueryVersion": "v3-18.1",
+  "generatedAt": "2027-01-01T20:47:30.000Z",
+  "status": "READY_PENDING_GITHUB_SYNC_VERCEL_REDEPLOY_AND_PHYSICAL_MOBILE_QA",
+  "gitAndDeployment": {
+    "githubTarget": "https://github.com/AmitKK10/Afinity",
+    "productionUrl": "https://afinity-kappa.vercel.app/",
+    "localGitRepoAvailable": false,
+    "githubSyncExecuted": false,
+    "vercelDeployExecuted": false,
+    "note": "AI Studio workspace has no local .git directory; use AI Studio GitHub Sync action or local git push to publish v3.0.0 and trigger Vercel redeploy."
+  },
+  "automatedQuality": {
+    "testsPassed": 366,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testSuites": 44,
+    "typescriptErrors": 0,
+    "productionAuditVulnerabilities": 0,
+    "buildDurationSec": 28.04,
+    "totalDeploymentMB": 14.98,
+    "initialJsKB": 3149.1,
+    "initialJsGzipKB": 800.73,
+    "lazyJsChunkCount": 140,
+    "cssKB": 271.86,
+    "cssGzipKB": 35.96
+  },
+  "liveProductionProbe": {
+    "reachable": true,
+    "rootStatus": 200,
+    "manifestStatus": 200,
+    "serviceWorkerStatus": 200,
+    "apiStatusBeforeFix": 500,
+    "apiErrorObserved": "FUNCTION_INVOCATION_FAILED",
+    "apiRootCause": "Extensionless ./_market imports and non-type interface imports in api/*.ts under package.json type:module",
+    "apiFixAppliedLocally": true,
+    "apiFixFiles": [
+      "api/health.ts",
+      "api/[...path].ts",
+      "api/market-price/stock.ts",
+      "api/market-price/mf.ts",
+      "api/market-price/batch.ts"
+    ],
+    "localNodeNextEsmSimulationPassed": true,
+    "liveRedeployRequiredToVerifyApi200": true
+  },
+  "securityAndPrivacy": {
+    "secretsFound": 0,
+    "hardcodedCardNumbersOrCvvs": 0,
+    "embeddedPrivateBackupsOrExports": 0,
+    "dangerHtmlOrEval": 0,
+    "passcodeDisclaimerDocumented": true,
+    "unencryptedBackupDisclaimerDocumented": true,
+    "unreferencedAssetNotice": "public/assets/aistudio/20260330_122435_c1203c64.jpg (6.20 MB raw portrait upload, unreferenced; preserved non-destructively)"
+  },
+  "priorEvidencePreserved": [
+    "docs/task22_1-evidence/",
+    "docs/task23-evidence/"
+  ],
+  "scopeStopBoundary": "Stopped after REL 01. DATA 01, DATA 02, and DATA 03 were NOT started."
+}

@@ -1,0 +1,45 @@
+{
+  "verifiedAt": "2027-01-01T20:46:49.336Z",
+  "target": "local production dist/",
+  "seedSchema": {
+    "rawVersion": 110,
+    "storeCount": 20,
+    "storeNames": [
+      "auditEvents",
+      "balanceHistory",
+      "bankAccounts",
+      "banks",
+      "cashHoldings",
+      "cashflowTransactions",
+      "creditCardPayments",
+      "creditCards",
+      "creditLimitGroups",
+      "fixedDeposits",
+      "investmentHoldings",
+      "ipoApplications",
+      "khatabookEntries",
+      "settings",
+      "sips",
+      "snapshots",
+      "transactionCategories",
+      "transfers",
+      "walletTransactions",
+      "wallets"
+    ]
+  },
+  "postReloadVerification": {
+    "rawVersion": 110,
+    "storeCount": 20,
+    "seededBanksPreserved": true,
+    "seededFdPreserved": true,
+    "seededCardGroupPreserved": true,
+    "seededInvestmentPreserved": true,
+    "seededCashflowPreserved": true,
+    "seededKhataPreserved": true,
+    "seededKhataContactPreserved": true,
+    "passcodeHashPreserved": true,
+    "themeId": "titanium_dark",
+    "computedBg": "rgb(17, 15, 13)"
+  },
+  "passed": true
+}

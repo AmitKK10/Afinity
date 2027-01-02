@@ -1693,7 +1693,7 @@ export interface PortfolioSummary {
 /** Backup Metadata (Task 19 / 20.2) */
 export interface BackupMetadata {
   backupVersion: string; // e.g. "2.1"
-  appVersion: string; // e.g. "1.0.0"
+  appVersion: string; // e.g. "3.0.0"
   databaseVersion: number; // 11
   createdAt: string; // ISO 8601
   totalRecords: number;

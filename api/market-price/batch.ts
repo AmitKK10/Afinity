@@ -1,10 +1,9 @@
+import type { ApiRequestLike, ApiResponseLike } from '../_market.js';
 import {
-  ApiRequestLike,
-  ApiResponseLike,
   readJsonBodyWithLimit,
   resolveBatchQuotes,
   sendJson,
-} from '../_market';
+} from '../_market.js';
 
 export default async function handler(req: ApiRequestLike, res: ApiResponseLike): Promise<void> {
   if (req.method && req.method !== 'POST') {

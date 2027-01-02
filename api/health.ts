@@ -1,4 +1,5 @@
-import { ApiRequestLike, ApiResponseLike, getHealthPayload, sendJson } from './_market';
+import type { ApiRequestLike, ApiResponseLike } from './_market.js';
+import { getHealthPayload, sendJson } from './_market.js';
 
 export default function handler(req: ApiRequestLike, res: ApiResponseLike): void {
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {

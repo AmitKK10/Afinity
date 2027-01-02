@@ -1,0 +1,24 @@
+{
+  "release": "Afinity Premium V3 v3.0.0 (REL 01)",
+  "generatedAt": "2027-01-01T20:47:30.000Z",
+  "checklist": [
+    { "id": "version-sync", "item": "Version 3.0.0 synced across package.json, package-lock.json, APP_VERSION, integrityMetadata, Settings UI & sw.js metadata", "status": "PASS" },
+    { "id": "db-schema-preserved", "item": "AfinityDB v11 (20 object stores) & backup format v2.1 preserved unchanged", "status": "PASS" },
+    { "id": "release-docs", "item": "README.md, CHANGELOG.md, RELEASE_NOTES.md, PRODUCTION_RELEASE.md, MOBILE_VERIFICATION_CHECKLIST.md, FRESH_VAULT_SETUP.md", "status": "PASS" },
+    { "id": "security-audit", "item": "Zero secrets, tokens, card numbers, CVVs, private backups, or Money Manager exports in source/public", "status": "PASS" },
+    { "id": "unit-integration-tests", "item": "366/366 tests passing across 44 suites (0 failed, 0 skipped)", "status": "PASS" },
+    { "id": "typecheck-audit-build", "item": "Zero TS errors, 0 prod npm audit vulnerabilities, clean production build (28.04s)", "status": "PASS" },
+    { "id": "live-vercel-static", "item": "Live https://afinity-kappa.vercel.app/ root, manifest & sw.js reachable (200 OK)", "status": "PASS" },
+    { "id": "live-vercel-api-fix", "item": "P0 api/*.ts ESM crash diagnosed (live 500 FUNCTION_INVOCATION_FAILED), fixed locally & verified in NodeNext ESM", "status": "PASS_LOCAL_PENDING_DEPLOY" },
+    { "id": "pwa-manifest-icons", "item": "manifest.json + all 5 icons + apple-touch-icon verified 200 OK; SW afinity-vault-v7 excludes /api/ and backups", "status": "PASS" },
+    { "id": "offline-reload-browser", "item": "Offline shell reload verified in Run 1; headless Chromium threw ERR_INTERNET_DISCONNECTED in Run 2/3 after SW reset timing (manual device check recommended)", "status": "CONDITIONAL" },
+    { "id": "startup-modes", "item": "All 4 launch modes (cinematic, signature, minimal, instant) hydrated theme before first paint (13-63ms)", "status": "PASS" },
+    { "id": "upgrade-safety", "item": "Synthetic v11 vault upgrade preserved all seeded banks, FDs, cards, pools, investments, cashflow, Khata, contacts & passcode hash", "status": "PASS" },
+    { "id": "privacy-mode", "item": "af-privacy masking verified across Home, Accounts, Credit, Khata & Cashflow; visually confirmed ₹••••• on Home", "status": "PASS" },
+    { "id": "ui-visual-capture", "item": "Desktop Titanium Dark, Pearl Light, Mobile Dark, Mobile Light Credit, Settings v3.0.0, Developer Profile & Privacy Mode screenshots verified", "status": "PASS" },
+    { "id": "github-sync-vercel-deploy", "item": "GitHub push to AmitKK10/Afinity and Vercel redeploy (no .git in container)", "status": "PENDING_USER_ACTION" },
+    { "id": "physical-s23-fe-qa", "item": "Physical Samsung Galaxy S23 FE verification checklist", "status": "PENDING_USER_ACTION" },
+    { "id": "holiday-calendar-2027", "item": "NSE/BSE static holiday calendar covers 2025-2026 + 2027-01-26 only (documented in PRODUCTION_RELEASE.md)", "status": "DOCUMENTED_LIMITATION" },
+    { "id": "data-01-02-03", "item": "Personal data setup/import NOT started per REL 01 stop boundary", "status": "NOT_STARTED" }
+  ]
+}

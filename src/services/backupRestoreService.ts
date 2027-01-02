@@ -49,7 +49,7 @@ import {
 
 export const CURRENT_BACKUP_VERSION = '2.1';
 export const CURRENT_DATABASE_VERSION = 11;
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '3.0.0';
 export const MAX_BACKUP_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB safety guard
 
 export const ALL_PERSISTENT_STORE_KEYS = [

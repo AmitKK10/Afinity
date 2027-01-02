@@ -1,11 +1,12 @@
 /**
- * Afinity PWA Service Worker
+ * Afinity PWA Service Worker (Release v3.0.0)
  * Provides safe offline shell caching, message-driven updates, and strict cache scoping.
  * Never touches IndexedDB or localStorage, and never caches API/backup/attachment responses.
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
 const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const APP_RELEASE_VERSION = '3.0.0';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',

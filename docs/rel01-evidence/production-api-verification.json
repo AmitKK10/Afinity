@@ -1,0 +1,465 @@
+{
+  "verifiedAt": "2027-01-01T20:39:00.680Z",
+  "productionBaseUrl": "https://afinity-kappa.vercel.app",
+  "networkReachableFromContainer": true,
+  "note": "Direct HTTP probes executed against live Vercel production origin.",
+  "probes": [
+    {
+      "name": "production_root",
+      "url": "https://afinity-kappa.vercel.app/",
+      "method": "GET",
+      "reachable": true,
+      "status": 200,
+      "ok": true,
+      "latencyMs": 606,
+      "contentType": "text/html; charset=utf-8",
+      "bodyPreview": "<!doctype html>\n<html lang=\"en\" data-booting=\"true\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, viewport-fit=cover\" />\n    <title>Afinity — Financial Command Center</title>\n    <meta name=\"de"
+    },
+    {
+      "name": "manifest",
+      "url": "https://afinity-kappa.vercel.app/manifest.json?v=v3-18.1",
+      "method": "GET",
+      "reachable": true,
+      "status": 200,
+      "ok": true,
+      "latencyMs": 513,
+      "contentType": "application/json; charset=utf-8",
+      "bodyPreview": {
+        "id": "/?source=pwa",
+        "short_name": "Afinity",
+        "name": "Afinity — Financial Command Center",
+        "description": "Premium personal financial management, multi-ledger tracking, and net-worth analytics PWA.",
+        "start_url": "/?source=pwa",
+        "scope": "/",
+        "display": "standalone",
+        "display_override": [
+          "standalone",
+          "minimal-ui",
+          "window-controls-overlay"
+        ],
+        "background_color": "#110f0d",
+        "theme_color": "#110f0d",
+        "orientation": "portrait-primary",
+        "categories": [
+          "finance",
+          "productivity",
+          "utilities"
+        ],
+        "lang": "en-US",
+        "dir": "ltr",
+        "prefer_related_applications": false,
+        "icons": [
+          {
+            "src": "/pwa-192x192.png?v=v3-18.1",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+          },
+          {
+            "src": "/pwa-512x512.png?v=v3-18.1",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+          },
+          {
+            "src": "/pwa-maskable-192x192.png?v=v3-18.1",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+          },
+          {
+            "src": "/pwa-maskable-512x512.png?v=v3-18.1",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+          },
+          {
+            "src": "/icon.svg?v=v3-18.1",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+          }
+        ],
+        "shortcuts": [
+          {
+            "name": "Quick Financial Update",
+            "short_name": "Quick Update",
+            "description": "Record cash flow, update account balance, or log transfer",
+            "url": "/#/?action=quick_update",
+            "icons": [
+              {
+                "src": "/pwa-192x192.png?v=v3-18.1",
+                "sizes": "192x192",
+                "type": "image/png"
+              }
+            ]
+          },
+          {
+            "name": "Cashflow Ledger",
+            "short_name": "Cashflow",
+            "description": "Track income, expenses, budgets, and money movement",
+            "url": "/#/cashflow",
+            "icons": [
+              {
+                "src": "/pwa-192x192.png?v=v3-18.1",
+                "sizes": "192x192",
+                "type": "image/png"
+              }
+            ]
+          },
+          {
+            "name": "Accounts & Cash",
+            "short_name": "Accounts",
+            "description": "View bank accounts, fixed deposits & physical cash vaults",
+            "url": "/#/accounts",
+            "icons": [
+              {
+                "src": "/pwa-192x192.png?v=v3-18.1",
+                "sizes": "192x192",
+                "type": "image/png"
+              }
+            ]
+          },
+          {
+            "name": "Investment Portfolio",
+            "short_name": "Investments",
+            "description": "Track stocks, mutual funds, gold & IPO bids",
+            "url": "/#/investments",
+            "icons": [
+              {
+                "src": "/pwa-192x192.png?v=v3-18.1",
+                "sizes": "192x192",
+                "type": "image/png"
+              }
+            ]
+          },
+          {
+            "name": "Credit Cards & Limits",
+            "short_name": "Credit Cards",
+            "description": "Monitor credit card dues, billing dates & shared limits",
+            "url": "/#/credit",
+            "icons": [
+              {
+                "src": "/pwa-192x192.png?v=v3-18.1",
+                "sizes": "192x192",
+                "type": "image/png"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "service_worker",
+      "url": "https://afinity-kappa.vercel.app/sw.js",
+      "method": "GET",
+      "reachable": true,
+      "status": 200,
+      "ok": true,
+      "latencyMs": 493,
+      "contentType": "application/javascript; charset=utf-8",
+      "bodyPreview": "/**\n * Afinity PWA Service Worker\n * Provides safe offline shell caching, message-driven updates, and strict cache scoping.\n * Never touches IndexedDB or localStorage, and never caches API/backup/attachment responses.\n */\n\nconst CACHE_PREFIX = 'afinity-vault-'"
+    },
+    {
+      "name": "api_health",
+      "url": "https://afinity-kappa.vercel.app/api/health",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 455,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::gfgwh-1798835936700-dc2d6b00f839\n"
+    },
+    {
+      "name": "api_stock_nse_tcs",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/stock?symbol=TCS&exchange=NSE",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 697,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::z94vg-1798835937199-9052ce7c7331\n"
+    },
+    {
+      "name": "api_stock_bse_500325",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/stock?symbol=500325&exchange=BSE",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 419,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::rqkqx-1798835937853-a66fbc3fb659\n"
+    },
+    {
+      "name": "api_stock_invalid",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/stock?symbol=INVALIDTICKERXYZ999&exchange=NSE",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 746,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::727hb-1798835938351-ea1692578ccb\n"
+    },
+    {
+      "name": "api_stock_unsupported",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/stock?symbol=BTC&exchange=CRYPTO",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 407,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::5bmnz-1798835939018-85aae1862059\n"
+    },
+    {
+      "name": "api_mf_122639",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/mf?schemeCode=122639",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 416,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::ttcmg-1798835939426-48c0558674f3\n"
+    },
+    {
+      "name": "api_mf_invalid",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/mf?schemeCode=000000000",
+      "method": "GET",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 414,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::k5ksq-1798835939842-6ec22276e7b5\n"
+    },
+    {
+      "name": "api_batch",
+      "url": "https://afinity-kappa.vercel.app/api/market-price/batch",
+      "method": "POST",
+      "reachable": true,
+      "status": 500,
+      "ok": false,
+      "latencyMs": 433,
+      "contentType": "text/plain; charset=utf-8",
+      "bodyPreview": "A server error has occurred\n\nFUNCTION_INVOCATION_FAILED\n\nhkg1::lxqk9-1798835940258-6d8bc3222213\n"
+    }
+  ],
+  "localVercelEsmFixSimulation": {
+    "verifiedAt": "2027-01-01T20:39:44.907Z",
+    "note": "Compiled api/*.ts with --module NodeNext --moduleResolution NodeNext and executed in native Node.js ESM (type: module) after fixing extensionless ./_market imports and adding import type for ApiRequestLike/ApiResponseLike.",
+    "fixAppliedInFiles": [
+      "api/health.ts",
+      "api/[...path].ts",
+      "api/market-price/stock.ts",
+      "api/market-price/mf.ts",
+      "api/market-price/batch.ts"
+    ],
+    "liveVercelRedeployRequired": true,
+    "results": [
+      {
+        "name": "health",
+        "status": 200,
+        "latencyMs": 18,
+        "payload": {
+          "status": "ok",
+          "timestamp": "2027-01-01T20:39:43.681Z",
+          "marketSession": {
+            "timezone": "Asia/Kolkata",
+            "status": "WEEKEND",
+            "isOpen": false,
+            "currentIstDate": "2027-01-02",
+            "currentIstTime": "02:09 IST",
+            "lastCompletedTradingDate": "2027-01-01"
+          },
+          "providers": {
+            "equities": {
+              "active": "Yahoo Finance v8 Chart (Delayed Public Feed)",
+              "supported": [
+                "NSE",
+                "BSE",
+                "ETF"
+              ],
+              "requiresKey": false
+            },
+            "mutualFunds": {
+              "active": "AMFI Open API (api.mfapi.in)",
+              "supported": [
+                "MUTUAL_FUND"
+              ],
+              "requiresKey": false
+            },
+            "optionalKeysConfigured": {
+              "twelveData": false,
+              "alphaVantage": false,
+              "finnhub": false
+            }
+          }
+        }
+      },
+      {
+        "name": "not_found",
+        "status": 404,
+        "latencyMs": 0,
+        "payload": {
+          "error": "API endpoint not found"
+        }
+      },
+      {
+        "name": "stock_nse_tcs",
+        "status": 200,
+        "latencyMs": 275,
+        "payload": {
+          "symbolOrIdentifier": "TCS",
+          "providerSymbol": "TCS.NS",
+          "exchange": "NSE",
+          "requestedExchange": "NSE",
+          "price": 2506,
+          "previousClose": 2518.9,
+          "currency": "INR",
+          "source": "NSE",
+          "provider": "Yahoo Finance v8 Chart",
+          "timestamp": "2027-01-01T20:39:43.701Z",
+          "retrievedAt": "2027-01-01T20:39:43.701Z",
+          "quoteTimestamp": "2027-01-01T10:09:29.000Z",
+          "asOfDate": "2027-01-01T10:09:29.000Z",
+          "tradingDate": "2027-01-01",
+          "freshness": "WEEKEND_CLOSE",
+          "quoteClassification": "Weekend Closing Price",
+          "changeAmount": -12.9,
+          "changePercentage": -0.51,
+          "isSuccess": true
+        }
+      },
+      {
+        "name": "stock_bse_500325",
+        "status": 200,
+        "latencyMs": 218,
+        "payload": {
+          "symbolOrIdentifier": "RELIANCE",
+          "providerSymbol": "RELIANCE.BO",
+          "exchange": "BSE",
+          "requestedExchange": "BSE",
+          "bseCode": "500325",
+          "price": 1228,
+          "previousClose": 1230,
+          "currency": "INR",
+          "source": "BSE",
+          "provider": "Yahoo Finance v8 Chart",
+          "timestamp": "2027-01-01T20:39:43.976Z",
+          "retrievedAt": "2027-01-01T20:39:43.976Z",
+          "quoteTimestamp": "2027-01-01T10:28:04.000Z",
+          "asOfDate": "2027-01-01T10:28:04.000Z",
+          "tradingDate": "2027-01-01",
+          "freshness": "WEEKEND_CLOSE",
+          "quoteClassification": "Weekend Closing Price",
+          "changeAmount": -2,
+          "changePercentage": -0.16,
+          "isSuccess": true
+        }
+      },
+      {
+        "name": "stock_invalid",
+        "status": 404,
+        "latencyMs": 112,
+        "payload": {
+          "symbolOrIdentifier": "INVALIDTICKERXYZ999",
+          "requestedExchange": "NSE",
+          "price": 0,
+          "currency": "INR",
+          "source": "MANUAL",
+          "freshness": "UNAVAILABLE",
+          "quoteClassification": "Unavailable",
+          "timestamp": "2027-01-01T20:39:44.194Z",
+          "retrievedAt": "2027-01-01T20:39:44.194Z",
+          "isSuccess": false,
+          "errorMessage": "Could not fetch NSE market quote for INVALIDTICKERXYZ999"
+        }
+      },
+      {
+        "name": "stock_unsupported",
+        "status": 400,
+        "latencyMs": 0,
+        "payload": {
+          "error": "Invalid exchange parameter; use NSE or BSE"
+        }
+      },
+      {
+        "name": "mf_122639",
+        "status": 200,
+        "latencyMs": 599,
+        "payload": {
+          "symbolOrIdentifier": "122639",
+          "providerSymbol": "122639",
+          "exchange": "AMFI",
+          "schemeName": "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+          "price": 95.64,
+          "currency": "INR",
+          "source": "AMFI",
+          "provider": "AMFI Open API (api.mfapi.in)",
+          "timestamp": "2027-01-01T20:39:44.307Z",
+          "retrievedAt": "2027-01-01T20:39:44.307Z",
+          "asOfDate": "24-12-2026",
+          "tradingDate": "2026-12-24",
+          "freshness": "STALE",
+          "quoteClassification": "Stale NAV",
+          "changeAmount": -0.68,
+          "changePercentage": -0.71,
+          "isSuccess": true
+        }
+      },
+      {
+        "name": "mf_invalid",
+        "status": 400,
+        "latencyMs": 0,
+        "payload": {
+          "error": "Valid 5-7 digit numeric schemeCode is required"
+        }
+      },
+      {
+        "name": "batch",
+        "status": 200,
+        "latencyMs": 2,
+        "payload": {
+          "timestamp": "2027-01-01T20:39:44.906Z",
+          "marketSession": {
+            "timezone": "Asia/Kolkata",
+            "status": "WEEKEND",
+            "isOpen": false,
+            "currentIstDate": "2027-01-02",
+            "currentIstTime": "02:09 IST",
+            "lastCompletedTradingDate": "2027-01-01"
+          },
+          "results": [
+            {
+              "identifier": "",
+              "type": "STOCK",
+              "price": 0,
+              "currency": "INR",
+              "source": "MANUAL",
+              "freshness": "UNAVAILABLE",
+              "retrievedAt": "2027-01-01T20:39:44.906Z",
+              "isSuccess": false,
+              "errorMessage": "Invalid stock symbol format"
+            },
+            {
+              "identifier": "",
+              "type": "MF",
+              "price": 0,
+              "currency": "INR",
+              "source": "MANUAL",
+              "freshness": "UNAVAILABLE",
+              "retrievedAt": "2027-01-01T20:39:44.906Z",
+              "isSuccess": false,
+              "errorMessage": "Quote unavailable for "
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

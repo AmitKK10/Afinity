@@ -642,7 +642,7 @@ export function buildRedactedDiagnosticPayload(
     diagnosticFormat: 'afinity-vault-diagnostic-v1',
     redacted: !allowAmounts,
     privacyModeActive: privacyOn,
-    appVersion: options?.appVersion || '1.0.0',
+    appVersion: options?.appVersion || '3.0.0',
     databaseSchemaVersion: options?.schemaVersion || 11,
     exportedAt: new Date().toISOString(),
     integritySummary: {

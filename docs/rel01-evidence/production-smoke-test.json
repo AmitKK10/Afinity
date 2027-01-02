@@ -1,0 +1,167 @@
+{
+  "verifiedAt": "2027-01-01T20:46:49.336Z",
+  "target": "local production dist/",
+  "appVersionUiCheck": {
+    "hasV3": true,
+    "hasDbV11": true,
+    "hasBackupV21": true
+  },
+  "pearlLightRenderedBg": "rgb(246, 243, 237)",
+  "mobileCreditOverflow": false,
+  "startupTimings": [
+    {
+      "launchMode": "cinematic",
+      "expectedSplashMinMs": 4000,
+      "dataBootingClearedMs": 1017,
+      "htmlParsedMs": 58,
+      "themeHydratedMs": 59,
+      "firstPaintBg": "rgb(17, 15, 13)"
+    },
+    {
+      "launchMode": "signature",
+      "expectedSplashMinMs": 3000,
+      "dataBootingClearedMs": 1446,
+      "htmlParsedMs": 29,
+      "themeHydratedMs": 30,
+      "firstPaintBg": "rgb(17, 15, 13)"
+    },
+    {
+      "launchMode": "minimal",
+      "expectedSplashMinMs": 1000,
+      "dataBootingClearedMs": 1160,
+      "htmlParsedMs": 44,
+      "themeHydratedMs": 45,
+      "firstPaintBg": "rgb(17, 15, 13)"
+    },
+    {
+      "launchMode": "instant",
+      "expectedSplashMinMs": 0,
+      "dataBootingClearedMs": 851,
+      "htmlParsedMs": 47,
+      "themeHydratedMs": 48,
+      "firstPaintBg": "rgb(17, 15, 13)"
+    }
+  ],
+  "routeResults": [
+    {
+      "hash": "#/",
+      "name": "home",
+      "textLen": 8021,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/accounts",
+      "name": "accounts",
+      "textLen": 9702,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/credit",
+      "name": "credit",
+      "textLen": 6163,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/investments",
+      "name": "investments",
+      "textLen": 4793,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/cashflow",
+      "name": "cashflow",
+      "textLen": 3015,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/khatabook",
+      "name": "khatabook",
+      "textLen": 3043,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/analytics",
+      "name": "analytics",
+      "textLen": 2626,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/integrity",
+      "name": "integrity",
+      "textLen": 5441,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/settings/reset-recovery",
+      "name": "reset_recovery",
+      "textLen": 1772,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    },
+    {
+      "hash": "#/developer",
+      "name": "developer",
+      "textLen": 2755,
+      "hasErrorBoundary": false,
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440
+    }
+  ],
+  "privacyModeChecks": [
+    {
+      "route": "#/",
+      "afPrivacyClassActive": true,
+      "candidateAmountNodes": 14
+    },
+    {
+      "route": "#/accounts",
+      "afPrivacyClassActive": true,
+      "candidateAmountNodes": 186
+    },
+    {
+      "route": "#/credit",
+      "afPrivacyClassActive": true,
+      "candidateAmountNodes": 94
+    },
+    {
+      "route": "#/khatabook",
+      "afPrivacyClassActive": true,
+      "candidateAmountNodes": 27
+    },
+    {
+      "route": "#/cashflow",
+      "afPrivacyClassActive": true,
+      "candidateAmountNodes": 2
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": []
+}

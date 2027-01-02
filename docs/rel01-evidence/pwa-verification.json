@@ -1,0 +1,83 @@
+{
+  "verifiedAt": "2027-01-01T20:46:07.061Z",
+  "target": "local production dist/",
+  "manifestStatus": 200,
+  "manifestId": "/?source=pwa",
+  "manifestStartUrl": "/?source=pwa",
+  "manifestScope": "/",
+  "manifestDisplay": "standalone",
+  "manifestIconCount": 5,
+  "manifestShortcutCount": 5,
+  "iconChecks": [
+    {
+      "url": "/pwa-192x192.png?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 24261
+    },
+    {
+      "url": "/pwa-512x512.png?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 126368
+    },
+    {
+      "url": "/pwa-maskable-192x192.png?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 22242
+    },
+    {
+      "url": "/pwa-maskable-512x512.png?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 118591
+    },
+    {
+      "url": "/icon.svg?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/svg+xml",
+      "bytes": 1599
+    },
+    {
+      "url": "/apple-touch-icon.png?v=v3-18.1",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 21894
+    }
+  ],
+  "allIconsOk": true,
+  "serviceWorker": {
+    "supported": true,
+    "hasController": true,
+    "scope": null,
+    "activeState": null,
+    "cacheNames": [
+      "afinity-vault-v7"
+    ],
+    "cachedAssetCount": 7,
+    "cachedJsCount": 2,
+    "cachedCssCount": 0,
+    "cachedApiCount": 0,
+    "cachedBackupCount": 0,
+    "sampleCachedAssets": [
+      "/assets/fraunces-latin-wght-normal-_tLM7D5v.woff2",
+      "/assets/manrope-latin-wght-normal-DJf-PKTH.woff2",
+      "/assets/manrope-latin-ext-wght-normal-pZew50i2.woff2",
+      "/assets/fraunces-latin-ext-wght-normal-Dsj5qaSl.woff2",
+      "/assets/manrope-extra-wght-normal-3zZWPSWo.woff2",
+      "/assets/OnboardingModal-SGu5SbFw.js",
+      "/assets/Modal-Pcvw3RCC.js"
+    ]
+  },
+  "offlineReload": {
+    "passed": false,
+    "title": "",
+    "renderedTextLength": 0,
+    "note": "page.reload: net::ERR_INTERNET_DISCONNECTED\nCall log:\n  - waiting for navigation until \"domcontentloaded\"\n"
+  },
+  "consoleErrors": [],
+  "externalCorsOrOfflineNotes": 24,
+  "pageErrors": [],
+  "httpErrors": []
+}
