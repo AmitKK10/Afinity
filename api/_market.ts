@@ -12,6 +12,8 @@
  * Uses zero external dependencies so it runs natively on Node 20/22 in both runtimes.
  */
 
+import { INDIAN_MARKET_HOLIDAYS } from './_marketCalendar.js';
+
 export const SAFE_TICKER_RE = /^[A-Z0-9&._-]{1,25}$/;
 export const SCHEME_CODE_RE = /^\d{5,7}$/;
 export const BSE_CODE_RE = /^\d{6}$/;
@@ -162,16 +164,7 @@ const CORPORATE_ACTION_REMAPS: Record<
   },
 };
 
-const INDIAN_MARKET_HOLIDAYS = new Set([
-  '2025-02-26', '2025-03-14', '2025-03-31', '2025-04-10', '2025-04-14',
-  '2025-04-18', '2025-05-01', '2025-08-15', '2025-08-27', '2025-10-02',
-  '2025-10-21', '2025-10-22', '2025-11-05', '2025-12-25',
-  '2026-01-26', '2026-03-03', '2026-03-26', '2026-03-31', '2026-04-03',
-  '2026-04-14', '2026-05-01', '2026-05-27', '2026-06-26', '2026-09-14',
-  '2026-10-02', '2026-10-20', '2026-11-08', '2026-11-10', '2026-11-24',
-  '2026-12-25',
-  '2027-01-26',
-]);
+// Authoritative 2025–2027 trading holiday set imported from ./_marketCalendar.js
 
 const WEEKDAY_MAP: Record<string, number> = {
   Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6,

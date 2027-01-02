@@ -1,0 +1,37 @@
+{
+  "verifiedAt": "2027-01-02T05:30:33.201Z",
+  "release": "v3.0.0 (REL 01.1)",
+  "networkPdfLazyLoadPassed": true,
+  "pdfPreloadedInHtml": false,
+  "rechartsPreloadedInHtml": false,
+  "rechartsDynamicallyPreloadedAfterHomeMount": true,
+  "vendorPdfRequestedInitially": false,
+  "removedPhotoRequested": false,
+  "swRegisteredByApp": true,
+  "swCachePassed": true,
+  "swCachedJsCount": 74,
+  "swCachedCssCount": 1,
+  "swSafeChunksCachedCount": 3,
+  "offlineVerificationPassed": true,
+  "vaultPreservationPassed": true,
+  "seedSchema": {
+    "rawVersion": 110,
+    "storeCount": 20
+  },
+  "pearlLightRenderedBg": "rgb(246, 243, 237)",
+  "darkRenderedBg": "rgb(17, 15, 13)",
+  "mobileHomeOverflow": false,
+  "mobileCreditOverflow": false,
+  "developerPortraitOk": true,
+  "developerPortrait": [
+    {
+      "src": "/assets/developer/amit-kiran-kar.webp",
+      "complete": true,
+      "naturalWidth": 540,
+      "naturalHeight": 720
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": []
+}

@@ -6,7 +6,7 @@
 - **App Release Version:** `3.0.0`
 - **Database Schema:** `AfinityDB v11` (20 IndexedDB object stores)
 - **Portable Backup Format:** `v2.1` (unencrypted JSON, SHA-256 checksum with `fnv-fallback` notice when Web Crypto is unavailable)
-- **Service Worker Cache:** `afinity-vault-v7` (`APP_RELEASE_VERSION = '3.0.0'`)
+- **Service Worker Cache:** `afinity-vault-v8` (`APP_RELEASE_VERSION = '3.0.0'`)
 - **Manifest Icon Query Version:** `?v=v3-18.1` (preserved for cache-busting stability)
 - **GitHub Repository:** https://github.com/AmitKK10/Afinity
 - **Production URL:** https://afinity-kappa.vercel.app/
@@ -58,24 +58,26 @@ git push origin main --follow-tags
 4. **Device-Local Security Boundary:** Passcode hashes and biometric preferences are stripped on backup export and preserved on restore.
 5. **No Cloud Sync:** Clearing browser site data, uninstalling the PWA without exporting a backup, or using Incognito mode will permanently lose local vault records.
 6. **Market API Requests:** Only exchange tickers/AMFI scheme codes are transmitted to `/api/market-price/*`. No balances, holdings quantities, account numbers, card numbers, or personal notes are ever sent.
-7. **Service Worker Scoping (`public/sw.js`):** Precaches only static shell assets (`afinity-vault-v7`). Explicitly bypasses `/api/`, backup/export paths, `no-store`/`private` responses, and `attachment` downloads. Never touches `indexedDB` or `localStorage`.
+7. **Service Worker Scoping (`public/sw.js`):** Caches static shell and immutable hashed Vite app assets under `/assets/*-<hash>.*` (`afinity-vault-v8`), including lazily loaded backup/export/PDF UI chunks, plus `/manifest.json`. Strictly bypasses `/api/`, dev-server paths, non-manifest JSON, exported files/attachments, non-asset backup/export/download/statement/vault paths, query flags (`?download`, `?export`, `?backup`), and `no-store`/`private` responses. Never touches `indexedDB` or `localStorage`.
 
 ---
 
 ## 4. Known Limitations
 
-1. **Static NSE/BSE Holiday Calendar (2027 Coverage):**
-   - `src/services/marketPrice/marketSession.ts` and `api/_market.ts` currently hold static weekday holidays for **2025–2026** plus **`2027-01-26`** (Republic Day).
-   - Remaining 2027 exchange holidays and special Muhurat/weekend trading sessions require manual exchange-circular verification or a future calendar update.
-2. **Upstream Market Quote Availability:**
+1. **Static NSE/BSE Holiday Calendar (2025–2027 Official Coverage):**
+   - `api/_marketCalendar.ts` is the single shared source of truth for both `api/_market.ts` and `src/services/marketPrice/marketSession.ts`.
+   - Includes the 10 official 2027 weekday equity trading holidays from **NSE Circular `NSE/CMTR/78111` (`173/2026`)** and **BSE Notice `20261222-8`** (published 22 Dec 2026), keeps the 4 settlement-only holidays separate, and does not invent Diwali Muhurat Trading timings (`2027-10-29`). Future exchange circular revisions or post-2027 calendars require updates.
+2. **First-Use Offline Module Limitation:**
+   - Lazy-loaded feature chunks (PDF export engine, secondary routes) are cached when first visited online. Opening an unvisited lazy route for the very first time while offline requires network connectivity.
+3. **Upstream Market Quote Availability:**
    - `/api/market-price/*` depends on external public market feeds (Yahoo Finance / AMFI NAV feeds). Quotes may be delayed, temporarily rate-limited, or unavailable depending on upstream status and network conditions.
-3. **Legacy Unlinked Khata Entries:**
+4. **Legacy Unlinked Khata Entries:**
    - Legacy `khatabookEntries` without a `contactId` remain fully viewable and settleable; users can link them to a person dossier using the linking flow.
-4. **No Automated Cloud Backup / Multi-Device Sync:**
+5. **No Automated Cloud Backup / Multi-Device Sync:**
    - Users must manually export JSON backups (`Settings → Backup & Restore`) before switching devices or clearing browser storage.
-5. **Physical Device Validation Pending:**
+6. **Physical Device Validation Pending:**
    - Automated headless Chromium checks do not substitute for real-device testing on Samsung Galaxy S23 FE (see `docs/MOBILE_VERIFICATION_CHECKLIST.md`).
-6. **Browser-Dependent `beforeinstallprompt`:**
+7. **Browser-Dependent `beforeinstallprompt`:**
    - iOS Safari and certain mobile browsers require manual *Add to Home Screen* installation rather than an automatic install banner.
 
 ---

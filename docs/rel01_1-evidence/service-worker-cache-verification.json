@@ -1,0 +1,31 @@
+{
+  "verifiedAt": "2027-01-02T05:30:33.200Z",
+  "expectedCacheName": "afinity-vault-v8",
+  "passed": true,
+  "activeState": "activated",
+  "scope": "http://127.0.0.1:49200/",
+  "hasController": true,
+  "cacheNames": [
+    "afinity-vault-v8"
+  ],
+  "entryCountByCache": {
+    "afinity-vault-v8": 91
+  },
+  "totalCachedEntries": 91,
+  "cachedJsCount": 74,
+  "cachedCssCount": 1,
+  "cachedSafeBackupExportChunks": [
+    "/assets/PdfExportModal-DnsLQlaf.js",
+    "/assets/backupRestoreService-BjSQsAPF.js",
+    "/assets/vendor-pdf-DB4uWqSh.js"
+  ],
+  "excludedChecks": {
+    "apiHealthCached": false,
+    "backupJsonAttachmentCached": false,
+    "csvExportCached": false,
+    "privateProbeCached": false,
+    "nonManifestJsonCached": false
+  },
+  "cachedIndexHtml": true,
+  "cachedManifest": true
+}

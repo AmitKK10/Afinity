@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -28,8 +29,16 @@ import {
 } from 'lucide-react';
 import { NetWorthHero } from '../../components/financial/NetWorthHero';
 import { AssetLiabilityGrid } from '../../components/financial/AssetLiabilityGrid';
-import { PortfolioDistributionDonut } from '../../components/financial/PortfolioDistributionDonut';
-import { NetWorthTrendChart } from '../../components/financial/NetWorthTrendChart';
+const PortfolioDistributionDonut = lazyWithRetry(() =>
+  import('../../components/financial/PortfolioDistributionDonut').then((m) => ({
+    default: m.PortfolioDistributionDonut,
+  }))
+);
+const NetWorthTrendChart = lazyWithRetry(() =>
+  import('../../components/financial/NetWorthTrendChart').then((m) => ({
+    default: m.NetWorthTrendChart,
+  }))
+);
 import { CreditCardVisual } from '../../components/financial/CreditCardVisual';
 import { AccountCard } from '../../components/financial/AccountCard';
 import { SectionHeader } from '../../components/ui/SectionHeader';
@@ -847,30 +856,34 @@ export const HomePage: React.FC<HomePageProps> = ({ onQuickUpdateClick }) => {
       case 'asset_distribution':
         return (
           <ErrorBoundary compact fallbackTitle="Distribution chart unavailable">
-            <PortfolioDistributionDonut
-              cashTotal={cashTotal}
-              bankTotal={bankTotal}
-              walletTotal={walletTotal}
-              investmentTotal={investmentTotal}
-              receivablesTotal={receivablesTotal}
-              creditCardTotal={creditCardTotal}
-              payablesTotal={payablesTotal}
-              totalAssets={totalAssets}
-              totalLiabilities={totalLiabilities}
-              netWorth={netWorth}
-            />
+            <Suspense fallback={<Skeleton className="h-[340px] w-full rounded-2xl" />}>
+              <PortfolioDistributionDonut
+                cashTotal={cashTotal}
+                bankTotal={bankTotal}
+                walletTotal={walletTotal}
+                investmentTotal={investmentTotal}
+                receivablesTotal={receivablesTotal}
+                creditCardTotal={creditCardTotal}
+                payablesTotal={payablesTotal}
+                totalAssets={totalAssets}
+                totalLiabilities={totalLiabilities}
+                netWorth={netWorth}
+              />
+            </Suspense>
           </ErrorBoundary>
         );
 
       case 'net_worth_trend':
         return (
           <ErrorBoundary compact fallbackTitle="Net worth trend chart unavailable">
-            <NetWorthTrendChart
-              snapshots={snapshots}
-              currentNetWorth={netWorth}
-              totalAssets={totalAssets}
-              totalLiabilities={totalLiabilities}
-            />
+            <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-2xl" />}>
+              <NetWorthTrendChart
+                snapshots={snapshots}
+                currentNetWorth={netWorth}
+                totalAssets={totalAssets}
+                totalLiabilities={totalLiabilities}
+              />
+            </Suspense>
           </ErrorBoundary>
         );
 

@@ -1,0 +1,49 @@
+{
+  "verifiedAt": "2027-01-02T05:30:33.200Z",
+  "target": "local production dist/ (NODE_ENV=production)",
+  "staticIndexModulePreloads": [
+    "/assets/vendor-react-f9pXyU0l.js",
+    "/assets/vendor-motion-D_MLekQC.js",
+    "/assets/vendor-dexie-JhcTj48G.js"
+  ],
+  "runtimeDomModulePreloadsAfterHomeMount": [
+    "/assets/vendor-react-f9pXyU0l.js",
+    "/assets/vendor-motion-D_MLekQC.js",
+    "/assets/vendor-dexie-JhcTj48G.js",
+    "/assets/NetWorthMiniTrendSparkline-DFDIAlwV.js",
+    "/assets/trajectoryUtils-BPFvjJhX.js",
+    "/assets/ChartTheme-5Et88p_N.js",
+    "/assets/vendor-recharts-tuLDpXoh.js",
+    "/assets/PortfolioDistributionDonut-ntnWBrRT.js",
+    "/assets/NetWorthTrendChart-CuBadLaw.js"
+  ],
+  "pdfPreloadedInHtml": false,
+  "rechartsPreloadedInHtml": false,
+  "rechartsDynamicallyPreloadedAfterHomeMount": true,
+  "initialRequestCount": 24,
+  "initialJsRequestCount": 10,
+  "initialJsPathnames": [
+    "/assets/vendor-motion-D_MLekQC.js",
+    "/assets/vendor-react-f9pXyU0l.js",
+    "/assets/vendor-dexie-JhcTj48G.js",
+    "/assets/index-DFTAU0Rh.js",
+    "/assets/NetWorthMiniTrendSparkline-DFDIAlwV.js",
+    "/assets/ChartTheme-5Et88p_N.js",
+    "/assets/trajectoryUtils-BPFvjJhX.js",
+    "/assets/PortfolioDistributionDonut-ntnWBrRT.js",
+    "/assets/NetWorthTrendChart-CuBadLaw.js",
+    "/assets/vendor-recharts-tuLDpXoh.js"
+  ],
+  "vendorPdfRequestedOnInitialLoad": false,
+  "vendorRechartsRequestedOnInitialMount": true,
+  "vendorRechartsNote": "Detached from static dist/index.html <link rel=\"modulepreload\">; HomePage lazy-loads chart components via Suspense after mount, triggering dynamic modulepreload when HomePage renders.",
+  "pdfLazyLoadVerification": {
+    "modalOpened": true,
+    "chunksRequestedOnOpen": [
+      "/assets/PdfExportModal-DnsLQlaf.js",
+      "/assets/vendor-pdf-DB4uWqSh.js"
+    ],
+    "passed": true
+  },
+  "removedPhotoRequested": false
+}

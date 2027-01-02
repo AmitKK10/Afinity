@@ -1,11 +1,15 @@
 /**
- * Afinity PWA Service Worker (Release v3.0.0)
- * Provides safe offline shell caching, message-driven updates, and strict cache scoping.
- * Never touches IndexedDB or localStorage, and never caches API/backup/attachment responses.
+ * Afinity PWA Service Worker (Release v3.0.0 — REL 01.1)
+ * Provides safe offline shell caching, message-driven updates, and precise cache scoping.
+ * Never touches IndexedDB or localStorage, and never caches API responses, financial backups,
+ * user exports, attachments, or private/no-store responses.
+ *
+ * Immutable Vite hashed app chunks (e.g. /assets/backupRestoreService-<hash>.js) are explicitly
+ * permitted so Backup/Restore, PDF Export, and Cashflow Data Management work offline once visited.
  */
 
 const CACHE_PREFIX = 'afinity-vault-';
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const APP_RELEASE_VERSION = '3.0.0';
 const PRECACHE_ASSETS = [
   '/',
@@ -19,6 +23,59 @@ const PRECACHE_ASSETS = [
   '/pwa-maskable-512x512.png?v=v3-18.1',
   '/apple-touch-icon.png?v=v3-18.1',
 ];
+
+const IMMUTABLE_HASHED_ASSET_RE =
+  /^\/assets\/.+-[A-Za-z0-9_-]{6,}\.(js|mjs|css|woff2|woff|svg|png|jpg|jpeg|webp)$/i;
+
+const SENSITIVE_FILE_EXT_RE = /\.(csv|xlsx|xls|mmbak|bak|zip|pdf|txt)$/i;
+
+function isImmutableHashedAppAsset(urlPath) {
+  return IMMUTABLE_HASHED_ASSET_RE.test(urlPath);
+}
+
+function isApiOrDevServerPath(urlPath) {
+  const lower = urlPath.toLowerCase();
+  return (
+    lower.startsWith('/api/') ||
+    lower === '/api' ||
+    lower.startsWith('/node_modules/') ||
+    lower.startsWith('/@vite/') ||
+    lower.startsWith('/@fs/') ||
+    lower.startsWith('/@react-refresh') ||
+    lower.startsWith('/src/')
+  );
+}
+
+function isSensitiveFinancialRequest(parsedUrl) {
+  const lowerPath = parsedUrl.pathname.toLowerCase();
+  // Immutable hashed Vite code/font/image chunks under /assets/ are static app code, not user files
+  if (isImmutableHashedAppAsset(parsedUrl.pathname)) {
+    return false;
+  }
+  if (SENSITIVE_FILE_EXT_RE.test(lowerPath)) {
+    return true;
+  }
+  if (lowerPath.endsWith('.json') && lowerPath !== '/manifest.json') {
+    return true;
+  }
+  if (
+    lowerPath.includes('backup') ||
+    lowerPath.includes('export') ||
+    lowerPath.includes('download') ||
+    lowerPath.includes('statement') ||
+    lowerPath.includes('vault-')
+  ) {
+    return true;
+  }
+  if (
+    parsedUrl.searchParams.has('download') ||
+    parsedUrl.searchParams.has('export') ||
+    parsedUrl.searchParams.has('backup')
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function isCacheableResponse(request, response) {
   if (!response || response.status !== 200 || response.type !== 'basic') {
@@ -35,18 +92,18 @@ function isCacheableResponse(request, response) {
     return false;
   }
 
-  // Never cache backup, export, API, or Vite dev-server module endpoints
-  const urlPath = new URL(request.url).pathname.toLowerCase();
-  if (
-    urlPath.startsWith('/api/') ||
-    urlPath.startsWith('/node_modules/') ||
-    urlPath.startsWith('/@vite/') ||
-    urlPath.startsWith('/@fs/') ||
-    urlPath.startsWith('/@react-refresh') ||
-    urlPath.startsWith('/src/') ||
-    urlPath.includes('backup') ||
-    urlPath.includes('export')
-  ) {
+  const parsedUrl = new URL(request.url);
+  if (isApiOrDevServerPath(parsedUrl.pathname)) {
+    return false;
+  }
+
+  if (isSensitiveFinancialRequest(parsedUrl)) {
+    return false;
+  }
+
+  // Only permit JSON caching for the public PWA web app manifest
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('application/json') && parsedUrl.pathname.toLowerCase() !== '/manifest.json') {
     return false;
   }
 
@@ -75,16 +132,19 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Activate event - clean only older Afinity caches and claim clients
+// Activate event - clean only older Afinity caches and claim clients (never touches IndexedDB/localStorage)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((cacheNames) => {
+        return Promise.all(
+          cacheNames
+            .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+            .map((name) => caches.delete(name))
+        );
+      })
+      .then(() => self.clients.claim())
   );
 });
 
@@ -92,7 +152,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
-  // Skip non-GET requests, API routes, cross-origin, and non-http URLs
+  // Skip non-GET requests and non-http URLs
   if (request.method !== 'GET' || !request.url.startsWith('http')) {
     return;
   }
@@ -100,12 +160,8 @@ self.addEventListener('fetch', (event) => {
   const requestUrl = new URL(request.url);
   if (
     requestUrl.origin !== self.location.origin ||
-    requestUrl.pathname.startsWith('/api/') ||
-    requestUrl.pathname.startsWith('/node_modules/') ||
-    requestUrl.pathname.startsWith('/@vite/') ||
-    requestUrl.pathname.startsWith('/@fs/') ||
-    requestUrl.pathname.startsWith('/@react-refresh') ||
-    requestUrl.pathname.startsWith('/src/')
+    isApiOrDevServerPath(requestUrl.pathname) ||
+    isSensitiveFinancialRequest(requestUrl)
   ) {
     return;
   }
@@ -137,10 +193,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static same-origin assets
-  const isImmutableHashedAsset =
-    requestUrl.pathname.startsWith('/assets/') &&
-    /-[A-Za-z0-9_-]{6,}\.(js|mjs|css|woff2|woff|svg|png|jpg|jpeg|webp)$/i.test(requestUrl.pathname);
+  // Static same-origin assets (including hashed JS/CSS chunks whose names contain backup/export)
+  const isImmutableHashedAsset = isImmutableHashedAppAsset(requestUrl.pathname);
 
   event.respondWith(
     caches.match(request).then((cachedResponse) => {

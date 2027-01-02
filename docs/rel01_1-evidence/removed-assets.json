@@ -1,0 +1,26 @@
+{
+  "auditedAt": "2027-01-02T05:24:57.205Z",
+  "removed": [
+    {
+      "path": "public/assets/aistudio/20260330_122435_c1203c64.jpg",
+      "sizeBytes": 6504717,
+      "sizeMB": 6.2,
+      "reason": "Unreferenced raw sideways camera upload; optimized 46 KB WebP version is active at public/assets/developer/amit-kiran-kar.webp.",
+      "referencesFound": 0,
+      "gitHistoryChecked": false,
+      "gitHistoryNote": "No local .git directory in AI Studio container; check GitHub repository history manually if you want to audit prior commits. Do NOT rewrite history without explicit authorization."
+    }
+  ],
+  "preservedPublicAssets": [
+    "public/assets/developer/amit-kiran-kar.webp",
+    "public/pwa-192x192.png",
+    "public/pwa-512x512.png",
+    "public/pwa-maskable-192x192.png",
+    "public/pwa-maskable-512x512.png",
+    "public/apple-touch-icon.png",
+    "public/icon.svg",
+    "public/logo.svg",
+    "public/manifest.json",
+    "public/sw.js"
+  ]
+}

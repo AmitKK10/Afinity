@@ -42,6 +42,14 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (
+              id.includes('vite/preload-helper') ||
+              id.includes('commonjsHelpers') ||
+              id.includes('/clsx/') ||
+              id.includes('/tailwind-merge/')
+            ) {
+              return 'vendor-react';
+            }
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('jspdf') || id.includes('html2canvas') || id.includes('dompurify')) {
               return 'vendor-pdf';

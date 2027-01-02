@@ -1,0 +1,59 @@
+{
+  "verifiedAt": "2027-01-02T05:30:33.200Z",
+  "target": "local production dist/ with warmed afinity-vault-v8 cache",
+  "offlineReloadOk": true,
+  "offlineReloadNote": null,
+  "routes": [
+    {
+      "route": "#/",
+      "title": "Executive Command Center — Afinity",
+      "textLen": 7981,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/accounts",
+      "name": "accounts",
+      "textLen": 9727,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/credit",
+      "name": "credit",
+      "textLen": 6232,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/cashflow",
+      "name": "cashflow",
+      "textLen": 3068,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/khatabook",
+      "name": "khatabook",
+      "textLen": 3103,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/settings/reset-recovery",
+      "name": "backup_restore_reset",
+      "textLen": 1837,
+      "hasErrorBoundary": false,
+      "passed": true
+    },
+    {
+      "route": "#/analytics",
+      "name": "reports_analytics",
+      "textLen": 2702,
+      "hasErrorBoundary": false,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "firstUseLimitationNote": "Lazy-loaded feature modules are available offline after first online visit. Opening an unvisited lazy module for the very first time while offline requires connectivity."
+}

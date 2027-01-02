@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowUpRight,
@@ -15,8 +15,12 @@ import { TIME_PERIODS } from '../../utils/constants';
 import { TimePeriod } from '../../types/navigation';
 import { formatRupee } from '../../utils/formatters';
 import { FinancialSnapshot } from '../../types';
-import { NetWorthMiniTrendSparkline } from './NetWorthMiniTrendSparkline';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { cn } from '../../utils/cn';
+
+const NetWorthMiniTrendSparkline = lazyWithRetry(() =>
+  import('./NetWorthMiniTrendSparkline').then((m) => ({ default: m.NetWorthMiniTrendSparkline }))
+);
 
 export type QuickSnapshotMode = 'net_worth' | 'cashflow';
 
@@ -267,14 +271,23 @@ export const NetWorthHero: React.FC<NetWorthHeroProps> = ({
 
             {/* Clean inline 30-day sparkline */}
             <div className="my-5">
-              <NetWorthMiniTrendSparkline
-                netWorth={netWorth}
-                snapshots={snapshots}
-                totalAssets={totalAssets}
-                totalLiabilities={totalLiabilities}
-                variant="hero-inline"
-                showStats={true}
-              />
+              <Suspense
+                fallback={
+                  <div
+                    className="h-[116px] w-full rounded-xl bg-[var(--color-bg-subtle)]/60 animate-pulse"
+                    aria-hidden="true"
+                  />
+                }
+              >
+                <NetWorthMiniTrendSparkline
+                  netWorth={netWorth}
+                  snapshots={snapshots}
+                  totalAssets={totalAssets}
+                  totalLiabilities={totalLiabilities}
+                  variant="hero-inline"
+                  showStats={true}
+                />
+              </Suspense>
             </div>
 
             {/* Hairline-Divided Balance Sheet Strip (No nested boxes) */}

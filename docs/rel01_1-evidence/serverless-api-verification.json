@@ -1,0 +1,288 @@
+{
+  "verifiedAt": "2027-01-02T05:22:15.758Z",
+  "mode": "Local NodeNext ESM compilation + native Node.js ESM execution (NOT live Vercel production)",
+  "liveVercelVerificationPendingDeploy": true,
+  "allPassed": true,
+  "wrappersVerified": [
+    "api/health.ts",
+    "api/[...path].ts",
+    "api/market-price/stock.ts",
+    "api/market-price/mf.ts",
+    "api/market-price/batch.ts"
+  ],
+  "sharedModulesVerified": [
+    "api/_market.ts",
+    "api/_marketCalendar.ts"
+  ],
+  "results": [
+    {
+      "name": "health",
+      "method": "GET",
+      "url": "/api/health",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "latencyMs": 20,
+      "contentType": "application/json; charset=utf-8",
+      "summary": "ok",
+      "marketSession": {
+        "timezone": "Asia/Kolkata",
+        "status": "WEEKEND",
+        "isOpen": false,
+        "currentIstDate": "2027-01-02",
+        "currentIstTime": "10:52 IST",
+        "lastCompletedTradingDate": "2027-01-01"
+      },
+      "payload": {
+        "status": "ok",
+        "timestamp": "2027-01-02T05:22:14.412Z",
+        "marketSession": {
+          "timezone": "Asia/Kolkata",
+          "status": "WEEKEND",
+          "isOpen": false,
+          "currentIstDate": "2027-01-02",
+          "currentIstTime": "10:52 IST",
+          "lastCompletedTradingDate": "2027-01-01"
+        },
+        "providers": {
+          "equities": {
+            "active": "Yahoo Finance v8 Chart (Delayed Public Feed)",
+            "supported": [
+              "NSE",
+              "BSE",
+              "ETF"
+            ],
+            "requiresKey": false
+          },
+          "mutualFunds": {
+            "active": "AMFI Open API (api.mfapi.in)",
+            "supported": [
+              "MUTUAL_FUND"
+            ],
+            "requiresKey": false
+          },
+          "optionalKeysConfigured": {
+            "twelveData": false,
+            "alphaVantage": false,
+            "finnhub": false
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown_route",
+      "method": "GET",
+      "url": "/api/unknown-endpoint",
+      "expectedStatus": 404,
+      "actualStatus": 404,
+      "passed": true,
+      "latencyMs": 0,
+      "contentType": "application/json; charset=utf-8",
+      "summary": "API endpoint not found",
+      "payload": {
+        "error": "API endpoint not found"
+      }
+    },
+    {
+      "name": "stock_nse_tcs",
+      "method": "GET",
+      "url": "/api/market-price/stock?symbol=TCS&exchange=NSE",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "latencyMs": 261,
+      "contentType": "application/json; charset=utf-8",
+      "summary": 2506,
+      "payload": {
+        "symbolOrIdentifier": "TCS",
+        "providerSymbol": "TCS.NS",
+        "exchange": "NSE",
+        "requestedExchange": "NSE",
+        "price": 2506,
+        "previousClose": 2518.9,
+        "currency": "INR",
+        "source": "NSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-02T05:22:14.432Z",
+        "retrievedAt": "2027-01-02T05:22:14.432Z",
+        "quoteTimestamp": "2027-01-01T10:09:29.000Z",
+        "asOfDate": "2027-01-01T10:09:29.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "WEEKEND_CLOSE",
+        "quoteClassification": "Weekend Closing Price",
+        "changeAmount": -12.9,
+        "changePercentage": -0.51,
+        "isSuccess": true
+      }
+    },
+    {
+      "name": "stock_bse_500325",
+      "method": "GET",
+      "url": "/api/market-price/stock?symbol=500325&exchange=BSE",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "latencyMs": 215,
+      "contentType": "application/json; charset=utf-8",
+      "summary": 1228,
+      "payload": {
+        "symbolOrIdentifier": "RELIANCE",
+        "providerSymbol": "RELIANCE.BO",
+        "exchange": "BSE",
+        "requestedExchange": "BSE",
+        "bseCode": "500325",
+        "price": 1228,
+        "previousClose": 1230,
+        "currency": "INR",
+        "source": "BSE",
+        "provider": "Yahoo Finance v8 Chart",
+        "timestamp": "2027-01-02T05:22:14.693Z",
+        "retrievedAt": "2027-01-02T05:22:14.693Z",
+        "quoteTimestamp": "2027-01-01T10:28:04.000Z",
+        "asOfDate": "2027-01-01T10:28:04.000Z",
+        "tradingDate": "2027-01-01",
+        "freshness": "WEEKEND_CLOSE",
+        "quoteClassification": "Weekend Closing Price",
+        "changeAmount": -2,
+        "changePercentage": -0.16,
+        "isSuccess": true
+      }
+    },
+    {
+      "name": "stock_invalid",
+      "method": "GET",
+      "url": "/api/market-price/stock?symbol=INVALIDTICKERXYZ999&exchange=NSE",
+      "expectedStatus": 404,
+      "actualStatus": 404,
+      "passed": true,
+      "latencyMs": 204,
+      "contentType": "application/json; charset=utf-8",
+      "summary": 0,
+      "payload": {
+        "symbolOrIdentifier": "INVALIDTICKERXYZ999",
+        "requestedExchange": "NSE",
+        "price": 0,
+        "currency": "INR",
+        "source": "MANUAL",
+        "freshness": "UNAVAILABLE",
+        "quoteClassification": "Unavailable",
+        "timestamp": "2027-01-02T05:22:14.908Z",
+        "retrievedAt": "2027-01-02T05:22:14.908Z",
+        "isSuccess": false,
+        "errorMessage": "Could not fetch NSE market quote for INVALIDTICKERXYZ999"
+      }
+    },
+    {
+      "name": "stock_unsupported_exchange",
+      "method": "GET",
+      "url": "/api/market-price/stock?symbol=BTC&exchange=CRYPTO",
+      "expectedStatus": 400,
+      "actualStatus": 400,
+      "passed": true,
+      "latencyMs": 0,
+      "contentType": "application/json; charset=utf-8",
+      "summary": "Invalid exchange parameter; use NSE or BSE",
+      "payload": {
+        "error": "Invalid exchange parameter; use NSE or BSE"
+      }
+    },
+    {
+      "name": "mf_122639",
+      "method": "GET",
+      "url": "/api/market-price/mf?schemeCode=122639",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "latencyMs": 644,
+      "contentType": "application/json; charset=utf-8",
+      "summary": 95.64,
+      "payload": {
+        "symbolOrIdentifier": "122639",
+        "providerSymbol": "122639",
+        "exchange": "AMFI",
+        "schemeName": "Parag Parikh Flexi Cap Fund - Direct Plan - Growth",
+        "price": 95.64,
+        "currency": "INR",
+        "source": "AMFI",
+        "provider": "AMFI Open API (api.mfapi.in)",
+        "timestamp": "2027-01-02T05:22:15.113Z",
+        "retrievedAt": "2027-01-02T05:22:15.113Z",
+        "asOfDate": "24-12-2026",
+        "tradingDate": "2026-12-24",
+        "freshness": "STALE",
+        "quoteClassification": "Stale NAV",
+        "changeAmount": -0.68,
+        "changePercentage": -0.71,
+        "isSuccess": true
+      }
+    },
+    {
+      "name": "mf_invalid",
+      "method": "GET",
+      "url": "/api/market-price/mf?schemeCode=000000000",
+      "expectedStatus": 400,
+      "actualStatus": 400,
+      "passed": true,
+      "latencyMs": 0,
+      "contentType": "application/json; charset=utf-8",
+      "summary": "Valid 5-7 digit numeric schemeCode is required",
+      "payload": {
+        "error": "Valid 5-7 digit numeric schemeCode is required"
+      }
+    },
+    {
+      "name": "batch_valid",
+      "method": "POST",
+      "url": "/api/market-price/batch",
+      "expectedStatus": 200,
+      "actualStatus": 200,
+      "passed": true,
+      "latencyMs": 1,
+      "contentType": "application/json; charset=utf-8",
+      "summary": 2,
+      "marketSession": {
+        "timezone": "Asia/Kolkata",
+        "status": "WEEKEND",
+        "isOpen": false,
+        "currentIstDate": "2027-01-02",
+        "currentIstTime": "10:52 IST",
+        "lastCompletedTradingDate": "2027-01-01"
+      },
+      "payload": {
+        "timestamp": "2027-01-02T05:22:15.757Z",
+        "marketSession": {
+          "timezone": "Asia/Kolkata",
+          "status": "WEEKEND",
+          "isOpen": false,
+          "currentIstDate": "2027-01-02",
+          "currentIstTime": "10:52 IST",
+          "lastCompletedTradingDate": "2027-01-01"
+        },
+        "results": [
+          {
+            "identifier": "",
+            "type": "STOCK",
+            "price": 0,
+            "currency": "INR",
+            "source": "MANUAL",
+            "freshness": "UNAVAILABLE",
+            "retrievedAt": "2027-01-02T05:22:15.757Z",
+            "isSuccess": false,
+            "errorMessage": "Invalid stock symbol format"
+          },
+          {
+            "identifier": "",
+            "type": "MF",
+            "price": 0,
+            "currency": "INR",
+            "source": "MANUAL",
+            "freshness": "UNAVAILABLE",
+            "retrievedAt": "2027-01-02T05:22:15.757Z",
+            "isSuccess": false,
+            "errorMessage": "Quote unavailable for "
+          }
+        ]
+      }
+    }
+  ]
+}

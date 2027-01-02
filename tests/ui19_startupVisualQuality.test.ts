@@ -104,10 +104,8 @@ describe('UI 19 — Startup Experience, Branding & Final Visual Corrections', ()
   it('preserves service worker cache safety and bumps shell cache safely without touching IndexedDB', () => {
     const sw = read('public/sw.js');
     assert.ok(sw.includes("const CACHE_PREFIX = 'afinity-vault-';"));
-    assert.ok(sw.includes('afinity-vault-v7') || sw.includes('`${CACHE_PREFIX}v7`'));
-    assert.ok(sw.includes("urlPath.startsWith('/api/')"));
-    assert.ok(sw.includes("urlPath.includes('backup')"));
-    assert.ok(sw.includes("urlPath.includes('export')"));
+    const cacheMatch = sw.match(/const CACHE_NAME = `\$\{CACHE_PREFIX\}v(\d+)`;/);
+    assert.ok(cacheMatch && Number(cacheMatch[1]) >= 8, 'SW cache version must be v8 or higher for REL 01.1');
     const swCode = sw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     assert.equal(swCode.includes('indexedDB'), false);
     assert.equal(swCode.includes('localStorage'), false);
@@ -115,6 +113,115 @@ describe('UI 19 — Startup Experience, Branding & Final Visual Corrections', ()
     assert.ok(sw.includes('/pwa-192x192.png?v=v3-18.1'));
     assert.ok(sw.includes('/pwa-512x512.png?v=v3-18.1'));
     assert.ok(sw.includes('/apple-touch-icon.png?v=v3-18.1'));
+
+    // Behavioral verification: execute actual SW helper functions in an isolated mock scope
+    const vmFn = new Function(
+      'self',
+      'URL',
+      `${sw}\nreturn { isCacheableResponse, isImmutableHashedAppAsset, isSensitiveFinancialRequest, isApiOrDevServerPath };`
+    );
+    const helpers = vmFn(
+      {
+        location: { origin: 'https://afinity-kappa.vercel.app' },
+        addEventListener: () => {},
+        skipWaiting: () => {},
+        clients: { claim: () => {} },
+      },
+      URL
+    );
+
+    const makeRes = (headers: Record<string, string> = {}, status = 200, type = 'basic') => ({
+      status,
+      type,
+      headers: {
+        get: (k: string) => headers[String(k).toLowerCase()] ?? null,
+      },
+    });
+    const makeReq = (pathname: string) => ({ url: `https://afinity-kappa.vercel.app${pathname}` });
+
+    // Safe immutable hashed JS/CSS chunks (even with backup/export in filename) MUST be cacheable
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/assets/backupRestoreService-DG22cuUH.js'),
+        makeRes({ 'content-type': 'application/javascript; charset=utf-8' })
+      ),
+      true
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/assets/PdfExportModal-BZe3oQ1J.js'),
+        makeRes({ 'content-type': 'application/javascript; charset=utf-8' })
+      ),
+      true
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/manifest.json?v=v3-18.1'),
+        makeRes({ 'content-type': 'application/json; charset=utf-8' })
+      ),
+      true
+    );
+
+    // Sensitive APIs, backups, exports, attachments, private/no-store & non-manifest JSON MUST NOT be cached
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/api/health'),
+        makeRes({ 'content-type': 'application/json' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/api/market-price/stock?symbol=TCS'),
+        makeRes({ 'content-type': 'application/json' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/afinity-backup-2027-01-01.json'),
+        makeRes({ 'content-type': 'application/json' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/cashflow-export.csv'),
+        makeRes({ 'content-type': 'text/csv' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/report.pdf'),
+        makeRes({ 'content-type': 'application/pdf' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/assets/backupRestoreService-DG22cuUH.js'),
+        makeRes({
+          'content-type': 'application/javascript',
+          'content-disposition': 'attachment; filename="backup.js"',
+        })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/assets/backupRestoreService-DG22cuUH.js'),
+        makeRes({ 'content-type': 'application/javascript', 'cache-control': 'private, no-store' })
+      ),
+      false
+    );
+    assert.equal(
+      helpers.isCacheableResponse(
+        makeReq('/assets/data.json'),
+        makeRes({ 'content-type': 'application/json' })
+      ),
+      false
+    );
   });
 
   it('verifies PWA icons, manifest dimensions, and consistent logo geometry', () => {

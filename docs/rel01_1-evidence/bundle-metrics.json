@@ -1,0 +1,144 @@
+{
+  "measuredAt": "2027-01-02T05:29:33.483Z",
+  "appVersion": "3.0.0",
+  "buildCommand": "NODE_ENV=production vite build --mode production && esbuild server.ts ...",
+  "buildDurationSec": 29.12,
+  "rootCauseFixedInRel01_1": [
+    "Removed 6.20 MB unreferenced raw JPG (public/assets/aistudio/20260330_122435_c1203c64.jpg).",
+    "Routed vite/preload-helper, commonjsHelpers, clsx, and tailwind-merge into vendor-react to detach vendor-pdf and vendor-recharts from static index.html modulepreloads.",
+    "Set NODE_ENV=production vite build --mode production in package.json so container NODE_ENV=development never compiles React dev mode or disables Service Worker registration (import.meta.env.PROD === true)."
+  ],
+  "beforeRel01": {
+    "totalDeploymentMB": 14.98,
+    "initialJsKB": 3149.1,
+    "initialJsGzipKB": 800.73,
+    "initialEntryJsFiles": [
+      "assets/index-lWPk-pgz.js",
+      "assets/vendor-react-Bsm_0LkK.js",
+      "assets/vendor-pdf-DwvxOK8Z.js",
+      "assets/vendor-motion-DeEq_NHG.js",
+      "assets/vendor-recharts-B09bGyOr.js",
+      "assets/vendor-dexie-BEC-0ipQ.js"
+    ],
+    "cssKB": 271.86,
+    "cssGzipKB": 35.96
+  },
+  "afterRel01_1": {
+    "totalFiles": 171,
+    "totalDeploymentMB": 6.43,
+    "totalDeploymentBytes": 6741721,
+    "initialJsKB": 1540.25,
+    "initialJsGzipKB": 396.99,
+    "initialEntryJsFiles": [
+      "assets/index-DFTAU0Rh.js",
+      "assets/vendor-react-f9pXyU0l.js",
+      "assets/vendor-motion-D_MLekQC.js",
+      "assets/vendor-dexie-JhcTj48G.js"
+    ],
+    "initialChunks": [
+      {
+        "file": "assets/index-DFTAU0Rh.js",
+        "rawKB": 1026.85,
+        "gzipKB": 230.78
+      },
+      {
+        "file": "assets/vendor-react-f9pXyU0l.js",
+        "rawKB": 286.45,
+        "gzipKB": 90.76
+      },
+      {
+        "file": "assets/vendor-motion-D_MLekQC.js",
+        "rawKB": 132.75,
+        "gzipKB": 43.77
+      },
+      {
+        "file": "assets/vendor-dexie-JhcTj48G.js",
+        "rawKB": 94.2,
+        "gzipKB": 31.68
+      }
+    ],
+    "lazyJsChunkCount": 144,
+    "lazyJsKB": 4149.67,
+    "lazyJsGzipKB": 1067.34,
+    "cssKB": 271.94,
+    "cssGzipKB": 36.61,
+    "vendorPdfPreloaded": false,
+    "vendorRechartsPreloaded": false,
+    "largestLazyChunks": [
+      {
+        "file": "assets/vendor-pdf-DB4uWqSh.js",
+        "rawKB": 644.34,
+        "gzipKB": 195.15
+      },
+      {
+        "file": "assets/AccountsPage-D4Er56gP.js",
+        "rawKB": 515.48,
+        "gzipKB": 91.21
+      },
+      {
+        "file": "assets/vendor-recharts-tuLDpXoh.js",
+        "rawKB": 411.5,
+        "gzipKB": 117.43
+      },
+      {
+        "file": "assets/InvestmentsPage-DQzhKte4.js",
+        "rawKB": 299.01,
+        "gzipKB": 58.75
+      },
+      {
+        "file": "assets/CreditPage-BYh_j_76.js",
+        "rawKB": 202.36,
+        "gzipKB": 39.27
+      }
+    ],
+    "top10NonCodeAssets": [
+      {
+        "file": "pwa-512x512.png",
+        "rawKB": 123.41
+      },
+      {
+        "file": "pwa-maskable-512x512.png",
+        "rawKB": 115.81
+      },
+      {
+        "file": "server.cjs.map",
+        "rawKB": 61.86
+      },
+      {
+        "file": "assets/developer/amit-kiran-kar.webp",
+        "rawKB": 45.46
+      },
+      {
+        "file": "assets/fraunces-latin-wght-normal-_tLM7D5v.woff2",
+        "rawKB": 36.03
+      },
+      {
+        "file": "server.cjs",
+        "rawKB": 31.32
+      },
+      {
+        "file": "assets/fraunces-latin-ext-wght-normal-Dsj5qaSl.woff2",
+        "rawKB": 30.71
+      },
+      {
+        "file": "pwa-192x192.png",
+        "rawKB": 23.69
+      },
+      {
+        "file": "assets/manrope-latin-wght-normal-DJf-PKTH.woff2",
+        "rawKB": 23.04
+      },
+      {
+        "file": "pwa-maskable-192x192.png",
+        "rawKB": 21.72
+      }
+    ]
+  },
+  "deltas": {
+    "deploymentSizeMBDelta": -8.55,
+    "initialJsRawKBDelta": -1608.85,
+    "initialJsGzipKBDelta": -403.74,
+    "initialJsGzipPctReduction": 50.4
+  },
+  "targetBelow350KBGzippedNote": "Initial gzipped JS reduced from 800.73 KB to 396.99 KB (-50.4%). Reaching <350 KB gz would require splitting repository.ts/FinancialDataContext/HomePage outside cleanup scope."
+}
